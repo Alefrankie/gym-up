@@ -168,6 +168,30 @@
     touch();
   }
 
+  function pickMany(selected: LibraryExerciseDto[]) {
+    const room = PROGRAM_LIMITS.exercises - exercises.length;
+    if (room <= 0) return;
+    const existing = new Set(exercises.map((exercise) => exercise.exerciseId));
+    let added = 0;
+    for (const exercise of selected) {
+      if (existing.has(exercise.id) || exercises.length >= PROGRAM_LIMITS.exercises) continue;
+      exercises.push({
+        key: crypto.randomUUID(),
+        ...fromLibrary(exercise),
+        targetSets: 3,
+        targetReps: 10,
+        warmupSets: 0,
+        restSeconds: null,
+        notes: null,
+        sets: planOf({ targetSets: 3, targetReps: 10 }),
+      });
+      existing.add(exercise.id);
+      added++;
+    }
+    picker = null;
+    if (added) touch();
+  }
+
   function remove(item: Draft) {
     const index = exercises.findIndex((e) => e.key === item.key);
     if (index < 0) return;
@@ -362,6 +386,9 @@
     exercises={library}
     title={picker.mode === 'replace' ? t('routine.replace', { name: exerciseName(picker.target.exerciseName) }) : t('routine.addExercise')}
     onpick={pick}
+    onadd={pickMany}
+    allowMultiple={picker.mode === 'add'}
+    maxSelection={picker.mode === 'add' ? PROGRAM_LIMITS.exercises - exercises.length : undefined}
     onclose={() => (picker = null)}
   />
 {/if}

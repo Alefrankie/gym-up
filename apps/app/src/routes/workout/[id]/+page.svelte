@@ -65,6 +65,11 @@
     else await view.replaceExercise(p.target.exerciseId, ex);
   }
 
+  async function pickMany(selected: LibraryExerciseDto[]) {
+    for (const exercise of selected) await view.addExercise(exercise);
+    picker = null;
+  }
+
   async function removeExercise(ex: RoutineExerciseDto) {
     if (view.progress(ex).done > 0 && !await askConfirm({ message: t('workout.removeDoneConfirm', { name: exerciseName(ex.exerciseName) }), confirmLabel: t('common.remove') })) return;
     await view.removeExercise(ex.exerciseId);
@@ -238,6 +243,8 @@
     exercises={library}
     title={picker.mode === 'replace' ? t('routine.replace', { name: exerciseName(picker.target.exerciseName) }) : t('workout.addExercise')}
     onpick={pick}
+    onadd={pickMany}
+    allowMultiple={picker.mode === 'add'}
     onclose={() => (picker = null)}
   />
 {/if}
