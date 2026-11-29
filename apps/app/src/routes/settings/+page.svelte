@@ -1,5 +1,10 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import ProgressBar from '#lib/components/ProgressBar.svelte';
+  import BackLink from '#lib/components/BackLink.svelte';
+  import { ACCENTS, applyAccent, currentAccent, type Accent } from '#lib/accent';
   import Select from '#lib/components/Select.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { onMount } from 'svelte';
   import { updateProfileRequestSchema, userSchema, type AddressForm, type CoachTone, type UpdateProfileRequest } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
@@ -78,7 +83,7 @@
     coachMessage = null;
     coachError = null;
     const before = { coachTone: session.user?.coachTone ?? 'normal', addressForm: session.user?.addressForm ?? 'm' };
-    if (patch.coachTone === 'gymrat' && before.coachTone !== 'gymrat' && !confirm(t('coach.gymratConfirm'))) {
+    if (patch.coachTone === 'gymrat' && before.coachTone !== 'gymrat' && !await askConfirm(t('coach.gymratConfirm'))) {
       coachTone = before.coachTone;
       return;
     }
@@ -119,14 +124,16 @@
       busy = false;
     }
   }
+  let accent = $state<Accent>(currentAccent());
 </script>
 
 <main>
+  <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('settings.title')}</h1>
   <SyncBanner />
   {#if appUpdates.supported}
   <section class="card">
-    <h2 class="first">{t('update.title')}</h2>
+    <SectionHeader title={t('update.title')} />
     <p class="muted hint">
       {#if appUpdates.checking}
         {t('update.checking')}
@@ -152,7 +159,7 @@
   {/if}
 
   <section class="card">
-    <h2 class="first">{t('settings.profile')}</h2>
+    <SectionHeader title={t('settings.profile')} />
     <form onsubmit={save}>
       <label>
         {t('auth.name')}
@@ -178,7 +185,7 @@
   </section>
 
   <section class="card">
-    <h2 class="first">{t('coach.title')}</h2>
+    <SectionHeader title={t('coach.title')} />
     <p class="muted hint lead">{t('coach.hint')}</p>
     <div class="coach">
       <label>
@@ -217,7 +224,7 @@
             <p class="muted hint" role="status">
               {d.totalMb ? t('coach.voiceDownloadMb', { loaded: d.loadedMb ?? 0, total: d.totalMb, percent: d.percent ?? 0 }) : t('coach.voiceDownload')}
             </p>
-            {#if d.percent !== null}<progress max="100" value={d.percent}></progress>{/if}
+            {#if d.percent !== null}<ProgressBar value={d.percent} />{/if}
           {:else if d?.phase === 'load'}
             <p class="muted hint" role="status">{t('coach.voiceLoading')}</p>
           {:else if coachVoice.problem?.kind === 'noVoice'}
@@ -262,7 +269,7 @@
   </section>
 
   <section class="card">
-    <h2 class="first">{t('language.title')}</h2>
+    <SectionHeader title={t('language.title')} />
     <div class="lang" role="radiogroup" aria-label={t('language.title')}>
       {#each [['system', t('language.system')], ['es', t('language.es')], ['en', t('language.en')]] as [value, text] (value)}
         <button type="button" role="radio" aria-checked={i18n.preference === value} class:on={i18n.preference === value} onclick={() => i18n.set(value as LocalePreference)}>
@@ -274,11 +281,20 @@
   </section>
 
   <section class="card">
-    <h2 class="first">{t('settings.account')}</h2>
+    <SectionHeader title={t('accent.title')} />
+    <div class="accents" role="radiogroup" aria-label={t('accent.title')}>
+      {#each ACCENTS as a (a.value)}
+        <button type="button" role="radio" aria-checked={accent === a.value} class:on={accent === a.value} onclick={() => { accent = a.value; applyAccent(a.value); navigator.vibrate?.(8); }}>
+          <span class="swatch" style:background={a.swatch} aria-hidden="true"></span>
+          {t(`accent.${a.value}`)}
+        </button>
+      {/each}
+    </div>
+  </section>
+
+  <section class="card">
+    <SectionHeader title={t('settings.account')} />
     <p class="muted email">{session.user?.email}</p>
-    <button type="button" class="out" onclick={() => session.signOut()}>
-      <Icon name="logout" size={20} /> {t('settings.signOut')}
-    </button>
   </section>
 
   <p class="muted small">{t('settings.server', { url: API_URL })}</p>
@@ -287,17 +303,39 @@
 <AppNav />
 
 <style>
-  .first {
-    margin: 0 0 0.75rem;
+  .accents {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .accents button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 52px;
+    padding: 0 0.85rem;
+    border-radius: 16px;
+    border: 2px solid transparent;
+    background: var(--surface-hi);
+    box-shadow: none;
+    color: var(--text);
+    font-weight: 500;
+    text-align: left;
+    transition: border-color 200ms var(--ease), transform 140ms var(--ease);
+  }
+  .accents button.on {
+    border-color: var(--accent);
+  }
+  .swatch {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.25);
   }
   .email {
     font-size: var(--t-sm);
     overflow-wrap: anywhere;
-  }
-  .out {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
   }
   .small {
     color: var(--faint);
@@ -392,12 +430,7 @@
     font-variant-numeric: tabular-nums;
   }
   .lat.bad {
-    color: var(--danger, #e5484d);
-  }
-  progress {
-    width: 100%;
-    margin-top: 0.4rem;
-    accent-color: var(--accent);
+    color: var(--danger);
   }
   .test {
     display: inline-flex;

@@ -4,7 +4,7 @@
   import { NetworkError } from '#lib/api/errors';
   import { shortDay } from '#lib/dates';
   import { localDay } from '#lib/dates';
-  import { creatineReminderError, loadSupplements, persistMark, withMark } from '#lib/supplements';
+  import { creatineReminderError, initial, loadSupplements, persistMark, withMark } from '#lib/supplements';
   import { t, tn } from '#lib/i18n';
   import Icon from './Icon.svelte';
 
@@ -47,10 +47,11 @@
 
 {#if list && list.items.length}
   <section class="supps" aria-label={t('supps.todayLabel')}>
+    <!-- Same header pattern as "Recent workouts · See all": the title and the way into the history. -->
     <header>
       <div class="title">
         <h2>{t('supps.title')}</h2>
-        <span class="muted count">{t('supps.summary', { day: shortDay(list.day), done, total: list.items.length })}</span>
+        <span class="muted count" class:hidden={list.items.length <= 2}>{t('supps.summary', { day: shortDay(list.day), done, total: list.items.length })}</span>
       </div>
       <a class="manage" href="/supplements">{t('supps.history')} <Icon name="right" size={16} /></a>
     </header>
@@ -60,20 +61,15 @@
       <div class="rows">
         {#each list.items as s (s.id)}
           <button type="button" class="tile" class:on={s.taken} aria-pressed={s.taken} onclick={() => toggle(s.id, !s.taken)}>
-            <span class="big" aria-hidden="true">{#if s.taken}<Icon name="check" size={22} />{/if}</span>
+            <span class="big" aria-hidden="true">{#if s.taken}<Icon name="check" size={22} />{:else}{initial(s.name)}{/if}</span>
             <span class="info">
               <strong>{s.name}</strong>
-              {#if s.taken || s.streak > 1}
-                <span class="muted">
-                  {#if s.taken}{t('supps.doneToday')}{/if}{#if s.taken && s.streak > 1}{' · '}{/if}{#if s.streak > 1}<span class="streak-text">{tn('supps.streak', s.streak)}</span>{/if}
-                </span>
-              {/if}
+              <span class="muted">{s.taken ? t('supps.doneToday') : t('supps.tapToMark')}</span>
             </span>
-            <span class="week" aria-label={t('supps.last7')}>
-              {#each last7(list.day) as d (d.key)}
-                <span class="wd"><i class:on={s.days.includes(d.key)} class:today={d.key === list.day}></i><small>{d.letter}</small></span>
-              {/each}
-            </span>
+            {#if s.streak > 1}
+              <!-- DR-0037 design: the streak is the tile's number, in amber. -->
+              <span class="streak-big" aria-label={tn('supps.streak', s.streak)}><b>{s.streak}</b><small>{t('supps.streakDays')}</small></span>
+            {/if}
           </button>
         {/each}
       </div>
@@ -94,8 +90,29 @@
 {/if}
 
 <style>
+  .hidden {
+    display: none;
+  }
+  .streak-big {
+    display: grid;
+    justify-items: end;
+    margin-left: auto;
+    line-height: 1;
+  }
+  .streak-big b {
+    color: var(--ember);
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .streak-big small {
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: var(--t-xs);
+  }
   .supps {
-    margin: 1.5rem 0 0.5rem;
+    margin: 0 0 1.25rem;
   }
   header {
     display: flex;
@@ -155,11 +172,12 @@
   }
   .pill.on {
     background: var(--accent-soft);
-    box-shadow: 0 0 0 1px rgb(255 106 43 / 0.45) inset;
+    box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.45) inset;
   }
   .pill.on .box {
-    background: var(--accent);
-    box-shadow: none;
+    background: var(--done);
+    box-shadow: inset 0 0 0 1.5px var(--done-edge);
+    color: var(--done-ink);
   }
   .streak {
     display: inline-flex;
@@ -189,9 +207,10 @@
       box-shadow 200ms var(--ease);
   }
   .tile.on {
-    background: var(--accent-soft);
-    box-shadow: 0 0 0 1px rgb(255 106 43 / 0.45) inset;
+    background: var(--done);
+    box-shadow: 0 0 0 1px var(--done-edge) inset;
   }
+  /* Untaken: the supplement's initial, so the circle is never an empty hole. */
   .big {
     flex: none;
     display: grid;
@@ -199,13 +218,16 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--line-strong) inset;
-    color: var(--accent-ink);
+    background: var(--accent-soft);
+    color: var(--accent-hi);
+    font-size: var(--t-md);
+    font-weight: 650;
     transition: background-color 200ms var(--ease);
   }
   .tile.on .big {
-    background: var(--accent);
-    box-shadow: none;
+    background: var(--done);
+    box-shadow: inset 0 0 0 1.5px var(--done-edge);
+    color: var(--done-ink);
   }
   .info {
     flex: 1;
@@ -219,34 +241,5 @@
   .info .muted {
     font-size: var(--t-sm);
     font-weight: 400;
-  }
-  .streak-text {
-    color: var(--ember);
-  }
-  .week {
-    display: flex;
-    gap: 5px;
-  }
-  .wd {
-    display: grid;
-    justify-items: center;
-    gap: 3px;
-  }
-  .wd i {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--raised);
-  }
-  .wd i.on {
-    background: var(--accent);
-  }
-  .wd i.today {
-    box-shadow: 0 0 0 1.5px var(--text);
-  }
-  .wd small {
-    color: var(--faint);
-    font-size: 9px;
-    font-weight: 600;
   }
 </style>

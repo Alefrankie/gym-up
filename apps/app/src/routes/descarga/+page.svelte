@@ -19,6 +19,15 @@
     setTimeout(() => (downloadStarted = false), 5000);
   }
 
+  let retrying = $state(false);
+  async function retry() {
+    if (retrying) return;
+    retrying = true;
+    downloadUnavailable = false;
+    await loadRelease();
+    retrying = false;
+  }
+
   async function loadRelease() {
     try {
       const response = await fetch('/update.json', { cache: 'no-store' });
@@ -89,9 +98,15 @@
         </a>
         <p class="file-note">Versión {apkVersion} · APK release firmado · Android 7 o posterior, 64 bits</p>
       {:else if downloadUnavailable}
-        <p class="download-error" role="alert">No se pudo cargar el APK release. Recarga la página e inténtalo de nuevo.</p>
+        <div class="download-error" role="alert">
+          <p>No se pudo cargar la última versión. Comprueba la conexión y vuelve a intentarlo.</p>
+          <button type="button" onclick={retry} aria-busy={retrying} aria-label={retrying ? 'Buscando la última versión' : undefined}>
+            <span class="busy-label">Reintentar</span>{#if retrying}<span class="busy-spin" aria-hidden="true"></span>{/if}
+          </button>
+        </div>
       {:else}
-        <p class="file-note" role="status">Cargando la última versión release…</p>
+        <!-- Holds the download button's place while the release is looked up, so the page does not jump. -->
+        <div class="download-pending" role="status" aria-busy="true" aria-label="Buscando la última versión"></div>
       {/if}
 
       {#if qrDataUrl}
@@ -302,9 +317,30 @@
   }
 
   .download-error {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     max-width: 420px;
-    color: var(--danger);
+    padding: 12px 12px 12px 16px;
+    border: 1px solid var(--danger-edge);
+    border-radius: 12px;
+    background: var(--danger-surface);
+    color: var(--danger-ink);
     font-size: 13px;
+  }
+  .download-error p {
+    flex: 1;
+    margin: 0;
+  }
+  .download-error button {
+    flex: none;
+    min-height: 44px;
+  }
+  .download-pending {
+    width: min(100%, 420px);
+    height: 56px;
+    border-radius: 999px;
+    background: var(--surface-hi);
   }
 
   .qr-prompt {

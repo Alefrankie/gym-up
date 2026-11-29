@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
   import type { SupplementListResponse } from '@gym-up/contracts';
@@ -6,7 +9,7 @@
   import { invalidateCache } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import { longDate, relativeDay } from '#lib/dates';
-  import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, loadSupplements, localDay, persistMark, withMark } from '#lib/supplements';
+  import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, initial, loadSupplements, localDay, persistMark, withMark } from '#lib/supplements';
   import { cancelCreatineReminder, scheduleCreatineReminder } from '#lib/notify';
   import DayStrip from '#lib/components/DayStrip.svelte';
   import SupplementCalendar from '#lib/components/SupplementCalendar.svelte';
@@ -114,7 +117,7 @@
 </script>
 
 <main>
-  <p><a class="back" href="/dashboard"><Icon name="left" size={18} /> {t('nav.home')}</a></p>
+  <BackLink href="/dashboard" label={t('nav.home')} />
   <h1>{t('supplements.title')}</h1>
   <p class="muted lead">{t('supplements.lead', { date: longDate() })}</p>
   {#if creatine(list)}
@@ -122,7 +125,7 @@
       <span class="reminder-copy">
         <strong id="reminder-label">{t('supplements.reminderChannel')}</strong>
         <span id="reminder-detail">{t('supplements.reminderSchedule')}</span>
-        <span class="reminder-status" class:warn={$creatineReminderError && !reminderBusy} aria-live="polite">{reminderBusy ? t('common.loading') : $creatineReminderError ? t('supplements.reminderNeedsAttention') : ''}</span>
+        <span class="reminder-status" class:warn={$creatineReminderError && !reminderBusy} aria-live="polite">{reminderBusy ? '' : $creatineReminderError ? t('supplements.reminderNeedsAttention') : ''}</span>
       </span>
       <span class="reminder-track" class:on={creatineReminderEnabled} aria-hidden="true"><span class="reminder-thumb"></span></span>
     </button>
@@ -135,7 +138,7 @@
         <li>
           <div class="row">
             <button type="button" class="tick" class:on={s.taken} aria-pressed={s.taken} aria-label={`${s.name}: ${s.taken ? t('supplements.takenToday') : t('supplements.markTaken')}`} onclick={() => toggle(s.id, !s.taken)}>
-              {#if s.taken}<Icon name="check" size={18} />{/if}
+              {#if s.taken}<Icon name="check" size={18} />{:else}<span aria-hidden="true">{initial(s.name)}</span>{/if}
             </button>
             <span class="grow">
               <strong>{s.name}</strong>
@@ -151,8 +154,7 @@
     </ul>
     <button type="button" class="add" onclick={() => (adding = true)}><Icon name="plus" size={18} /> {t('supplements.addButton')}</button>
 
-    <h2>{t('supplements.calendar')}</h2>
-    <p class="muted hint">{t('supplements.calendarHint')}</p>
+    <SectionHeader title={t('supplements.calendar')} />
     <SupplementCalendar items={list.items} today={list.day} selected={picked} onpick={(d) => (picked = picked === d ? null : d)} />
     {#if picked}
       {@const day = picked}
@@ -168,7 +170,7 @@
       </section>
     {/if}
   {:else if !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton rows={5} tile={40} height={56} />
   {/if}
 </main>
 
@@ -181,10 +183,10 @@
   <Sheet title={t('supplements.removeTitle')} onclose={() => !removeBusy && (removing = null)}>
     <p class="muted sheet-sub">{t('supplements.confirmRemove', { name: target.name })}</p>
     <div class="sheet-actions">
-      <button type="button" class="danger" disabled={removeBusy} onclick={() => remove(target.id)}>
-        <Icon name="trash" size={18} /> {removeBusy ? t('common.loading') : t('supplements.removeLabel', { name: target.name })}
+      <button type="button" class="danger" disabled={removeBusy} aria-busy={removeBusy} aria-label={removeBusy ? t('supplements.removing', { name: target.name }) : undefined} onclick={() => remove(target.id)}>
+        <span class="busy-label"><Icon name="trash" size={18} /> {t('supplements.removeLabel', { name: target.name })}</span>{#if removeBusy}<span class="busy-spin" aria-hidden="true"></span>{/if}
       </button>
-      <button type="button" class="ghost" disabled={removeBusy} onclick={() => (removing = null)}>{t('common.cancel')}</button>
+      <button type="button" class="ghost" data-sheet-initial-focus disabled={removeBusy} onclick={() => (removing = null)}>{t('common.cancel')}</button>
     </div>
   </Sheet>
 {/if}
@@ -272,9 +274,17 @@
     box-shadow: 0 0 0 1.5px var(--line-strong) inset;
     color: var(--accent-ink);
   }
-  .tick.on {
-    background: var(--accent);
+  /* Untaken row tick: the supplement's initial instead of an empty dark circle. */
+  .row .tick:not(.on) {
+    background: var(--accent-soft);
     box-shadow: none;
+    color: var(--accent-hi);
+    font-weight: 650;
+  }
+  .tick.on {
+    background: var(--done);
+    box-shadow: inset 0 0 0 1.5px var(--done-edge);
+    color: var(--done-ink);
   }
   .grow {
     flex: 1;
@@ -305,10 +315,6 @@
     background: none;
     box-shadow: 0 0 0 1px var(--line-strong) inset;
     color: var(--accent-hi);
-  }
-  .hint {
-    margin: -0.25rem 0 0.75rem;
-    font-size: var(--t-sm);
   }
   .pick {
     display: grid;

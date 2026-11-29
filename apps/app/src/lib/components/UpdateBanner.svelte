@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProgressBar from './ProgressBar.svelte';
   import { onMount } from 'svelte';
   import { t } from '#lib/i18n';
   import { appUpdates } from '#lib/updates.svelte';
@@ -24,7 +25,7 @@
               ? t('update.downloading')
               : t('update.progress', { percent: appUpdates.progressPercent })}
           </p>
-          <progress max="100" value={appUpdates.progressPercent ?? undefined}></progress>
+          <ProgressBar value={appUpdates.progressPercent} />
         {/if}
         {#if appUpdates.permissionRequired}
           <p>{t('update.permission')}</p>
@@ -48,13 +49,14 @@
     justify-content: space-between;
     gap: 1rem;
   }
+  .update { padding: 0.25rem 0 0.25rem 0.5rem; }
   .copy { min-width: 0; }
+  strong { color: var(--ember) !important; }
   strong { color: var(--accent-hi); font-size: var(--t-xs); }
   p { margin: 0.3rem 0 0; color: var(--muted); font-size: var(--t-sm); }
   .notes { color: var(--text); }
   .error { color: var(--danger, #d44); }
   .progress { margin-bottom: 0.3rem; }
-  progress { width: min(18rem, 100%); accent-color: var(--accent); }
   .actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 0.35rem; align-items: stretch; }
   .dismiss { background: transparent; color: var(--muted); box-shadow: none; }
   @media (max-width: 560px) {

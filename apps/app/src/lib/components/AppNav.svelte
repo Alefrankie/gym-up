@@ -12,12 +12,12 @@
   ];
 </script>
 
+<!-- Floating dock, icons only (DR-0037): each item keeps its name for screen readers and as a tooltip. -->
 <nav aria-label={t('nav.main')}>
   {#each links as link}
     {@const active = link.match.some((m) => page.url.pathname.startsWith(m))}
-    <a href={link.href} class:active aria-current={active ? 'page' : undefined}>
-      <span class="ico"><Icon name={link.icon} size={24} /></span>
-      <span class="label">{t(link.label)}</span>
+    <a href={link.href} class:active aria-current={active ? 'page' : undefined} aria-label={t(link.label)} title={t(link.label)}>
+      <Icon name={link.icon} size={24} />
     </a>
   {/each}
 </nav>
@@ -26,40 +26,59 @@
   nav {
     view-transition-name: nav;
     position: fixed;
-    inset: auto 0 0 0;
+    left: 50%;
+    bottom: calc(0.875rem + env(safe-area-inset-bottom));
+    z-index: 40;
+    transform: translateX(-50%);
+    width: min(calc(100% - 2rem), 26rem);
+    height: 64px;
     display: flex;
+    align-items: center;
     justify-content: space-around;
-    padding: 0 0.25rem env(safe-area-inset-bottom);
-    background: var(--bg);
-    border-top: 1px solid var(--line);
+    padding: 0 0.5rem;
+    border-radius: 24px;
+    background: rgb(30 27 25 / 0.86);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 18px 40px -12px rgb(0 0 0 / 0.8);
   }
   a {
-    position: relative;
-    flex: 1;
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 0.25rem;
-    min-height: 68px;
-    color: var(--faint);
-    text-decoration: none;
-    font-size: var(--t-xs);
-    font-weight: 500;
-    transition: color 180ms var(--ease);
-  }
-  .ico {
     display: grid;
     place-items: center;
     width: 56px;
-    height: 32px;
-    border-radius: 999px;
-    transition: background-color 200ms var(--ease);
+    height: 48px;
+    border-radius: 16px;
+    color: var(--faint);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      color 180ms var(--ease),
+      background-color 220ms var(--ease),
+      transform 140ms var(--ease);
   }
-  /* Active tab: accent icon on a soft pill, accent label. */
+  /* Immediate feedback under the finger, before the next screen arrives. */
+  a:active {
+    transform: scale(0.9);
+  }
+  a:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
   a.active {
-    color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
   }
-  a.active .ico {
-    background: var(--accent-soft);
+  @media (prefers-reduced-motion: reduce) {
+    a {
+      transition: none;
+    }
+    a:active {
+      transform: none;
+    }
+  }
+  @media (forced-colors: active) {
+    a.active {
+      outline: 2px solid Highlight;
+    }
   }
 </style>

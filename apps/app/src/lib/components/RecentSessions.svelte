@@ -1,0 +1,160 @@
+<script lang="ts">
+  import { exerciseHistoryResponseSchema } from '@gym-up/contracts';
+  import { dateLocale, t, tn } from '#lib/i18n';
+  import { cachedGet } from '#lib/offline/cache';
+  import { toDisplay } from '#lib/offline/workout-view.svelte';
+  import Icon from './Icon.svelte';
+
+  /**
+   * "Recent sessions" (DR-0037 variant 3), the one view of an exercise's recent history: the last session with all
+   * its sets (best highlighted) when known, then older sessions with their heaviest set, the history the server keeps.
+   * Links to the exercise's progress. Used by the workout exercise screen and the exercise detail.
+   */
+  let {
+    exerciseId,
+    unit,
+    last = null,
+  }: {
+    exerciseId: string;
+    unit: 'kg' | 'lbs';
+    /** The last session's sets (kg), when the screen has them. */
+    last?: { date: string; sets?: { weight: number; reps: number }[] } | null;
+  } = $props();
+
+  let trend = $state<{ v: number; d: string; key: string; iso: string }[]>([]);
+  $effect(() => {
+    const id = exerciseId;
+    const take = (points: { weight: number; date: string }[]) =>
+      (trend = points.slice(-8).map((p) => ({ v: toDisplay(p.weight, unit), iso: p.date, key: p.date.slice(0, 10), d: new Date(`${p.date.slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }).replace('.', '') })));
+    cachedGet(`/progress/exercises/${id}/history?range=all`, exerciseHistoryResponseSchema, { onCached: (c) => take(c.data) })
+      .then((r) => take(r.data))
+      .catch(() => {});
+  });
+
+  const ago = (iso: string) => {
+    const days = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 86_400_000));
+    return days === 0 ? t('common.today') : days === 1 ? t('common.yesterday') : tn('workout.daysAgo', days);
+  };
+
+  const lastSets = $derived(last?.sets?.length ? last.sets.map((x) => ({ w: toDisplay(x.weight, unit), r: x.reps })) : []);
+  const lastBest = $derived(lastSets.length ? lastSets.reduce((p, c) => (c.w > p.w || (c.w === p.w && c.r > p.r) ? c : p)) : null);
+  // Without the last session's sets, the newest history point leads (its heaviest set only).
+  const head = $derived(lastBest ? null : (trend.at(-1) ?? null));
+  const older = $derived(trend.filter((p) => p.key !== (last?.date.slice(0, 10) ?? head?.key)).slice(-3).reverse());
+  const top = $derived(Math.max(lastBest?.w ?? 0, head?.v ?? 0, ...older.map((p) => p.v)));
+</script>
+
+{#if lastBest || head}
+  <a class="last" href={`/progress/${encodeURIComponent(exerciseId)}`} aria-label={`${t('workout.lastSession')} · ${t('progress.byExercise')}`}>
+    <header>
+      <strong>{t('workout.recentSessions')}</strong>
+      <span>{t('workout.seeProgress')} <Icon name="right" size={16} /></span>
+    </header>
+    <div class="sess">
+      {#if lastBest}
+        <div class="se cur">
+          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={`${(lastBest.w / top) * 100}%`}></i></span><b>{lastBest.w} {unit} × {lastBest.r}</b></div>
+          <div class="se-sets">
+            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w} × {x.r}</span>{/each}
+          </div>
+        </div>
+      {:else if head}
+        <div class="se cur">
+          <div class="se-h"><small>{ago(head.iso)}</small><span class="se-bar"><i style:width={`${(head.v / top) * 100}%`}></i></span><b>{head.v} {unit}</b></div>
+        </div>
+      {/if}
+      {#each older as p (p.key)}
+        <div class="se">
+          <div class="se-h"><small>{p.d}</small><span class="se-bar"><i style:width={`${(p.v / top) * 100}%`}></i></span><b>{p.v} {unit}</b></div>
+        </div>
+      {/each}
+    </div>
+  </a>
+{/if}
+
+<style>
+  .sess {
+    display: grid;
+  }
+  .se {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .se:first-child {
+    border-top: 0;
+    padding-top: 0.25rem;
+  }
+  .se-h {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr auto;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: var(--t-sm);
+  }
+  .se-h small {
+    color: var(--muted);
+    font-size: var(--t-xs);
+  }
+  .se-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-hi);
+    overflow: hidden;
+  }
+  .se-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--done-edge);
+  }
+  .se.cur .se-bar i {
+    background: var(--accent);
+  }
+  .se-h b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .se-sets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding-left: 5.1rem;
+  }
+  .se-c {
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--surface-hi);
+    color: var(--muted);
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .se-c.best {
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ember) 45%, transparent);
+  }
+  .last {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    margin: 1.25rem 0 7rem;
+    padding: 0.875rem;
+    border-radius: 22px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .last header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.5rem;
+  }
+  .last header span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--muted);
+    font-size: var(--t-xs);
+  }
+</style>

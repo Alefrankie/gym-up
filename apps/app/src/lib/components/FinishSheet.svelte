@@ -120,11 +120,9 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
+  /* The global .chip look; only the tap target is taller here (a primary action in the sheet). */
   .chip {
     min-height: 40px;
-    padding: 0.3rem 0.8rem;
-    border-radius: 999px;
-    font-size: var(--t-sm);
   }
   .body {
     display: flex;

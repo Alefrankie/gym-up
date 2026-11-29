@@ -1,38 +1,50 @@
-@import '@fontsource-variable/inter';
-@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource-variable/outfit';
 
 /*
- * Gym Up: neutral graphite, one fire-orange accent, compact type.
- * Inter for everything you read; Barlow Condensed only for big training numerals (weights, timers).
+ * Gym Up (DR-0037): warm charcoal, fire orange for action and "now", burnt tones for done, amber for data.
+ * Outfit for everything, numerals included (tabular figures where numbers line up).
  * Elevation is a 1px line on a surface one step lighter than the page. No gradients, no glows.
  */
 :root {
-  --bg: #0e0e10;
+  --bg: #0f0e0d;
   --bg-glow: transparent;
-  --surface: #17171a;
-  --surface-hi: #1f1f23;
-  --raised: #29292e;
-  --line: #26262b;
-  --line-strong: #34343a;
-  --text: #ededef;
-  --muted: #8e8e98;
-  --faint: #6b6b74;
+  --surface: #181615;
+  --surface-hi: #221f1d;
+  --raised: #2b2725;
+  --line: #2a2624;
+  --line-strong: #3a3431;
+  --control-edge: #6e6762;
+  --text: #f1eeec;
+  --muted: #a39d99;
+  --faint: #8a8480;
+  /* Accent theme (DR-0037): one hue drives action, "now", glows and the done tones. Fire is the default. */
   --accent: #ff6a2b;
-  --accent-hi: #ff8450;
+  --accent-hi: #ff8a57;
+  --accent-deep: #c2481c;
   --accent-ink: #1a0b03;
-  --accent-soft: rgb(255 106 43 / 0.13);
-  --ember: #ffb347;
+  --accent-rgb: 255 106 43;
+  --accent-soft: rgb(var(--accent-rgb) / 0.13);
+  --ember: #ffbe5c;
   --info: #8ab4ff;
-  --ok: #7cc46a;
+  --ok: #86d073;
+  --done: color-mix(in oklab, var(--accent) 18%, #141210);
+  --done-edge: color-mix(in oklab, var(--accent) 42%, #141210);
+  --done-ink: var(--accent-hi);
   --danger: #f0564e;
+  --danger-surface: #321e20;
+  --danger-edge: #bd625e;
+  --danger-ink: #ffd3d0;
+
+  --radius-card: 22px;
+  --radius-pill: 999px;
 
   --shadow-card: 0 0 0 1px var(--line);
   --shadow-press: none;
   --shadow-accent: none;
   --shadow-pop: 0 0 0 1px var(--line-strong), 0 16px 32px -12px rgb(0 0 0 / 0.65);
 
-  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Barlow Condensed', 'Inter Variable', system-ui, sans-serif;
+  --font-body: 'Outfit Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Outfit Variable', system-ui, sans-serif;
 
   /* Type scale on a 16px root, measured against Gravl (dp = CSS px). */
   --t-xs: 0.75rem; /* 12 */
@@ -88,7 +100,7 @@ select {
 main {
   max-width: 34rem;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem calc(5.5rem + env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem calc(6.75rem + env(safe-area-inset-bottom));
 }
 
 button,
@@ -102,19 +114,20 @@ h1,
 h2,
 h3 {
   font-family: var(--font-body);
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   text-wrap: balance;
 }
 
+/* DR-0037 type scale: screen titles at 28 px, section titles at 18 px. */
 h1 {
-  font-size: var(--t-xl);
+  font-size: 1.75rem;
   margin: 0.75rem 0 1rem;
 }
 
 h2 {
-  font-size: var(--t-lg);
+  font-size: 1.125rem;
   font-weight: 600;
   margin: 1.5rem 0 0.75rem;
 }
@@ -135,15 +148,17 @@ a {
   transition: color 200ms var(--ease), opacity 200ms var(--ease);
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  min-height: 40px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: var(--t-sm);
-  font-weight: 500;
+/* Read by screen readers, not shown (e.g. how a list's gestures work). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 form {
@@ -186,6 +201,20 @@ textarea:focus {
   box-shadow: 0 0 0 1px var(--accent) inset, 0 0 0 3px var(--accent-soft);
 }
 
+/* Form fields share the Select control's edge: one 2 px stroke that only changes colour on focus. */
+:where(form, label) :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']), textarea) {
+  border: 2px solid var(--control-edge);
+  box-shadow: none;
+  transition: border-color 200ms var(--ease), background-color 200ms var(--ease);
+}
+:where(form, label) :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']), textarea):focus {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  :where(form, label) :is(input, textarea):focus { border-color: Highlight; }
+}
+
 input[type='checkbox'] {
   min-height: 0;
   width: 1.1rem;
@@ -221,6 +250,41 @@ button:disabled {
   cursor: default;
 }
 
+/* Busy control: keeps its colour, size and position; the label stays (hidden) to hold the width under a spinner. */
+button[aria-busy='true'],
+button[aria-busy='true']:disabled {
+  position: relative;
+  opacity: 1;
+  cursor: progress;
+}
+/* The label wrapper keeps the button's icon + text layout. */
+button > .busy-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+}
+button[aria-busy='true'] > .busy-label {
+  visibility: hidden;
+}
+button > .busy-spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: busy-spin 700ms linear infinite;
+}
+@keyframes busy-spin {
+  to { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: reduce) {
+  button > .busy-spin { animation: none; border-inline-end-color: currentColor; opacity: 0.6; }
+}
+
 button.primary {
   width: 100%;
   min-height: 48px;
@@ -248,6 +312,42 @@ button.danger {
   color: var(--danger);
 }
 
+/* DR-0037: the one standalone destructive action (archive, delete) at the end of a screen: red text, no frame. */
+.danger-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--danger);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* DR-0037: the one "add a row" action under a list or a table: full width, ghost, hairline dashed edge. */
+.add-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
 button.icon {
   width: 40px;
   min-height: 40px;
@@ -271,25 +371,54 @@ button.icon {
   font-weight: 550;
 }
 
+/* DR-0037: cards share the Tablero tile: 22 px corners, a hairline inside edge, one surface step up. */
 .card {
   background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  padding: 0.9rem;
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 1rem;
   margin: 0 0 0.75rem;
 }
 
+/* The lead card of a screen carries the fire glow, like Home's today tile. */
 .card.hero {
   position: relative;
   overflow: hidden;
+  background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.18), transparent 60%), var(--surface);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.28);
 }
 
+/* DR-0037: the one empty state: centred, muted, one accent link to the way out. */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+.empty p {
+  margin: 0;
+}
+.empty a {
+  color: var(--accent-hi);
+  font-weight: 600;
+}
+
+/* DR-0037: a list is one grouped block with hairline dividers (native inset-grouped), not a card per row. */
 .list {
   list-style: none;
   padding: 0;
   margin: 0.5rem 0 1rem;
   display: grid;
-  gap: 0.5rem;
+  gap: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.list li + li {
+  border-top: 1px solid var(--line);
 }
 
 .list li {
@@ -309,11 +438,11 @@ button.icon {
   gap: 0.7rem;
   color: var(--text);
   text-decoration: none;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  padding: 0.6rem 0.8rem;
-  border-radius: var(--radius);
-  min-height: 52px;
+  background: none;
+  box-shadow: none;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0;
+  min-height: 56px;
   transition: background-color 160ms var(--ease);
 }
 
@@ -326,6 +455,14 @@ button.icon {
   min-width: 0;
   display: grid;
   gap: 0.1rem;
+}
+
+/* DR-0037: the one row chevron (any row that opens a screen, in or out of a .list): 18 px, faint, never shrinks. */
+.chev {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  color: var(--faint);
 }
 
 .list strong {
@@ -353,7 +490,7 @@ button.icon {
 
 .chip.on {
   background: var(--accent-soft);
-  box-shadow: 0 0 0 1px rgb(255 106 43 / 0.5) inset;
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.5) inset;
   color: var(--accent-hi);
 }
 
@@ -469,5 +606,114 @@ main {
 @keyframes loading-in {
   to {
     opacity: 1;
+  }
+}
+
+/* Screen transitions (see +layout.svelte): a quick cross-fade with a short directional slide; the nav bar holds still. */
+/* Native apps scroll without a visible bar (the gesture is the affordance); no gutter is reserved either. */
+html,
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+}
+::view-transition-old(root) {
+  animation-name: vt-out;
+}
+::view-transition-new(root) {
+  animation-name: vt-in;
+}
+html[data-nav='back']::view-transition-old(root) {
+  animation-name: vt-out-back;
+}
+html[data-nav='back']::view-transition-new(root) {
+  animation-name: vt-in-back;
+}
+::view-transition-group(nav) {
+  animation: none;
+}
+@keyframes vt-out {
+  to { opacity: 0; transform: translateX(-16px); }
+}
+@keyframes vt-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+@keyframes vt-out-back {
+  to { opacity: 0; transform: translateX(16px); }
+}
+@keyframes vt-in-back {
+  from { opacity: 0; transform: translateX(-16px); }
+}
+
+/* Content scrolling under the phone's status bar fades out instead of colliding with the clock and icons. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 35;
+  height: calc(env(safe-area-inset-top) + 0.5rem);
+  background: linear-gradient(var(--bg) 70%, transparent);
+  pointer-events: none;
+}
+
+/* Accent themes, chosen in Settings and applied before first paint (app.html). Ink stays dark on every accent. */
+:root[data-accent='blue'] {
+  --accent: #3d8bff;
+  --accent-hi: #6ea8ff;
+  --accent-deep: #1f5fcc;
+  --accent-ink: #04122b;
+  --accent-rgb: 61 139 255;
+}
+:root[data-accent='lime'] {
+  --accent: #a3e635;
+  --accent-hi: #bef264;
+  --accent-deep: #6b9a1a;
+  --accent-ink: #142003;
+  --accent-rgb: 163 230 53;
+}
+:root[data-accent='violet'] {
+  --accent: #9b6bff;
+  --accent-hi: #b693ff;
+  --accent-deep: #6a3fd1;
+  --accent-ink: #13072b;
+  --accent-rgb: 155 107 255;
+}
+
+/* Life (DR-0037): a screen's blocks rise in, one after another, the first time they appear. */
+@media (prefers-reduced-motion: no-preference) {
+  main > * {
+    animation: rise 460ms var(--ease) both;
+  }
+  main > *:nth-child(2) { animation-delay: 35ms; }
+  main > *:nth-child(3) { animation-delay: 70ms; }
+  main > *:nth-child(4) { animation-delay: 105ms; }
+  main > *:nth-child(5) { animation-delay: 140ms; }
+  main > *:nth-child(6) { animation-delay: 175ms; }
+  main > *:nth-child(7) { animation-delay: 210ms; }
+  main > *:nth-child(n + 8) { animation-delay: 245ms; }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* Pressable surfaces answer the finger at once. */
+:where(a.tile, button.tile, .list li > a, .row, .hero, a.card) {
+  transition: transform 140ms var(--ease), background-color 160ms var(--ease);
+}
+:where(a.tile, button.tile, .list li > a, .row, a.hero, a.card):active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(a.tile, button.tile, .list li > a, .row, a.hero, a.card):active {
+    transform: none;
   }
 }

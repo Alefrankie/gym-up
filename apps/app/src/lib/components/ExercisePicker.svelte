@@ -1,15 +1,15 @@
 <script lang="ts">
   import { exerciseName } from '#lib/exercise-name';
   import { t } from '#lib/i18n';
-  import { fly } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
+  import { onMount } from 'svelte';
   import type { LibraryExerciseDto } from '@gym-up/contracts';
   import { equipment, muscle } from '#lib/labels';
-  import Icon from './Icon.svelte';
+  import Sheet from './Sheet.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import ExerciseFilters from './ExerciseFilters.svelte';
   import { emptyFilter, filterExercises } from '#lib/exercise-filter';
 
+  /** Pick one library exercise: the shared bottom sheet with the library filters and a grouped list. */
   let {
     exercises,
     title,
@@ -23,73 +23,55 @@
   } = $props();
 
   let filter = $state(emptyFilter());
+  let body: HTMLDivElement;
   const matches = $derived(filterExercises(exercises, filter, (e) => exerciseName(e.name)).slice(0, 80));
+
+  // The Sheet focuses its close button on mount (children mount first); searching is the point here, so take focus after.
+  onMount(() => {
+    body.querySelector<HTMLInputElement>('input[type="search"]')?.focus({ preventScroll: true });
+  });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
-
-<div class="sheet" transition:fly={{ y: 40, duration: 300, easing: cubicOut }} role="dialog" aria-modal="true" aria-label={title}>
-  <header>
-    <h2>{title}</h2>
-    <button class="icon ghost" onclick={onclose} aria-label={t('common.close')}><Icon name="x" size={18} /></button>
-  </header>
-  <ExerciseFilters bind:filter autofocus />
-  <ul>
-    {#each matches as ex (ex.id)}
-      <li>
-        <button class="pick" onclick={() => onpick(ex)}>
-          <span class="tile"><MuscleFigure primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} size={22} /></span>
-          <span class="grow">
-            <strong>{exerciseName(ex.name)}</strong>
-            <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}</span>
-          </span>
-        </button>
-      </li>
+<Sheet {title} {onclose}>
+  <div class="picker" bind:this={body}>
+    <ExerciseFilters bind:filter />
+    {#if matches.length}
+      <ul class="list">
+        {#each matches as ex (ex.id)}
+          <li>
+            <button type="button" class="pick" onclick={() => onpick(ex)}>
+              <span class="tile"><MuscleFigure primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} size={22} /></span>
+              <span class="grow">
+                <strong>{exerciseName(ex.name)}</strong>
+                <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}</span>
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
     {:else}
-      <li class="muted empty">{t('library.noMatch')}</li>
-    {/each}
-  </ul>
-</div>
+      <p class="empty">{t('library.noMatch')}</p>
+    {/if}
+  </div>
+</Sheet>
 
 <style>
-  .sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem calc(1rem + env(safe-area-inset-bottom));
-    background: var(--bg);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  header h2 {
-    margin: 0.4rem 0;
-    font-size: var(--t-lg);
-  }
-  ul {
-    flex: 1;
-    overflow-y: auto;
-    list-style: none;
-    margin: 0 -1rem;
-    padding: 0.2rem 1rem;
+  .picker {
     display: grid;
-    gap: 0.4rem;
-    align-content: start;
+    gap: 0.6rem;
   }
   .pick {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     min-height: 56px;
     display: flex;
     align-items: center;
     gap: 0.7rem;
-    padding: 0.4rem 0.75rem 0.4rem 0.45rem;
-    border-radius: var(--radius);
-    background: var(--surface);
+    padding: 0.4rem 0.9rem 0.4rem 0.6rem;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text);
     text-align: left;
     font-weight: 400;
   }
@@ -105,20 +87,5 @@
     border-radius: var(--radius-sm);
     background: var(--surface-hi);
     box-shadow: 0 0 0 1px var(--line) inset;
-  }
-  .grow {
-    display: grid;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-  .grow strong {
-    font-weight: 550;
-  }
-  .grow .muted {
-    font-size: var(--t-sm);
-  }
-  .empty {
-    padding: 1rem 0;
-    font-size: var(--t-sm);
   }
 </style>

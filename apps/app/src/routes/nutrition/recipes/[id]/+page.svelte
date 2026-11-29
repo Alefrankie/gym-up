@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
@@ -14,6 +17,7 @@
   import { session } from '#lib/session';
   import { amount, newLogAttempt, num, recipePhotoUrl, relativeWhen, scaled, sendLogAttempt, tagKey, type RecipeLogAttempt } from '#lib/recipes';
   import AppNav from '#lib/components/AppNav.svelte';
+  import ActionBar from '#lib/components/ActionBar.svelte';
   import Avatar from '#lib/components/Avatar.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Sheet from '#lib/components/Sheet.svelte';
@@ -197,12 +201,12 @@
 
 {#if error}
   <main>
-    <p><a class="back" href="/nutrition?tab=recetas"><Icon name="left" size={18} /> {t('recipes.tab.recipes')}</a></p>
+    <BackLink href="/nutrition?tab=recetas" label={t('recipes.tab.recipes')} />
     <p class="error" role="alert">{error}</p>
   </main>
 {:else if !recipe}
   <main>
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={3} height={180} />
   </main>
 {:else}
   <div class="hero">
@@ -214,7 +218,7 @@
   </div>
 
   <main class="detail">
-    <p class="backrow"><a class="back" href="/nutrition?tab=recetas"><Icon name="left" size={18} /> {t('recipes.tab.recipes')}</a></p>
+    <BackLink href="/nutrition?tab=recetas" label={t('recipes.tab.recipes')} />
 
     <h1>{recipe.title}</h1>
     <p class="byline">
@@ -276,8 +280,8 @@
       <p class="fine">{t('recipes.noMacros')}</p>
     {/if}
 
-    <div class="serv-head">
-      <h2>{t('recipes.ingredients')}</h2>
+    <SectionHeader title={t('recipes.ingredients')}>
+      {#snippet action()}
       <div class="stepper">
         <button
           type="button"
@@ -295,7 +299,8 @@
           onclick={() => (servings = Math.min(20, servings + 1))}><Icon name="up" size={16} /></button
         >
       </div>
-    </div>
+      {/snippet}
+    </SectionHeader>
 
     <ul class="ing">
       {#each recipe.ingredients as ing (ing.id)}
@@ -314,7 +319,7 @@
       {/each}
     </ul>
 
-    <h2>{t('recipes.steps')}</h2>
+    <SectionHeader title={t('recipes.steps')} />
     <ol class="steps">
       {#each recipe.steps as s (s.order)}
         <li>
@@ -343,12 +348,15 @@
       <p class="fine no-macros">{t('recipes.addNoMacros')}</p>
     {/if}
 
-    <div class="dock">
-      {#if logged}
-        <a class="primary done" href="/nutrition">{t('recipes.added')} {t('recipes.seeToday')}</a>
-      {:else}
-        <button type="button" class="primary" disabled={!recipe.macros} onclick={openLog}>{t('recipes.addToToday')}</button>
-      {/if}
+    <ActionBar
+      dock
+      label={logged ? `${t('recipes.added')} ${t('recipes.seeToday')}` : t('recipes.addToToday')}
+      href={logged ? '/nutrition' : undefined}
+      disabled={!logged && !recipe.macros}
+      onclick={logged ? undefined : openLog}
+    >
+      {#snippet after()}
+        {#if recipe}
       {#if recipe.isMine}
         <span class="fav" title={tn('recipes.likes', recipe.likeCount)}>
           <Icon name="heart" size={20} />{recipe.likeCount}
@@ -365,7 +373,9 @@
           onclick={toggleLike}><Icon name="heart" size={20} /></button
         >
       {/if}
-    </div>
+        {/if}
+      {/snippet}
+    </ActionBar>
   </main>
 {/if}
 
@@ -438,9 +448,6 @@
     padding-top: 0;
     padding-bottom: calc(11.5rem + env(safe-area-inset-bottom));
   }
-  .backrow {
-    margin: 0.4rem 0 0.2rem;
-  }
   h1 {
     margin: 0.2rem 0 0.5rem;
   }
@@ -508,7 +515,7 @@
   .macros .n {
     display: block;
     font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 600;
     font-size: 1.375rem;
     line-height: 1.1;
     white-space: nowrap;
@@ -531,16 +538,6 @@
   .no-macros {
     margin: 1rem 0 0;
     font-size: var(--t-sm);
-  }
-  .serv-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.4rem;
-  }
-  .serv-head h2 {
-    margin: 0;
   }
   .stepper {
     display: flex;
@@ -654,7 +651,7 @@
     background: var(--accent);
     color: var(--accent-ink);
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
   }
   ol.steps p {
     margin: 0;
@@ -666,34 +663,7 @@
     color: var(--faint);
     font-size: var(--t-xs);
   }
-  .dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    z-index: 20;
-    display: flex;
-    gap: 0.5rem;
-    max-width: 34rem;
-    margin: 0 auto;
-    padding: 0.7rem 1rem;
-    background: linear-gradient(to top, var(--bg) 74%, rgb(14 14 16 / 0));
-  }
-  .dock .primary {
-    flex: 1;
-    margin-top: 0;
-  }
-  .dock .done {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 650;
-    text-decoration: none;
-  }
-  .dock .fav {
+  .fav {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -707,17 +677,17 @@
     color: var(--muted);
     font-size: var(--t-sm);
   }
-  .dock .fav:not(button) {
+  .fav:not(button) {
     width: auto;
     min-width: 56px;
     padding: 0 0.7rem;
     color: var(--muted);
   }
-  .dock .fav.on {
+  .fav.on {
     color: var(--accent);
     background: var(--accent-soft);
   }
-  .dock .fav.on :global(path) {
+  .fav.on :global(path) {
     fill: currentColor;
   }
   .lead-sheet {

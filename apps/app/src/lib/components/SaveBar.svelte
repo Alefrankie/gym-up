@@ -1,13 +1,16 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import { fade, fly, scale } from 'svelte/transition';
+  import type { ComponentProps, Snippet } from 'svelte';
+  import { scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { t } from '#lib/i18n';
-  import Icon from './Icon.svelte';
+  import ActionBar from './ActionBar.svelte';
+
+  type Action = Pick<ComponentProps<typeof ActionBar>, 'label' | 'icon' | 'trailingIcon' | 'href' | 'onclick' | 'variant' | 'disabled' | 'busy'>;
 
   /**
-   * The floating bottom action of an editor: the save button while there are unsaved changes, then the
-   * button itself turns into a quick check (no "saved" caption), then the screen's own action (`idle`).
+   * The floating bottom action of an editor, on the one ActionBar: the save button while there are unsaved changes,
+   * then the button itself turns into a quick check (no "saved" caption), then the screen's own `action`
+   * (with its optional `secondary` text action under it).
    */
   let {
     dirty,
@@ -16,7 +19,8 @@
     disabled = false,
     label = t('common.saveChanges'),
     onsave,
-    idle,
+    action,
+    secondary,
   }: {
     dirty: boolean;
     saved: boolean;
@@ -24,13 +28,15 @@
     disabled?: boolean;
     label?: string;
     onsave: () => void;
-    idle?: Snippet;
+    action?: Action;
+    secondary?: Snippet;
   } = $props();
 
   // The check shows for a beat right after a save, then hands over to the idle action.
   let flash = $state(false);
-  let height = $state(0);
   let wasSaved = false;
+  // Svelte transitions run in JS, so the global reduced-motion CSS rule does not reach them.
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   $effect(() => {
     if (saved && !wasSaved && !dirty) {
       flash = true;
@@ -43,54 +49,35 @@
   });
 </script>
 
-{#if dirty || flash || idle}
-  <!-- The bar floats over the page: this keeps the same room at the end so the last content can scroll clear of it. -->
-  <div class="room" style:height={`${height}px`} aria-hidden="true"></div>
-  <div class="bar" bind:offsetHeight={height} transition:fly={{ y: 24, duration: 220, easing: cubicOut }}>
-    {#if dirty}
-      <!-- White, not orange: saving must never look like the screen's own action (e.g. "Start routine"). -->
-      <button class="primary save" disabled={busy || disabled} onclick={onsave} in:fade={{ duration: 150 }}>
-        {#if busy}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name="check" size={18} />{/if}
-        {busy ? t('common.saving') : label}
-      </button>
-    {:else if flash}
-      <span class="done" role="status" aria-label={t('common.saved')} in:scale={{ start: 0.9, duration: 220, easing: cubicOut }}>
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-      </span>
-    {:else}
-      {@render idle?.()}
-    {/if}
-  </div>
+{#snippet done()}
+  <span class="done action-fill" role="status" aria-label={t('common.saved')} in:scale={{ start: 0.9, duration: reduced ? 0 : 220, easing: cubicOut }}>
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+  </span>
+{/snippet}
+
+{#if dirty || flash || action}
+  <!-- One bar that changes its button: above the exercise screen too, so unsaved set changes made there stay one tap from saving. -->
+  <ActionBar
+    layer={46}
+    variant={dirty ? 'contrast' : action?.variant}
+    icon={dirty ? 'check' : action?.icon}
+    trailingIcon={dirty ? undefined : action?.trailingIcon}
+    label={dirty ? (busy ? t('common.saving') : label) : action?.label}
+    href={dirty ? undefined : action?.href}
+    onclick={dirty ? onsave : action?.onclick}
+    busy={dirty ? busy : action?.busy}
+    disabled={dirty ? disabled : action?.disabled}
+    children={!dirty && flash ? done : undefined}
+    secondary={!dirty && !flash ? secondary : undefined}
+  />
 {/if}
 
 <style>
-  .bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    /* Above the exercise screen too: unsaved set changes made there must stay one tap from saving. */
-    z-index: 46;
-    padding: 1.25rem 1rem calc(0.9rem + env(safe-area-inset-bottom));
-    display: grid;
-    gap: 0.4rem;
-    justify-items: center;
-    background: linear-gradient(180deg, transparent, var(--bg) 55%);
-    pointer-events: none;
-  }
-  .room {
-    flex: none;
-  }
-  .bar > :global(*) {
-    pointer-events: auto;
-  }
   .done {
     display: grid;
     place-items: center;
-    width: 100%;
-    max-width: 16rem;
-    min-height: 48px;
-    border-radius: 999px;
+    min-height: 56px;
+    border-radius: var(--radius-pill);
     background: var(--ok);
     color: #0d1f07;
   }
@@ -108,33 +95,5 @@
     to {
       stroke-dashoffset: 0;
     }
-  }
-  .spinner {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    animation: spin 700ms linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .save {
-    background: var(--text);
-    color: var(--bg);
-  }
-  .save:active:not(:disabled) {
-    background: #ffffff;
-  }
-  .bar :global(.primary) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    max-width: 16rem;
-    margin: 0;
   }
 </style>

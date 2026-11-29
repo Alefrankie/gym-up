@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import BackLink from '#lib/components/BackLink.svelte';
   import { t } from '#lib/i18n';
   import { goto } from '$app/navigation';
   import { onDestroy, onMount } from 'svelte';
@@ -229,9 +231,7 @@
 </script>
 
 <main>
-  <p class="backrow">
-    <a class="back" href="/nutrition?tab=recetas"><Icon name="left" size={18} /> {t('recipes.tab.recipes')}</a>
-  </p>
+  <BackLink href="/nutrition?tab=recetas" label={t('recipes.tab.recipes')} />
 
   <h1>{t('recipes.create.title')}</h1>
 
@@ -286,7 +286,7 @@
     </label>
   </div>
 
-  <h2 class="sect">{t('recipes.ingredients')}</h2>
+  <SectionHeader title={t('recipes.ingredients')} />
   {#each ingredients as ing (ing.key)}
     <div class="ing">
       <div class="ing-top">
@@ -325,7 +325,7 @@
     <Icon name="plus" size={16} /> {t('recipes.create.addIngredient')}
   </button>
 
-  <h2 class="sect">{t('recipes.steps')}</h2>
+  <SectionHeader title={t('recipes.steps')} />
   {#each steps as step, index (step.key)}
     <div class="step">
       <span class="n">{index + 1}</span>
@@ -351,7 +351,7 @@
     <Icon name="plus" size={16} /> {t('recipes.create.addStep')}
   </button>
 
-  <h2 class="sect">{t('recipes.create.tags')}</h2>
+  <SectionHeader title={t('recipes.create.tags')} />
   <div class="chips">
     {#each RECIPE_TAGS as tag (tag)}
       {@const on = tags.includes(tag)}
@@ -366,7 +366,7 @@
     {/each}
   </div>
 
-  <h2 class="sect">{t('recipes.create.macros')}</h2>
+  <SectionHeader title={t('recipes.create.macros')} />
   <label class="toggle">
     <input type="checkbox" bind:checked={macrosOn} />
     <span>{t('recipes.create.macrosHint')}</span>
@@ -406,9 +406,6 @@
 <AppNav />
 
 <style>
-  .backrow {
-    margin: 0.4rem 0 0.2rem;
-  }
   h1 {
     margin: 0.2rem 0 0.9rem;
   }
@@ -497,9 +494,6 @@
   }
   .row4 {
     grid-template-columns: repeat(4, 1fr);
-  }
-  .sect {
-    margin: 1.2rem 0 0.5rem;
   }
   .ing {
     display: grid;
@@ -597,7 +591,7 @@
     background: var(--accent-soft);
     color: var(--accent-hi);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
   }
   .step-body {
     display: grid;
@@ -634,6 +628,6 @@
   }
   .publish {
     margin-top: 1.1rem;
-    margin-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    margin-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }
 </style>

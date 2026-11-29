@@ -56,7 +56,7 @@ export type StartOutcome = { kind: 'started'; workoutId: string; firstExerciseId
 /** `day` (YYYY-MM-DD) logs the routine as done on an earlier day instead of today. */
 export async function startRoutine(
   routineDayId: string,
-  confirmReplace: (inProgressName: string) => boolean,
+  confirmReplace: (inProgressName: string) => boolean | Promise<boolean>,
   day?: string,
 ): Promise<StartOutcome> {
   const active = await getActiveWorkoutId();
@@ -66,7 +66,7 @@ export async function startRoutine(
       if (snap.routineDayId === routineDayId && snap.day === day) {
         return { kind: 'started', workoutId: active, firstExerciseId: snap.exercises[0]?.exerciseId ?? null };
       }
-      if (!confirmReplace(snap.dayName)) return { kind: 'declined' };
+      if (!(await confirmReplace(snap.dayName))) return { kind: 'declined' };
       await cancelWorkoutById(active);
     }
   }

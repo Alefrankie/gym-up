@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { programListResponseSchema, type ProgramListResponse, type ProgramSummaryDto } from '@gym-up/contracts';
@@ -6,6 +7,7 @@
   import { cachedGet } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
+  import IconButton from '#lib/components/IconButton.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import NewProgramSheet from '#lib/components/NewProgramSheet.svelte';
   import ProgramThumb from '#lib/components/ProgramThumb.svelte';
@@ -59,7 +61,7 @@
 <main>
   <header class="top">
     <h1>{t('nav.train')}</h1>
-    <button type="button" class="icon add" aria-label={t('programs.new')} onclick={() => (creating = true)}><Icon name="plus" size={20} /></button>
+    <IconButton label={t('programs.new')} onclick={() => (creating = true)} />
   </header>
   <SyncBanner />
   {#if stale}<p class="muted">{t('programs.stale')}</p>{/if}
@@ -78,7 +80,7 @@
   </div>
 
   {#if !data && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={4} height={96} />
   {:else if data}
     {#snippet row(p: ProgramSummaryDto)}
       <li>
@@ -89,17 +91,29 @@
             <span class="muted">{meta(p)}</span>
             {#if p.id === data?.activeProgramId}<span class="active"><span class="dot"></span>{t('programs.active')}</span>{/if}
           </span>
-          <Icon name="right" size={18} />
+          <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
         </a>
       </li>
     {/snippet}
 
+    {@const active = !q ? mine.find((p) => p.id === data?.activeProgramId) : undefined}
+    {#if active && filter !== 'templates'}
+      <!-- DR-0037: the program you follow leads the screen as the large tile. -->
+      <a class="hero" href={`/programs/${active.id}`}>
+        <span class="lab"><span class="dot"></span>{t('programs.active')}</span>
+        <strong class="hero-name">{active.name}</strong>
+        <span class="muted">{meta(active)}</span>
+        <span class="hero-thumb"><ProgramThumb muscles={active.muscles} /></span>
+        <span class="hero-go">{t('programs.open')}</span>
+      </a>
+    {/if}
+
     {#if filter !== 'templates'}
-      <h2>{t('programs.mine')}</h2>
+      {#if mine.length > (active ? 1 : 0) || !mine.length}<h2>{t('programs.mine')}</h2>{/if}
       {#if mine.length}
-        <ul class="rows">{#each mine as p (p.id)}{@render row(p)}{/each}</ul>
+        <ul class="rows">{#each mine.filter((p) => p !== active) as p (p.id)}{@render row(p)}{/each}</ul>
       {:else if !q}
-        <button type="button" class="empty" onclick={() => (creating = true)}>
+        <button type="button" class="add-first" onclick={() => (creating = true)}>
           <Icon name="plus" size={18} /> {t('programs.emptyMine')}
         </button>
       {:else}
@@ -121,14 +135,59 @@
 <AppNav />
 
 <style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.75rem;
+    margin: 1rem 0 0.5rem;
+    padding: 1rem;
+    border-radius: 22px;
+    background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .hero > :not(.hero-thumb) {
+    grid-column: 1;
+  }
+  .hero .lab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--accent-hi);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .hero-name {
+    font-size: 1.75rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .hero-thumb {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+    transform: scale(1.1);
+    transform-origin: right center;
+  }
+  .hero-go {
+    grid-column: 1 / -1 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: 0.5rem;
+    border-radius: 999px;
+    background: var(--surface-hi);
+    font-weight: 600;
+  }
   .top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-  }
-  .add {
-    border-radius: 50%;
-    color: var(--accent-hi);
   }
   .search {
     position: relative;
@@ -215,7 +274,7 @@
     border-radius: 50%;
     background: var(--accent);
   }
-  .empty {
+  .add-first {
     width: 100%;
     display: flex;
     align-items: center;

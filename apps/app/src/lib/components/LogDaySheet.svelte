@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { programDetailDtoSchema, programListResponseSchema, type ProgramDetailDto } from '@gym-up/contracts';
@@ -39,7 +41,7 @@
     error = null;
     try {
       // Today is a normal live workout (with its timer); any other day is logged for that date.
-      const out = await startRoutine(routineId, (current) => confirm(t('routine.replaceConfirm', { current, name })), day === localDay() ? undefined : day);
+      const out = await startRoutine(routineId, async (current) => await askConfirm(t('routine.replaceConfirm', { current, name })), day === localDay() ? undefined : day);
       if (out.kind === 'started') {
         onclose();
         await goto(`/workout/${out.workoutId}`);
@@ -53,8 +55,8 @@
   }
 </script>
 
-<Sheet title={t('logDay.title', { day: longDate(new Date(`${day}T12:00:00`)) })} {onclose}>
-  <p class="muted hint">{t('logDay.hint')}</p>
+<Sheet title={day === localDay() ? t('logDay.titleToday') : t('logDay.title', { day: longDate(new Date(`${day}T12:00:00`)) })} {onclose}>
+  <p class="muted hint">{day === localDay() ? t('logDay.hintToday') : t('logDay.hint')}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if program}
     <ul class="routines">
@@ -72,7 +74,7 @@
       {/each}
     </ul>
   {:else if !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={5} height={64} />
   {/if}
 </Sheet>
 

@@ -10,5 +10,5 @@
 </script>
 
 <main>
-  <p class="muted loading">{t('common.loading')}</p>
+  <div aria-busy="true" aria-label={t('common.loading')}></div>
 </main>

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { t, tn } from '#lib/i18n';
   import { page } from '$app/state';
@@ -26,8 +29,10 @@
   import SortableRows from '#lib/components/SortableRows.svelte';
   import KebabButton from '#lib/components/KebabButton.svelte';
   import SetPlanEditor from '#lib/components/SetPlanEditor.svelte';
-  import TargetMuscles from '#lib/components/TargetMuscles.svelte';
+  import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
   import SaveBar from '#lib/components/SaveBar.svelte';
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import IconButton from '#lib/components/IconButton.svelte';
   import PastDaySheet from '#lib/components/PastDaySheet.svelte';
   import ExerciseScreen from '#lib/components/ExerciseScreen.svelte';
   import WeekdayPicker from '#lib/components/WeekdayPicker.svelte';
@@ -231,7 +236,7 @@
     starting = true;
     error = null;
     try {
-      const out = await startRoutine(routineId, (n) => confirm(t('routine.replaceConfirm', { current: n, name })), day);
+      const out = await startRoutine(routineId, async (n) => await askConfirm(t('routine.replaceConfirm', { current: n, name })), day);
       if (out.kind === 'started') {
         await goto(out.firstExerciseId ? `/workout/${out.workoutId}/${out.firstExerciseId}` : `/workout/${out.workoutId}`);
         return;
@@ -245,10 +250,10 @@
 </script>
 
 <main>
-  <p><a class="back" href={`/programs/${programId}`}><Icon name="left" size={16} /> {detail?.name ?? t('routine.program')}</a></p>
+  <BackLink href={`/programs/${programId}`} label={detail?.name ?? t('routine.program')} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !detail && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton rows={6} tile={64} height={88} />
   {:else if detail}
     {#if editable}
       <input class="title-input" maxlength="60" aria-label={t('routine.name')} placeholder={t('routine.name')} bind:value={name} oninput={touch} />
@@ -263,17 +268,16 @@
     {/if}
 
     {#if exercises.length}
-      <TargetMuscles muscles={muscleLoad(exercises)} />
+      <MuscleCoverage muscles={muscleLoad(exercises)} />
     {/if}
 
-    <div class="head">
-      <h2>{tn('programs.exercises', exercises.length)}</h2>
-      {#if editable}
-        <button class="icon add" onclick={() => (picker = { mode: 'add' })} disabled={exercises.length >= PROGRAM_LIMITS.exercises} aria-label={t('routine.addExercise')}>
-          <Icon name="plus" size={18} />
-        </button>
-      {/if}
-    </div>
+    <SectionHeader title={tn('programs.exercises', exercises.length)}>
+      {#snippet action()}
+        {#if editable}
+          <IconButton label={t('routine.addExercise')} onclick={() => (picker = { mode: 'add' })} disabled={exercises.length >= PROGRAM_LIMITS.exercises} />
+        {/if}
+      {/snippet}
+    </SectionHeader>
 
     {#if exercises.length === 0}
       <section class="card empty">
@@ -282,6 +286,7 @@
       </section>
     {:else}
       <SortableRows
+        grouped
         items={exercises}
         key={(e) => e.key}
         disabled={!editable}
@@ -302,7 +307,7 @@
                 <strong>{exerciseName(e.exerciseName)}</strong>
                 <span class="muted">{#if library.find((x) => x.id === e.exerciseId)?.equipment}{equipment(library.find((x) => x.id === e.exerciseId)!.equipment)} ·{' '}{/if}{muscle(e.muscleGroup)} · {tn('routine.sets', e.targetSets)} · {t('routine.reps', { n: e.targetReps })}{#if e.sets.some((s) => s.type !== 'normal')} · {e.sets.filter((s) => s.type !== 'normal').map((s) => ({ warmup: t('plan.short.warmup'), drop: t('plan.short.drop'), failure: t('plan.short.failure') })[s.type as 'warmup']).join(' ')}{/if}</span>
               </span>
-              {#if !menu}<Icon name="right" size={18} />{/if}
+              {#if !menu}<span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>{/if}
             </button>
             {#if menu}<KebabButton onclick={menu} />{/if}
           </div>
@@ -314,12 +319,17 @@
 </main>
 
 {#if detail && editable}
-  <SaveBar {dirty} {saved} {busy} disabled={!name.trim()} label={t('routine.save')} onsave={save}>
-    {#snippet idle()}
-      {#if exercises.length}
-        <button class="primary go" disabled={starting} onclick={() => start()}><Icon name="bolt" size={16} /> {starting ? t('routine.starting') : t('routine.start')}</button>
-        <button type="button" class="ghost past" disabled={starting} onclick={() => (pastDay = true)}><Icon name="history" size={16} /> {t('routine.logPast')}</button>
-      {/if}
+  <SaveBar
+    {dirty}
+    {saved}
+    {busy}
+    disabled={!name.trim()}
+    label={t('routine.save')}
+    onsave={save}
+    action={exercises.length ? { label: starting ? t('routine.starting') : t('routine.start'), icon: 'bolt', busy: starting, onclick: () => start() } : undefined}
+  >
+    {#snippet secondary()}
+      <button type="button" disabled={starting} onclick={() => (pastDay = true)}><Icon name="history" size={16} /> {t('routine.logPast')}</button>
     {/snippet}
   </SaveBar>
 {/if}
@@ -338,8 +348,7 @@
     onclose={() => (open = null)}
   >
     {#if editable}
-      <h2 class="first">{t('routine.setsTitle')}</h2>
-      <SetPlanEditor bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
+      <SetPlanEditor title={t('routine.setsTitle')} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
     {/if}
   </ExerciseScreen>
 {/if}
@@ -365,27 +374,10 @@
     width: 100%;
     margin-top: 0.5rem;
   }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .head h2 {
-    margin: 1.25rem 0 0.5rem;
-  }
-  .add {
-    width: 36px;
-    min-height: 36px;
-    border-radius: 50%;
-    color: var(--accent);
-  }
   .ex {
     display: flex;
     align-items: center;
     padding-right: 0.25rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
   }
   .head-row {
     flex: 1;
@@ -394,17 +386,13 @@
     display: flex;
     align-items: center;
     gap: 0.7rem;
-    padding: 0.4rem 0.75rem 0.4rem 0.45rem;
-    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem 0.5rem 0.6rem;
+    border-radius: 0;
     background: none;
     box-shadow: none;
     text-align: left;
     color: var(--text);
     font-weight: 400;
-  }
-  .head-row > :global(svg) {
-    flex: none;
-    color: var(--faint);
   }
   .tile {
     flex: none;
@@ -429,22 +417,6 @@
   }
   .grow .muted {
     font-size: var(--t-sm);
-  }
-  .hint {
-    margin: 0.75rem 0 0;
-    font-size: var(--t-xs);
-    text-align: center;
-  }
-  .empty {
-    text-align: center;
-  }
-  .past {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 40px;
-    font-size: var(--t-sm);
-    background: var(--bg);
   }
   .weekday {
     display: grid;

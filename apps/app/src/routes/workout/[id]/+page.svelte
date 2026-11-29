@@ -1,8 +1,12 @@
 <script lang="ts">
+  import ProgressRing from '#lib/components/ProgressRing.svelte';
+  import { restTimer } from '#lib/offline/rest.svelte';
+  import CountUp from '#lib/components/CountUp.svelte';
+  import Confetti from '#lib/components/Confetti.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { page } from '$app/state';
-  import { muscleLoad } from '#lib/muscle-load';
   import { useWorkoutView } from '#lib/offline/workout-context';
   import { estimateKcal, formatDuration, restStats, sessionSummary } from '#lib/workout-math';
   import { nudge } from '#lib/nudge.svelte';
@@ -14,11 +18,15 @@
   import { localDay, relativeDay } from '#lib/dates';
   import { dateLocale, t } from '#lib/i18n';
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
+  import ActionBar from '#lib/components/ActionBar.svelte';
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import OverflowMenu from '#lib/components/OverflowMenu.svelte';
-  import SaveBar from '#lib/components/SaveBar.svelte';
-  import TargetMuscles from '#lib/components/TargetMuscles.svelte';
   import RestCountdown from '#lib/components/RestCountdown.svelte';
+  import MuscleFigure from '#lib/components/MuscleFigure.svelte';
+  import { equipment } from '#lib/labels';
+  import { toDisplay } from '#lib/offline/workout-view.svelte';
+  import { tn } from '#lib/i18n';
 
   const view = useWorkoutView();
   let finishing = $state(false);
@@ -27,6 +35,16 @@
   const exercises = $derived(view.snap?.exercises ?? []);
   const done = $derived(exercises.reduce((n, e) => n + view.progress(e).done, 0));
   const total = $derived(exercises.reduce((n, e) => n + view.progress(e).total, 0));
+  // The first exercise with sets left is the next step: it leads the screen and leaves the list below.
+  const upNext = $derived(view.isCompleted ? null : (exercises.find((e) => { const p = view.progress(e); return p.done < p.total; }) ?? null));
+  const finishedList = $derived(view.isCompleted ? [] : exercises.filter((e) => { const p = view.progress(e); return p.total > 0 && p.done >= p.total; }));
+  const listed = $derived(view.isCompleted ? exercises.filter((e) => view.doneSets(e).length) : exercises.filter((e) => e !== upNext && !finishedList.includes(e)));
+  /** The list hides the next exercise: put it back where it was before saving a new order. */
+  function reorderListed(next: RoutineExerciseDto[]) {
+    if (!upNext) return view.reorder(next);
+    // Done exercises keep their place at the top; the next one leads the pending order.
+    return view.reorder([...finishedList, upNext, ...next]);
+  }
 
   // Changing the exercises here changes this session only; the routine stays as it is.
   let library = $state<LibraryExerciseDto[]>([]);
@@ -48,7 +66,7 @@
   }
 
   async function removeExercise(ex: RoutineExerciseDto) {
-    if (view.progress(ex).done > 0 && !confirm(t('workout.removeDoneConfirm', { name: exerciseName(ex.exerciseName) }))) return;
+    if (view.progress(ex).done > 0 && !await askConfirm({ message: t('workout.removeDoneConfirm', { name: exerciseName(ex.exerciseName) }), confirmLabel: t('common.remove') })) return;
     await view.removeExercise(ex.exerciseId);
   }
 
@@ -84,8 +102,22 @@
     }
   }
 
+  // Celebrate once, right after finishing: not when an old workout is opened from History.
+  const celebrate = $derived.by(() => {
+    const snap = view.snap;
+    if (!view.isCompleted || !snap?.endedAt || Date.now() - Date.parse(String(snap.endedAt)) > 3 * 60_000) return false;
+    try {
+      const key = `gymup.celebrated.${snap.workoutId}`;
+      if (sessionStorage.getItem(key)) return false;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      /* no storage: celebrating twice is harmless */
+    }
+    return true;
+  });
+
   async function cancel() {
-    if (!confirm(t('workout.cancelConfirm'))) return;
+    if (!await askConfirm({ message: t('workout.cancelConfirm'), confirmLabel: t('common.discardWorkout') })) return;
     await view.cancel();
   }
 </script>
@@ -100,12 +132,14 @@
 </header>
 
 {#if view.isCompleted}
+  {#if celebrate}<Confetti />{/if}
+  <!-- DR-0037 summary hero: the finished session as the large tile; the time is a white numeral. -->
   <section class="hero">
+    <span class="done-lab"><Icon name="check" size={14} />{t('workout.completed')}</span>
     <h1>{view.snap?.dayName ?? t('workout.title')}</h1>
     {#if view.finishedSeconds}<p class="clock">{formatDuration(view.finishedSeconds)}</p>{/if}
     {#if range}<p class="muted when">{range}</p>{/if}
   </section>
-  <h2>{t('summary.details')}</h2>
   <SessionStats
     sets={completedRows.length}
     volume={Math.round(completedRows.filter((r) => r.type !== 'warmup').reduce((n, r) => n + r.reps * r.weight, 0))}
@@ -127,39 +161,76 @@
   </div>
   <h1>{view.snap?.dayName ?? t('workout.title')}</h1>
   {#if exercises.length}<p class="meta">{sessionSummary(exercises)}</p>{/if}
-  <div class="progress" aria-label={t('workout.setsDone', { done, total })}><span style:width={`${total ? (done / total) * 100 : 0}%`}></span></div>
-  <span class="muted count">{t('workout.setsDone', { done, total })}</span>
-  <RestCountdown />
 </section>
 
-
-<TargetMuscles muscles={muscleLoad(exercises)} />
+{#if upNext}
+  {@const p = view.progress(upNext)}
+  <!-- Variant "Anillo" (DR-0037): the day's progress as a ring beside the next exercise; the whole card opens it. -->
+  <section class="upnext" aria-labelledby="upnext-label">
+    {#if restTimer.seconds > 0}
+      <!-- Resting: the same ring counts the rest down instead of a separate card. -->
+      <ProgressRing value={restTimer.progress} resting role="timer" aria-label={`${t('workout.rest')} ${restTimer.label}`}>
+        <b class="ring-num">{restTimer.label}</b><small class="ring-cap">{t('workout.rest')}</small>
+      </ProgressRing>
+    {:else}
+    <ProgressRing value={total ? done / total : 0} role="progressbar" aria-label={t('workout.setsDone', { done, total })} aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
+      <b class="ring-num"><CountUp value={done} /></b><small class="ring-cap">{t('workout.ofSets', { total })}</small>
+    </ProgressRing>
+    {/if}
+    <span class="upnext-text">
+      <span id="upnext-label" class="label">{t('workout.upNext')}</span>
+      <strong>{exerciseName(upNext.exerciseName)}</strong>
+      <span class="muted">{[tn('sets.count', upNext.targetSets), t('sets.repsTarget', { reps: upNext.targetReps }), p.done > 0 ? t('workout.setsDone', { done: p.done, total: p.total }) : null].filter(Boolean).join(' · ')}</span>
+      {#if upNext.last}<span class="muted">{t('workout.lastTime', { weight: toDisplay(upNext.last.weight, view.unit), unit: view.unit, reps: upNext.last.reps })}</span>{/if}
+    </span>
+    {#if restTimer.seconds > 0}
+      <div class="rest-ctl">
+        <button type="button" onclick={() => restTimer.adjust(-15)} aria-label="-15 s">−15</button>
+        <button type="button" onclick={() => restTimer.adjust(15)} aria-label="+15 s">+15</button>
+        <button type="button" onclick={() => restTimer.skip()}>{t('workout.skip')}</button>
+      </div>
+    {/if}
+    <a class="hit" href={`/workout/${id}/${upNext.exerciseId}`} aria-label={p.done > 0 ? t('workout.continueExercise', { name: exerciseName(upNext.exerciseName) }) : t('workout.startExercise', { name: exerciseName(upNext.exerciseName) })}></a>
+  </section>
+{/if}
 {/if}
 
-<div class="head-row">
-  <h2>{t('workout.exercises')}</h2>
-  {#if !view.isCompleted}
-    <button type="button" class="icon add" aria-label={t('workout.addExercise')} onclick={() => openPicker({ mode: 'add' })}><Icon name="plus" size={18} /></button>
-  {/if}
-</div>
+<SectionHeader title={view.isCompleted ? t('workout.exercises') : t('workout.pending', { n: listed.length })}>
+  {#snippet action()}
+    {#if !view.isCompleted}
+      <button type="button" class="text-action" onclick={() => openPicker({ mode: 'add' })}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
+    {/if}
+  {/snippet}
+</SectionHeader>
 <SortableRows
-  items={view.isCompleted ? exercises.filter((e) => view.doneSets(e).length) : exercises}
+  grouped={view.isCompleted}
+  items={listed}
   key={(ex) => ex.exerciseId}
   disabled={view.isCompleted}
-  onreorder={(next) => view.reorder(next)}
+  onreorder={reorderListed}
   onremove={view.isCompleted ? undefined : removeExercise}
   onreplace={view.isCompleted ? undefined : (ex) => openPicker({ mode: 'replace', target: ex })}
-  help={{ id: 'workout', text: t('routine.hint') }}
   label={(ex) => exerciseName(ex.exerciseName)}
 >
   {#snippet row(ex, _i, menu)}
-    <ExerciseRow onmenu={menu} {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.isCompleted ? undefined : view.progress(ex)} sets={view.doneSets(ex)} lines={view.isCompleted} />
+    <ExerciseRow onmenu={menu} {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.isCompleted ? undefined : view.progress(ex)} sets={view.isCompleted ? view.doneSets(ex) : undefined} lines={view.isCompleted} compact={!view.isCompleted} inset={view.isCompleted} />
   {/snippet}
 </SortableRows>
 {#if !view.isCompleted}
-  <p class="muted note">{t('workout.onlyThisSession')}</p>
-{:else}
-  <div class="spacer"></div>
+  {#if finishedList.length}
+    <SectionHeader title={t('workout.doneCount', { n: finishedList.length })} />
+    <div class="done-list">
+      {#each finishedList as ex (ex.exerciseId)}
+        <ExerciseRow {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.progress(ex)} compact />
+      {/each}
+    </div>
+  {/if}
+  <!-- Finishing is the last step of the list, not a bar competing with the next exercise. -->
+  <button type="button" class="finish-row" disabled={view.finishing || !view.anyCompleted} onclick={() => (finishing = true)}>
+    <Icon name="check" size={18} />
+    <span>{view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}</span>
+    <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
+  </button>
 {/if}
 
 {#if picker}
@@ -172,15 +243,7 @@
 {/if}
 
 {#if view.isCompleted}
-  <div class="share-bar"><button type="button" class="primary" onclick={share}><Icon name="copy" size={18} /> {t('summary.share')}</button></div>
-{:else}
-  <SaveBar dirty={false} saved={false} onsave={() => {}}>
-    {#snippet idle()}
-      <button class="primary" disabled={view.finishing || !view.anyCompleted} onclick={() => (finishing = true)}>
-        <Icon name="check" size={18} /> {view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}
-      </button>
-    {/snippet}
-  </SaveBar>
+  <ActionBar label={t('summary.share')} icon="copy" onclick={share} />
 {/if}
 
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
@@ -188,42 +251,41 @@
 <style>
   .hero {
     display: grid;
-    gap: 0.15rem;
-    margin: 0.5rem 0 1.25rem;
+    gap: 0.3rem;
+    margin: 0.5rem 0 0.25rem;
+    padding: 1rem;
+    border-radius: 22px;
+    background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
   }
   .hero h1 {
-    font-size: 2.1rem;
+    margin: 0;
+    font-size: 1.75rem;
+    letter-spacing: -0.02em;
     line-height: 1.1;
+  }
+  .done-lab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--accent-hi);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
   .clock {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: 2.6rem;
-    font-weight: 700;
+    font-size: 3.25rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
     line-height: 1;
-    color: var(--accent-hi);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
   }
   .when {
     margin: 0.2rem 0 0;
     font-size: var(--t-sm);
-  }
-  .spacer {
-    height: 6rem;
-  }
-  .share-bar {
-    position: fixed;
-    left: 1rem;
-    right: 1rem;
-    bottom: calc(1rem + env(safe-area-inset-bottom));
-    z-index: 20;
-    max-width: 32rem;
-    margin: 0 auto;
-  }
-  .share-bar .primary {
-    width: 100%;
-    min-height: 56px;
-    border-radius: 999px;
   }
   .bar {
     display: flex;
@@ -291,36 +353,102 @@
     font-size: var(--t-sm);
     font-weight: 500;
   }
-  .progress {
-    height: 4px;
-    margin-top: 0.4rem;
-    border-radius: 2px;
-    background: var(--raised);
-    overflow: hidden;
+  .upnext {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.9rem 1rem;
+    margin: 0.75rem 0 1.25rem;
+    padding: 1rem;
+    border-radius: 22px;
+    background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
   }
-  .progress span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transition: width 300ms var(--ease);
+  .upnext {
+    position: relative;
+    transition: transform 160ms var(--ease);
   }
-  .count {
+  .upnext:has(.hit:active) {
+    transform: scale(0.985);
+  }
+  /* The link covers the card; the rest buttons sit above it. */
+  .hit {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .rest-ctl {
+    position: relative;
+    z-index: 1;
+  }
+  .rest-ctl {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 0.4rem;
+  }
+  .rest-ctl button {
+    flex: 1;
+    min-height: 40px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.07);
+    box-shadow: none;
+    color: var(--text);
+    font-size: var(--t-sm);
+    font-weight: 500;
+  }
+  .ring-num {
+    font-size: 1.875rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .ring-cap {
+    color: var(--muted);
     font-size: var(--t-xs);
   }
-  .head-row {
+  .done-list {
+    display: grid;
+  }
+  .finish-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 56px;
+    margin: 1.25rem 0 1rem;
+    padding: 0 1rem;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text);
+    font-weight: 500;
+    text-align: left;
   }
-  .add {
-    width: 40px;
-    min-height: 40px;
-    border-radius: 50%;
+  .finish-row span {
+    flex: 1;
+  }
+  .finish-row:disabled {
+    opacity: 0.5;
+  }
+  .label {
     color: var(--accent-hi);
-  }
-  .note {
-    margin: 0.75rem 0 6rem;
     font-size: var(--t-xs);
-    text-align: center;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .upnext-text {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    font-size: var(--t-sm);
+  }
+  .upnext-text strong {
+    font-size: var(--t-lg);
+    line-height: 1.2;
+  }
+  .hit:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
   }
 </style>

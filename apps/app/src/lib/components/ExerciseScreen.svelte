@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
+  import RecentSessions from './RecentSessions.svelte';
+  import { session } from '#lib/session';
   import type { IconName } from './Icon.svelte';
   import Overlay from './Overlay.svelte';
   import OverflowMenu from './OverflowMenu.svelte';
@@ -24,22 +26,28 @@
   } = $props();
 </script>
 
-<Overlay {title} {onclose}>
+<Overlay {title} hideTitle {onclose}>
   {#snippet trailing()}{#if actions.length}<OverflowMenu items={actions} />{:else}<span></span>{/if}{/snippet}
-  <ExerciseInfo {exercise} />
+  <ExerciseInfo {exercise} name={title} />
   {#if children}
     <section class="settings">
       {@render children()}
     </section>
   {/if}
+  <RecentSessions exerciseId={exercise.id} unit={session.user?.weightUnit ?? 'kg'} />
 </Overlay>
 
 <style>
   .settings {
-    margin-top: 1.5rem;
-    padding: 1rem;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
+    /* No card of its own: the content (e.g. the set table) brings its own surface, as on the workout screen. */
+    margin-top: 0.5rem;
+  }
+  /* The caller's content opens the card: no heading margin on top of its padding. */
+  .settings > :global(:first-child) {
+    margin-top: 0;
+  }
+  /* Read-only callers pass content that renders nothing: no empty card. */
+  .settings:not(:has(*)) {
+    display: none;
   }
 </style>

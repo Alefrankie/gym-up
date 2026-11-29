@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { api, ApiRequestError } from '#lib/api/client';
@@ -79,23 +80,21 @@
   {#if !loading && !error}<p class="muted count">{tn('admin.users.count', total)}</p>{/if}
 
   {#if loading}
-    <div class="user-list" aria-label={t('admin.users.loading')} aria-busy="true">
-      {#each [1, 2, 3] as item (item)}<div class="card skeleton" aria-hidden="true"></div>{/each}
-    </div>
+    <Skeleton variant="card" rows={3} height={118} label={t('admin.users.loading')} />
   {:else if error}
     <section class="card message" role="alert">
       <p class="error">{error}</p>
       <button type="button" class="secondary" onclick={() => loadUsers()}>{t('common.retry')}</button>
     </section>
   {:else if users.length === 0}
-    <p class="card message muted">{appliedSearch ? t('admin.users.emptySearch') : t('admin.users.empty')}</p>
+    <p class="card empty">{appliedSearch ? t('admin.users.emptySearch') : t('admin.users.empty')}</p>
   {:else}
     <section class="user-list" aria-label={t('admin.users.title')}>
       {#each users as user (user.id)}
         <article class="card user-row">
           <div class="identity">
             <h2>{user.displayName}</h2>
-            {#if user.isAdmin}<span class="admin-tag">{t('admin.users.admin')}</span>{/if}
+            {#if user.isAdmin}<span class="badge">{t('admin.users.admin')}</span>{/if}
           </div>
           <p class="email">{user.email}</p>
           <dl class="dates">
@@ -128,7 +127,6 @@
   .user-row { padding: .9rem 1rem; min-width: 0; }
   .identity { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
   .identity h2 { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-base); margin: 0; }
-  .admin-tag { flex: none; border-radius: 99px; background: var(--accent-soft); color: var(--accent-hi); padding: .2rem .55rem; font-size: var(--t-xs); }
   .email { color: var(--muted); font-size: var(--t-sm); overflow-wrap: anywhere; margin: .2rem 0 .75rem; }
   .dates { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin: 0; padding-top: .65rem; border-top: 1px solid var(--line); }
   .dates div { min-width: 0; }
@@ -139,7 +137,4 @@
   .pagination { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 6rem; }
   .pagination button { min-width: 44px; padding-inline: .75rem; }
   .pagination span { text-align: center; font-size: var(--t-sm); }
-  .skeleton { height: 118px; background: linear-gradient(90deg, var(--surface) 20%, var(--surface-hi) 45%, var(--surface) 70%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
-  @keyframes shimmer { to { background-position-x: -200%; } }
-  @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 </style>

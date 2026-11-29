@@ -17,7 +17,7 @@
     border-radius: 5px;
     background: var(--raised);
     color: var(--muted);
-    font-weight: 650;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .sm {

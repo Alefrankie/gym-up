@@ -18,6 +18,8 @@
     disabled = false,
     help,
     label,
+    description,
+    grouped = false,
   }: {
     items: T[];
     key: (item: T) => string;
@@ -33,12 +35,17 @@
     /** False for lists that only swipe (no hold-and-drag to reorder). */
     reorderable?: boolean;
     disabled?: boolean;
-    /** Makes the swipe actions discoverable: a one-time peek of the first row, a ⋯ menu per row and a help line
-     *  below the list until the person has swiped once. `id` keys what is remembered on this device. */
+    /** Makes the swipe actions discoverable: a one-time peek of the first row, a ⋯ menu per row and its
+     *  text as the list's screen-reader description. `id` keys what is remembered on this device. */
     help?: { id: string; text: string };
     /** Names a row in its ⋯ sheet title. */
     label?: (item: T) => string;
+    /** How the list's gestures work, for screen readers only (help copy is never shown on screen). */
+    description?: string;
+    /** One grouped block with hairline dividers (the global `.list` look) instead of a card per row. */
+    grouped?: boolean;
   } = $props();
+  const uid = $props.id();
 
   // The ⋯ sheet lives outside the rows: a row's transform would trap a fixed-position sheet inside it.
   let menuFor = $state<T | null>(null);
@@ -64,15 +71,11 @@
       /* storage unavailable: the hint just shows again next time */
     }
   };
-  let swiped = $state(false);
-  const showHelp = $derived(!!help && actionable && !swiped);
+  const describe = $derived(help && actionable ? help.text : description);
 
   // The peek: the first row slides open on its own, once per device, to show there is something underneath.
   let peekKey = $state<string | null>(null);
   let peekX = $state(0);
-  $effect(() => {
-    swiped = !help || remembered('used');
-  });
   // Plain flag and timers on purpose: the effect re-runs while the peek moves the row, which must not cancel it.
   let peekStarted = false;
   const peekTimers: ReturnType<typeof setTimeout>[] = [];
@@ -108,7 +111,7 @@
   let swipeX = $state(0);
   let suppressClick = false;
 
-  type Gesture = { key: string; x0: number; y0: number; mode: 'wait' | 'swipe' | 'drag' | 'none'; grab: number; timer?: ReturnType<typeof setTimeout> };
+  type Gesture = { key: string; x0: number; y0: number; mode: 'wait' | 'swipe' | 'drag' | 'none'; grab: number; timer?: ReturnType<typeof setTimeout>; el?: HTMLElement; pointer?: number };
   let g: Gesture | null = null;
 
   const shown = $derived(dragKey ? working : items);
@@ -136,11 +139,17 @@
     if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if ((e.target as Element).closest('[data-nodrag]')) return;
     const k = key(item);
-    g = { key: k, x0: e.clientX, y0: e.clientY, mode: 'wait', grab: 0 };
+    g = { key: k, x0: e.clientX, y0: e.clientY, mode: 'wait', grab: 0, el: e.currentTarget as HTMLElement, pointer: e.pointerId };
     const startY = e.clientY;
     if (reorderable) g.timer = setTimeout(() => startDrag(k, startY), HOLD_MS);
+  }
+
+  // The pointer is captured only once a drag or swipe really starts. Capturing it on press would
+  // retarget the click to the row, so the link or button under the finger would never get it.
+  function capture() {
+    if (!g?.el || g.pointer === undefined) return;
     try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      g.el.setPointerCapture(g.pointer);
     } catch {
       /* not an active pointer (synthetic event): the gesture still works through the element's own events */
     }
@@ -151,6 +160,7 @@
     const el = rowEls.get(k);
     if (!el) return;
     g.mode = 'drag';
+    capture();
     g.grab = clientY - el.getBoundingClientRect().top;
     working = [...items];
     dragKey = k;
@@ -168,6 +178,7 @@
       const removable = !!onremove && (!canRemove || (item !== undefined && canRemove(item)));
       if (Math.abs(dx) > Math.abs(dy) * 1.2 && ((dx > 0 && removable) || (dx < 0 && onreplace))) {
         g.mode = 'swipe';
+        capture();
         swipeKey = g.key;
       } else {
         g.mode = 'none'; // a vertical scroll: leave it to the browser
@@ -206,10 +217,7 @@
       const x = swipeX;
       suppressClick = true;
       reset();
-      if (item && Math.abs(x) > COMMIT && help) {
-        swiped = true;
-        remember('used');
-      }
+      if (item && Math.abs(x) > COMMIT && help) remember('used');
       if (item && x > COMMIT) onremove?.(item);
       else if (item && x < -COMMIT) onreplace?.(item);
     } else if (mode === 'drag') {
@@ -225,7 +233,7 @@
   }
 </script>
 
-<ul bind:this={list} class="sortable">
+<ul bind:this={list} class="sortable" class:grouped aria-describedby={describe ? `${uid}-desc` : undefined}>
   {#each shown as item, i (key(item))}
     {@const k = key(item)}
     {@const x = swipeKey === k ? swipeX : peekKey === k ? peekX : 0}
@@ -255,8 +263,8 @@
     </li>
   {/each}
 </ul>
-{#if showHelp}
-  <p class="swipe-help">{help?.text}</p>
+{#if describe}
+  <p id={`${uid}-desc`} class="sr-only">{describe}</p>
 {/if}
 {#if menuFor}
   <Sheet title={label?.(menuFor) ?? t('common.moreOptions')} onclose={() => (menuFor = null)}>
@@ -334,12 +342,6 @@
   .action.danger {
     color: var(--danger);
   }
-  .swipe-help {
-    margin: 0.75rem 0 0;
-    font-size: var(--t-sm);
-    color: var(--muted);
-    text-align: center;
-  }
   li.swiping .face,
   li.dragging .face {
     transition: none;
@@ -375,6 +377,41 @@
   .remove {
     justify-content: flex-start;
     background: var(--danger);
+  }
+  /* Grouped: one block, rows split by hairlines. The ring is drawn above the opaque rows. */
+  .grouped {
+    gap: 0;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .grouped::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--line);
+    pointer-events: none;
+  }
+  .grouped li + li {
+    border-top: 1px solid var(--line);
+  }
+  .grouped .face {
+    background: var(--surface);
+  }
+  .grouped .act {
+    border-radius: 0;
+  }
+  .grouped li:first-child :is(.face, .act) {
+    border-top-left-radius: var(--radius-card);
+    border-top-right-radius: var(--radius-card);
+  }
+  .grouped li:last-child :is(.face, .act) {
+    border-bottom-left-radius: var(--radius-card);
+    border-bottom-right-radius: var(--radius-card);
+  }
+  .grouped li.dragging .face {
+    border-radius: var(--radius);
   }
   .replace {
     justify-content: flex-end;

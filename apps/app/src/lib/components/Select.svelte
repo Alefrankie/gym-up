@@ -18,7 +18,7 @@
   /** Opens from the trigger: fades, drops a few pixels and settles from a slightly smaller size. */
   function pop(_node: Element, { duration = 200, out = false } = {}): TransitionConfig {
     return {
-      duration,
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration,
       easing: cubicOut,
       css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * -8}px) scale(${0.97 + 0.03 * t}); transform-origin: top center;`,
     };
@@ -26,6 +26,7 @@
 
   let open = $state(false);
   let root: HTMLElement;
+  let trigger: HTMLButtonElement;
   let active = $state(0);
   const uid = $props.id();
 
@@ -40,6 +41,7 @@
     const changed = o.value !== value;
     value = o.value;
     open = false;
+    trigger.focus({ preventScroll: true });
     if (changed) onchange?.(o.value);
   }
 
@@ -51,10 +53,13 @@
       }
       return;
     }
-    if (e.key === 'Escape') open = false;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); open = false; }
     else if (e.key === 'ArrowDown') (e.preventDefault(), (active = Math.min(options.length - 1, active + 1)));
     else if (e.key === 'ArrowUp') (e.preventDefault(), (active = Math.max(0, active - 1)));
-    else if (e.key === 'Enter') (e.preventDefault(), choose(options[active]!));
+    else if (e.key === 'Home') (e.preventDefault(), (active = 0));
+    else if (e.key === 'End') (e.preventDefault(), (active = Math.max(0, options.length - 1)));
+    else if ((e.key === 'Enter' || e.key === ' ') && options[active]) (e.preventDefault(), choose(options[active]));
+    else if (e.key === 'Tab') open = false;
   }
 
   // Keep the highlighted option in view while arrowing through a long list.
@@ -67,6 +72,7 @@
 
 <div class="select" bind:this={root}>
   <button
+    bind:this={trigger}
     type="button"
     class="trigger"
     class:open
@@ -74,6 +80,7 @@
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-controls={`${uid}-list`}
+    aria-activedescendant={open && options[active] ? `${uid}-option-${active}` : undefined}
     aria-label={label}
     onclick={() => (open ? (open = false) : show())}
     onkeydown={key}
@@ -82,11 +89,12 @@
     <span class="chev"><Icon name="down" size={16} /></span>
   </button>
   {#if open}
-    <ul id={`${uid}-list`} class="list" role="listbox" in:pop={{ duration: 220 }} out:pop={{ duration: 130 }}>
+    <ul id={`${uid}-list`} class="options" role="listbox" in:pop={{ duration: 220 }} out:pop={{ duration: 130 }}>
       {#each options as o, i (o.value)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           data-i={i}
+          id={`${uid}-option-${i}`}
           role="option"
           aria-selected={o.value === value}
           class:sel={o.value === value}
@@ -117,14 +125,16 @@
     padding: 0.5rem 0.75rem;
     border-radius: var(--radius-sm);
     background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line) inset;
+    border: 2px solid var(--control-edge);
+    box-shadow: none;
     color: var(--text);
     font-weight: 400;
     text-align: left;
   }
   .trigger.open,
   .trigger:focus-visible {
-    box-shadow: 0 0 0 1px var(--accent) inset;
+    border-color: var(--accent);
+    box-shadow: none;
     outline: none;
   }
   .value {
@@ -142,7 +152,7 @@
   .open .chev {
     transform: rotate(180deg);
   }
-  .list {
+  .options {
     position: absolute;
     z-index: 30;
     left: 0;
@@ -157,14 +167,13 @@
     background: var(--surface-hi);
     box-shadow: var(--shadow-pop);
     overscroll-behavior: contain;
-    will-change: transform, opacity;
   }
   li {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0.4rem 0.6rem;
     border-radius: 6px;
     font-size: var(--t-base);
@@ -178,5 +187,11 @@
   li.sel {
     color: var(--accent-hi);
     font-weight: 550;
+  }
+  @media (forced-colors: active) {
+    .trigger.open, .trigger:focus-visible { border-color: Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chev, li { transition: none; }
   }
 </style>

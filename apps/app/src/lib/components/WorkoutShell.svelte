@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { onDestroy, onMount, type Snippet } from 'svelte';
@@ -66,7 +67,7 @@
 <main>
   <SyncBanner />
   {#if view.error}<p class="error" role="alert">{view.error}</p>{/if}
-  {#if !view.snap && !view.error}<p class="muted loading">{t('common.loading')}</p>{/if}
+  {#if !view.snap && !view.error}<Skeleton rows={6} />{/if}
   {#if view.snap}{@render children()}{/if}
 </main>
 

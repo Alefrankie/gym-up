@@ -1,4 +1,9 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import StatTile from '#lib/components/StatTile.svelte';
+  import SessionBars from '#lib/components/SessionBars.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -22,7 +27,6 @@
   import AppNav from '#lib/components/AppNav.svelte';
   import ColumnChart from '#lib/components/ColumnChart.svelte';
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
-  import ProgressChart from '#lib/components/ProgressChart.svelte';
   import SyncBanner from '#lib/components/SyncBanner.svelte';
   import Icon from '#lib/components/Icon.svelte';
 
@@ -186,26 +190,11 @@
 
   {#if streak}
     <div class="tiles">
-      <a class="tile" href="/history">
-        <span class="ico ember"><Icon name="flame" size={20} /></span>
-        <strong>{streak.current > 0 ? tn('progress.days', streak.current) : t('progress.noStreak')}</strong>
-        <span class="muted">{t('progress.currentStreak')}</span>
-      </a>
-      <a class="tile" href="/history">
-        <span class="ico"><Icon name="bolt" size={20} /></span>
-        <strong>{tn('progress.workouts', thisWeek)}</strong>
-        <span class="muted">{t('progress.thisWeek')}</span>
-      </a>
-      <a class="tile month" href="/history">
-        <span class="watermark" aria-hidden="true">{now.getDate()}</span>
-        <strong>{monthName(now.getMonth(), 'long').replace(/^./, (c) => c.toUpperCase())}</strong>
-        <span class="muted">{tn('progress.workouts', thisMonth)}</span>
-      </a>
-      <a class="tile" href="/history">
-        <span class="ico"><Icon name="dumbbell" size={20} /></span>
-        <strong>{streak.total}</strong>
-        <span class="muted">{t('progress.totalWorkouts')}</span>
-      </a>
+      <!-- Tablero tiles (DR-0037): the number is the tile; the caption says what it counts. -->
+      <StatTile href="/history" label={t('progress.currentStreak')} value={streak.current} unit={tn('progress.unitDays', streak.current)} tone="ember" size="lg" />
+      <StatTile href="/history" label={t('progress.thisWeek')} value={thisWeek} unit={tn('progress.unitWorkouts', thisWeek)} size="lg" />
+      <StatTile href="/history" label={monthName(now.getMonth(), 'long').replace(/^./, (c) => c.toUpperCase())} value={thisMonth} unit={tn('progress.unitWorkouts', thisMonth)} size="lg" />
+      <StatTile href="/history" label={t('progress.totalWorkouts')} value={streak.total} size="lg" />
     </div>
 
     {#if streak.canFreeze}
@@ -217,7 +206,7 @@
 
     <section class="card year">
       <div class="year-head">
-        <h2 class="first">{tn('progress.workouts', thisYear)}</h2>
+        <SectionHeader title={tn('progress.workouts', thisYear)} />
         <span class="muted">{yearKey}</span>
       </div>
       <div class="heat-wrap">
@@ -240,11 +229,10 @@
           {/each}
         </div>
       </div>
-      <p class="muted tap-hint">{t('logDay.tap')}</p>
     </section>
 
     <section class="card">
-      <h2 class="first">{t('progress.perWeek')}</h2>
+      <SectionHeader title={t('progress.perWeek')} />
       <p class="muted chart-sub">{t('progress.last12Weeks')}</p>
       <ColumnChart
         values={weeks.slice(-12).map((col) => col.filter((d) => d.on).length)}
@@ -257,36 +245,47 @@
 
   {#if requestedExercise ? historyReady : streak}
     <section class="card">
-      <h2 class="first">{t('progress.byExercise')}</h2>
+      <SectionHeader title={t('progress.byExercise')} />
       {#if !requestedExercise && exercises.length === 0}
         <p class="muted">{t('progress.noExercises')}</p>
       {:else}
         {#if requestedExercise}
-          <strong>{exerciseName(exercises.find((ex) => ex.id === exerciseId)?.name ?? '')}</strong>
+          <strong class="ex-name">{exerciseName(exercises.find((ex) => ex.id === exerciseId)?.name ?? '')}</strong>
         {:else}
         <label>
           {t('progress.exercise')}
           <Select bind:value={exerciseId} options={exercises.map((ex) => ({ value: ex.id, label: exerciseName(ex.name) }))} onchange={loadHistory} />
         </label>
         {/if}
-        <div class="tabs" role="group" aria-label={t('progress.range')}>
-          {#each RANGES as r (r.value)}
-            <button type="button" class:active={range === r.value} onclick={() => { range = r.value; loadHistory(); }}>{t(r.label)}</button>
-          {/each}
-        </div>
-        <div class="tabs" role="group" aria-label={t('progress.metric')}>
-          <button type="button" class:active={metric === 'weight'} onclick={() => (metric = 'weight')}>{t('progress.maxWeight')}</button>
-          <button type="button" class:active={metric === 'volume'} onclick={() => (metric = 'volume')}>{t('progress.volume')}</button>
-        </div>
         {#if points.length === 0}
           <p class="muted">{t('progress.noData')}</p>
         {:else}
-          <ProgressChart {labels} {values} label={metric === 'weight' ? `${t('progress.maxWeight')} (${unit})` : `${t('progress.volume')} (${unit})`} />
+          <!-- Variant 2 (DR-0037): the shared per-session bars; the metric tabs sit between tiles and bars. -->
+          <SessionBars {values} dates={points.map((p) => p.date)} {unit} label={metric === 'weight' ? t('progress.maxWeight') : t('progress.volume')}>
+            {#snippet controls()}
+              <Segmented
+                style="margin: 0.75rem 0"
+                ariaLabel={t('progress.metric')}
+                bind:value={metric}
+                options={[
+                  { value: 'weight', label: t('progress.maxWeight') },
+                  { value: 'volume', label: t('progress.volume') },
+                ]}
+              />
+            {/snippet}
+          </SessionBars>
         {/if}
+        <Segmented
+          style="margin: 0.75rem 0"
+          ariaLabel={t('progress.range')}
+          bind:value={range}
+          options={RANGES.map((r) => ({ value: r.value, label: t(r.label) }))}
+          onchange={() => loadHistory()}
+        />
       {/if}
     </section>
   {:else if !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={3} height={180} />
   {/if}
 </main>
 
@@ -297,67 +296,18 @@
 <AppNav />
 
 <style>
-  .first {
-    margin: 0 0 0.75rem;
+  .ex-name {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
   .tiles {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
-  }
-  .tile {
-    position: relative;
-    overflow: hidden;
-    display: grid;
-    align-content: end;
-    gap: 0.15rem;
-    min-height: 9rem;
-    padding: 1rem;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-    color: var(--text);
-    text-decoration: none;
-  }
-  .tile:active {
-    background: var(--surface-hi);
-  }
-  .tile .ico {
-    position: absolute;
-    top: 1rem;
-    left: 1rem;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: var(--surface-hi);
-    color: var(--text);
-  }
-  .tile .ico.ember {
-    color: var(--ember);
-  }
-  .tile strong {
-    font-size: var(--t-md);
-    font-weight: 650;
-  }
-  .tile .muted {
-    font-size: var(--t-sm);
-  }
-  .watermark {
-    position: absolute;
-    right: -0.25rem;
-    bottom: -1.4rem;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 5.5rem;
-    line-height: 1;
-    color: var(--surface-hi);
-  }
-  .month strong,
-  .month .muted {
-    position: relative;
   }
   .year-head {
     display: flex;
@@ -406,8 +356,10 @@
     padding: 0;
     box-shadow: none;
   }
+  /* DR-0037 roles: trained days in burnt tones; orange stays for "now". */
   .cell.on {
-    background: var(--accent);
+    background: var(--done);
+    box-shadow: inset 0 0 0 1.5px var(--done-edge);
   }
   .cell.frozen {
     background: #7cc4f0;
@@ -423,37 +375,8 @@
   .cell.future {
     background: transparent;
   }
-  /* Segmented control: one track, the active segment lifts one surface step. */
-  .tabs {
-    display: flex;
-    gap: 2px;
-    margin: 0.75rem 0;
-    padding: 2px;
-    border-radius: var(--radius-sm);
-    background: var(--bg);
-    box-shadow: 0 0 0 1px var(--line) inset;
-  }
-  .tabs button {
-    flex: 1;
-    min-height: 36px;
-    padding: 0.3rem 0.5rem;
-    border-radius: 6px;
-    background: none;
-    box-shadow: none;
-    color: var(--muted);
-    font-size: var(--t-sm);
-    font-weight: 500;
-  }
-  .tabs button.active {
-    background: var(--raised);
-    color: var(--text);
-  }
   .chart-sub {
     margin: 0.2rem 0 1rem;
     font-size: var(--t-sm);
-  }
-  .tap-hint {
-    margin: 0.75rem 0 0;
-    font-size: var(--t-xs);
   }
 </style>

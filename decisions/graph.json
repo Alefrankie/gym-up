@@ -272,6 +272,22 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0035",
+      "title": "Fix design audit findings through shared UI behavior",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0036",
+      "title": "Redesign workout surfaces within the established Gym Up art direction",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -373,6 +389,21 @@
     {
       "from": "DR-0034",
       "to": "DR-0025",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0035",
+      "to": "DR-0025",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0035",
+      "to": "DR-0027",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0036",
+      "to": "DR-0035",
       "type": "depends_on"
     }
   ]

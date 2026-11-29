@@ -6,8 +6,10 @@
   import { tokenStore } from '#lib/api/token';
   import { session } from '#lib/session';
   import AuthShell from '#lib/components/AuthShell.svelte';
-  import Icon from '#lib/components/Icon.svelte';
+  import AuthError from '#lib/components/AuthError.svelte';
+  import AuthSubmit from '#lib/components/AuthSubmit.svelte';
   import PasswordField from '#lib/components/PasswordField.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
 
   let email = $state('');
   let username = $state('');
@@ -16,19 +18,27 @@
   let routineType = $state<'hombre' | 'mujer'>('hombre');
   let error = $state<string | null>(null);
   let busy = $state(false);
+  let errorMessage = $state<HTMLParagraphElement>();
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    error = null;
+    if (busy) return;
     busy = true;
     try {
       const body = { email, username, password, displayName, routineType };
       const res = await api('/auth/register', { body, schema: sessionResponseSchema });
       tokenStore.set(res.token);
       await session.set(res.user);
-      await goto('/dashboard', { replaceState: true });
+      await goto('/dashboard', { replace: true });
     } catch (e) {
-      error = e instanceof ApiRequestError ? e.message : t('auth.noServer');
+      const message = (e instanceof ApiRequestError && e.message) || t('auth.noServer');
+      if (error === message && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        errorMessage?.animate([{ borderColor: 'var(--danger)' }, { borderColor: 'var(--danger-edge)' }], {
+          duration: 420,
+          easing: 'ease-out',
+        });
+      }
+      error = message;
     } finally {
       busy = false;
     }
@@ -37,8 +47,8 @@
 
 <svelte:head><title>{t('auth.register')} · Gym Up</title></svelte:head>
 
-<AuthShell title={t('auth.register')} lead={t('auth.registerLead')}>
-  <form id="auth" onsubmit={submit}>
+<AuthShell title={t('auth.register')} lead={t('auth.registerLead')} integrated>
+  <form id="auth" onsubmit={submit} oninput={() => { if (!busy) error = null; }}>
     <label>
       {t('auth.name')}
       <input bind:value={displayName} autocomplete="name" required />
@@ -65,30 +75,37 @@
     <PasswordField bind:value={password} label={t('auth.passwordMin')} autocomplete="new-password" minlength={8} />
     <fieldset>
       <legend>{t('auth.initialPlan')}</legend>
-      <div class="seg">
-        <label class:on={routineType === 'hombre'}>
-          <input type="radio" name="routine" value="hombre" bind:group={routineType} /> {t('auth.planMen')}
-        </label>
-        <label class:on={routineType === 'mujer'}>
-          <input type="radio" name="routine" value="mujer" bind:group={routineType} /> {t('auth.planWomen')}
-        </label>
-      </div>
+      <Segmented
+        name="routine"
+        bind:value={routineType}
+        options={[
+          { value: 'hombre', label: t('auth.planMen') },
+          { value: 'mujer', label: t('auth.planWomen') },
+        ]}
+      />
     </fieldset>
-    {#if error}<p class="error" role="alert"><Icon name="alert" size={20} /> {error}</p>{/if}
+    <AuthError message={error} bind:element={errorMessage} />
   </form>
 
   {#snippet actions()}
-    <button class="primary" type="submit" form="auth" disabled={busy}>{busy ? t('auth.creating') : t('auth.register')}</button>
+    <AuthSubmit label={t('auth.register')} pendingLabel={t('auth.creating')} {busy} />
     <p class="alt">{t('auth.haveAccount')} <a href="/login">{t('auth.login')}</a></p>
   {/snippet}
 </AuthShell>
 
 <style>
   form {
-    gap: 1.1rem;
+    gap: 0;
+  }
+  form > label {
+    margin-bottom: 1.1rem;
   }
   fieldset {
-    margin: 0;
+    margin-top: 1.1rem;
+  }
+  fieldset {
+    margin-inline: 0;
+    margin-bottom: 0;
     padding: 0;
     border: 0;
     min-width: 0;
@@ -99,53 +116,5 @@
     color: var(--muted);
     font-size: var(--t-sm);
     font-weight: 500;
-  }
-  .seg {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line) inset;
-  }
-  .seg label {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 36px;
-    border-radius: 6px;
-    color: var(--muted);
-    font-weight: 550;
-    font-size: var(--t-base);
-    cursor: pointer;
-    transition: background 160ms, color 160ms;
-  }
-  .seg label.on {
-    background: var(--raised);
-    color: var(--text);
-  }
-  .seg input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .seg label:has(input:focus-visible) {
-    outline: 2px solid var(--ember);
-    outline-offset: 2px;
-  }
-  .error {
-    display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
-    margin: 0;
-  }
-  .error :global(svg) {
-    flex: none;
-    margin-top: 0.1rem;
   }
 </style>

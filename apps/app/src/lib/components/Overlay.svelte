@@ -19,17 +19,43 @@
    */
   let {
     title,
+    hideTitle = false,
     onclose,
     zIndex = 45,
     trailing,
     children,
-  }: { title: string; onclose: () => void; zIndex?: number; trailing?: Snippet; children: Snippet } = $props();
+  }: { title: string; /** The content shows the name itself (e.g. an exercise header): keep it for screen readers only. */ hideTitle?: boolean; onclose: () => void; zIndex?: number; trailing?: Snippet; children: Snippet } = $props();
 
   const depth = ++open;
   let closed = false;
   let shown = false;
+  let dialog: HTMLDialogElement;
+  let backButton: HTMLButtonElement;
 
-  onMount(() => pushState('', { overlay: depth }));
+  onMount(() => {
+    const trigger = document.activeElement;
+    const frame = dialog;
+    pushState('', { overlay: depth });
+    frame.showModal();
+    backButton.focus({ preventScroll: true });
+    return () => {
+      if (frame.open) frame.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  });
+
+  function keepTabInside(event: KeyboardEvent) {
+    if (event.key !== 'Tab') return;
+    const controls = [...dialog.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]',
+    )].filter((element) => element.tabIndex >= 0 && !element.matches(':disabled')
+      && !element.closest('[inert]') && element.getClientRects().length
+      && getComputedStyle(element).visibility === 'visible');
+    const boundary = event.shiftKey ? controls[0] : controls.at(-1);
+    if (document.activeElement !== boundary) return;
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+  }
 
   // Back (gesture, button or Escape) pops our entry: the state underneath has a lower depth.
   $effect(() => {
@@ -53,30 +79,38 @@
   const back = () => history.back();
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && depth === open && back()} />
-
-<div class="screen" style:z-index={zIndex} role="dialog" aria-modal="true" aria-label={title} transition:fly={{ x: 40, duration: 260, easing: cubicOut }}>
+<dialog bind:this={dialog} class="screen" style:z-index={zIndex} aria-label={title}
+  onkeydown={(event) => { event.stopPropagation(); keepTabInside(event); }}
+  oncancel={(event) => { event.preventDefault(); event.stopPropagation(); if (depth === open) back(); }}
+  transition:fly|global={{ x: 40, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260, easing: cubicOut }}>
   <header>
-    <button type="button" class="round" aria-label={t('common.back')} onclick={back}><Icon name="left" size={20} /></button>
-    <h1>{title}</h1>
+    <button bind:this={backButton} type="button" class="round" aria-label={t('common.back')} onclick={back}><Icon name="left" size={20} /></button>
+    <h1 class:sr-only={hideTitle}>{title}</h1>
     {#if trailing}{@render trailing()}{:else}<span></span>{/if}
   </header>
   <div class="body">
     {@render children()}
   </div>
-</div>
+</dialog>
 
 <style>
   .screen {
     position: fixed;
     inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    color: var(--text);
     overflow-y: auto;
     background: var(--bg);
     padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem calc(6rem + env(safe-area-inset-bottom));
   }
   header {
     display: grid;
-    grid-template-columns: 40px 1fr 40px;
+    grid-template-columns: 44px 1fr 44px;
     align-items: center;
     gap: 0.5rem;
     margin-bottom: 1rem;
@@ -92,8 +126,8 @@
   .round {
     display: grid;
     place-items: center;
-    width: 40px;
-    min-height: 40px;
+    width: 44px;
+    min-height: 44px;
     padding: 0;
     border-radius: 50%;
     background: var(--surface);

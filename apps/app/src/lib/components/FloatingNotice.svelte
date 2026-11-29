@@ -3,9 +3,11 @@
   import { fly } from 'svelte/transition';
   import { cubicIn, quintOut } from 'svelte/easing';
 
-  let { children, ondismiss, placement = 'top' }: {
+  // Island style (DR-0037): every notice is a dark capsule at the top; `ms` draws the time left as a thin line.
+  let { children, ondismiss, placement = 'top', ms }: {
     children: Snippet;
     ondismiss?: () => void;
+    ms?: number;
     placement?: 'top' | 'workout' | 'bottom' | 'update' | 'stacked';
   } = $props();
 
@@ -59,36 +61,51 @@
   onpointerleave={(event) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) reset();
   }}
-  in:fly|global={{ y: placement === 'bottom' ? 16 : -16, duration: reducedMotion() ? 0 : 340, easing: quintOut }}
-  out:fly|global={{ x: exiting ? Math.sign(offset) * 96 : 0, y: exiting ? 0 : placement === 'bottom' ? 6 : -6, duration: reducedMotion() ? 0 : 220, easing: cubicIn }}
+  in:fly|global={{ y: -16, duration: reducedMotion() ? 0 : 340, easing: quintOut }}
+  out:fly|global={{ x: exiting ? Math.sign(offset) * 96 : 0, y: exiting ? 0 : -6, duration: reducedMotion() ? 0 : 220, easing: cubicIn }}
 >
   {@render children()}
+  {#if ms}<i class="timer" style:animation-duration="{ms}ms"></i>{/if}
 </div>
 
 <style>
   .notice {
     position: fixed;
     z-index: 60;
-    inset-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+    inset-inline: max(1.5rem, env(safe-area-inset-left)) max(1.5rem, env(safe-area-inset-right));
     top: calc(env(safe-area-inset-top) + 0.75rem);
-    max-width: 28rem;
+    width: fit-content;
+    max-width: 26rem;
     margin-inline: auto;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--surface));
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-    box-shadow: var(--shadow-pop);
+    padding: 0.5rem 0.9rem 0.5rem 0.5rem;
+    border-radius: 26px;
+    background: rgb(24 22 21 / 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 14px 30px -10px rgb(0 0 0 / 0.8);
     color: var(--text);
+    overflow: hidden;
     overflow-wrap: anywhere;
     touch-action: pan-y;
     transition: translate 180ms ease-out;
   }
-  .workout { top: calc(env(safe-area-inset-top) + 3.25rem); }
-  .bottom { top: auto; bottom: calc(5.2rem + env(safe-area-inset-bottom)); z-index: 40; }
+  .bottom { z-index: 61; }
   .update { z-index: 40; }
-  .stacked { position: relative; inset: auto; max-width: none; margin: 0; }
+  .stacked { position: relative; inset: auto; width: auto; max-width: none; margin: 0; }
   .swiping { transition: none; }
+  .timer {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    animation: notice-timer linear forwards;
+  }
+  @keyframes notice-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   @media (prefers-reduced-motion: reduce) {
     .notice { transition: none; }
+    .timer { display: none; }
   }
 </style>

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { t, dateLocale } from '#lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { photoListResponseSchema, type PhotoDto } from '@gym-up/contracts';
@@ -9,6 +12,7 @@
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import Overlay from '#lib/components/Overlay.svelte';
 
   let photos = $state<PhotoDto[] | null>(null);
   let urls = $state<Record<string, string>>({});
@@ -67,7 +71,7 @@
   }
 
   async function remove(p: PhotoDto) {
-    if (!confirm(t('photos.confirmDelete'))) return;
+    if (!await askConfirm({ message: t('photos.confirmDelete'), confirmLabel: t('common.delete') })) return;
     try {
       await deleteRequest(`/photos/${p.id}`);
       URL.revokeObjectURL(urls[p.id] ?? '');
@@ -84,7 +88,7 @@
 </script>
 
 <main>
-  <p><a class="back" href="/more"><Icon name="left" size={18} /> {t('nav.more')}</a></p>
+  <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('more.photos')}</h1>
   <p class="privacy muted"><Icon name="key" size={16} /> {t('photos.privacy')}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -103,7 +107,7 @@
   </div>
 
   {#if !photos && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={2} height={200} />
   {:else if photos && photos.length === 0}
     <section class="card empty">
       <Icon name="camera" size={20} />
@@ -121,14 +125,13 @@
   {/if}
 
   {#if viewing}
-    <div class="overlay" role="dialog" aria-modal="true">
-      {#if urls[viewing.id]}<img src={urls[viewing.id]} alt={viewing.caption ?? t('photos.alt')} />{/if}
-      <p>{fmt(viewing.photoDate)}{viewing.caption ? ` · ${viewing.caption}` : ''}</p>
-      <div class="actions">
-        <button type="button" onclick={() => (viewing = null)}><Icon name="x" size={16} /> {t('common.close')}</button>
-        <button type="button" class="danger" onclick={() => viewing && remove(viewing)}><Icon name="trash" size={16} /> {t('photos.delete')}</button>
+    <Overlay title={fmt(viewing.photoDate)} onclose={() => (viewing = null)}>
+      <div class="viewer">
+        {#if urls[viewing.id]}<img src={urls[viewing.id]} alt={viewing.caption ?? t('photos.alt')} />{/if}
+        {#if viewing.caption}<p class="muted">{viewing.caption}</p>{/if}
+        <button type="button" class="danger-link" onclick={() => viewing && remove(viewing)}><Icon name="trash" size={16} /> {t('photos.delete')}</button>
       </div>
-    </div>
+    </Overlay>
   {/if}
 </main>
 
@@ -175,18 +178,6 @@
     opacity: 0.45;
     cursor: default;
   }
-  .empty {
-    display: grid;
-    justify-items: center;
-    gap: 0.5rem;
-    text-align: center;
-    padding: 1.5rem 0.9rem;
-    color: var(--muted);
-  }
-  .empty p {
-    margin: 0;
-    font-size: var(--t-sm);
-  }
   .grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -220,30 +211,19 @@
     font-size: var(--t-xs);
     font-weight: 500;
   }
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
+  .viewer {
     display: grid;
-    align-content: center;
+    justify-items: center;
     gap: 0.75rem;
-    padding: 1rem;
-    background: rgb(14 14 16 / 0.96);
-    text-align: center;
   }
-  .overlay p {
+  .viewer p {
     margin: 0;
-    color: var(--muted);
     font-size: var(--t-sm);
   }
-  .overlay .actions {
-    margin: 0;
-  }
-  .overlay img {
+  .viewer img {
     max-width: 100%;
     max-height: 70vh;
-    margin: 0 auto;
-    border-radius: var(--radius);
+    border-radius: var(--radius-card);
   }
   button {
     display: inline-flex;

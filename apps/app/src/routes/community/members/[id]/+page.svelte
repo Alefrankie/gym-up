@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t } from '#lib/i18n';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
@@ -60,11 +63,11 @@
 </script>
 
 <main>
-  <p><button class="ghost back" onclick={() => history.back()}><Icon name="left" size={18} /> {t('common.back')}</button></p>
+  <BackLink href="/community" label={t('common.back')} onclick={() => history.back()} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if !profile && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={3} height={120} />
   {:else if profile}
     <header class="who">
       <Avatar name={profile.member.displayName} size={56} />
@@ -75,7 +78,7 @@
     </header>
 
     <section aria-labelledby="week-title">
-      <h2 id="week-title">{t('community.week')}</h2>
+      <SectionHeader title={t('community.week')} id="week-title" />
       <p class="muted range">{t('community.weekRange', { start: day(profile.thisWeek.start, { day: 'numeric', month: 'short' }), end: day(profile.thisWeek.end, { day: 'numeric', month: 'short' }) })}</p>
       <table class="week">
         <thead>
@@ -103,7 +106,7 @@
     </section>
 
     <section aria-labelledby="routine-title">
-      <h2 id="routine-title">{t('community.routine')}</h2>
+      <SectionHeader title={t('community.routine')} id="routine-title" />
       {#if profile.routine}
         <p class="routine-name">{profile.routine.name}</p>
         <div class="days">
@@ -127,7 +130,7 @@
     </section>
 
     <section aria-labelledby="supp-title">
-      <h2 id="supp-title">{t('community.supplements')}</h2>
+      <SectionHeader title={t('community.supplements')} id="supp-title" />
       {#if profile.supplements.length}
         <ul class="chips">
           {#each profile.supplements as s, i (i)}<li class="chip">{s}</li>{/each}
@@ -138,7 +141,7 @@
     </section>
 
     <section aria-labelledby="history-title">
-      <h2 id="history-title">{t('community.history')}</h2>
+      <SectionHeader title={t('community.history')} id="history-title" />
       {#if workouts && workouts.length === 0}
         <p class="muted">{t('community.noHistory')}</p>
       {:else if workouts}
@@ -148,7 +151,7 @@
           {/each}
         </div>
         {#if next}
-          <button class="more" disabled={loadingMore} onclick={more}>{loadingMore ? t('common.loading') : t('community.more')}</button>
+          <button class="more" disabled={loadingMore} aria-busy={loadingMore} aria-label={loadingMore ? t('common.loadingMore') : undefined} onclick={more}><span class="busy-label">{t('community.more')}</span>{#if loadingMore}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
         {/if}
       {/if}
     </section>
@@ -158,9 +161,6 @@
 <AppNav />
 
 <style>
-  .back {
-    padding-left: 0;
-  }
   .who {
     display: flex;
     align-items: center;
@@ -173,9 +173,6 @@
   }
   section {
     margin-top: 2rem;
-  }
-  section h2 {
-    margin-bottom: 0.25rem;
   }
   .range,
   .note {
@@ -215,7 +212,7 @@
     color: var(--text);
     font-family: var(--font-display);
     font-size: 1.375rem;
-    font-weight: 700;
+    font-weight: 600;
     padding-right: 1.25rem;
   }
   .sr {

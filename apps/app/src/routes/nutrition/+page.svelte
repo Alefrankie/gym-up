@@ -1,4 +1,9 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { t, dateLocale } from '#lib/i18n';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -131,7 +136,7 @@
   }
 
   async function removeEntry(e: NutritionEntryDto) {
-    if (!confirm(t('nutrition.confirmDelete'))) return;
+    if (!await askConfirm({ message: t('nutrition.confirmDelete'), confirmLabel: t('common.delete') })) return;
     try {
       await deleteRequest(`/nutrition/entries/${e.id}`);
       await invalidateCache(['/nutrition']);
@@ -171,30 +176,62 @@
     return m;
   });
   const time = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  let editingGoal = $state(false);
 </script>
 
 <main>
-  <p><a class="back" href="/more"><Icon name="left" size={18} /> {t('nav.more')}</a></p>
+  <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('nutrition.title')}</h1>
 
-  <div class="seg" role="tablist" aria-label={t('nutrition.title')}>
-    <button type="button" role="tab" aria-selected={tab === 'today'} class:on={tab === 'today'} onclick={() => selectTab('today')}>
-      {t('recipes.tab.today')}
-    </button>
-    <button type="button" role="tab" aria-selected={tab === 'recipes'} class:on={tab === 'recipes'} onclick={() => selectTab('recipes')}>
-      {t('recipes.tab.recipes')}
-    </button>
-  </div>
+  <Segmented
+    role="tablist"
+    style="margin-bottom: 0.9rem"
+    ariaLabel={t('nutrition.title')}
+    value={tab}
+    onchange={selectTab}
+    options={[
+      { value: 'today', label: t('recipes.tab.today') },
+      { value: 'recipes', label: t('recipes.tab.recipes') },
+    ]}
+  />
 
   {#if tab === 'today'}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if notice}<p class="ok" role="status">{notice}</p>{/if}
 
+  <!-- Logging the meal comes first; the day's totals and the goal follow. -->
+  {#if draft}
+    <section class="card">
+      <SectionHeader title={t('nutrition.review')} />
+      {#each draft.foodItems as item}
+        <p class="muted">{item.name} · {Math.round(item.calories)} kcal</p>
+      {/each}
+      <div class="fields">
+        <label>{t('nutrition.calories')}<input type="number" min="0" bind:value={draft.totalCalories} oninput={touched} /></label>
+        <label>{t('nutrition.protein')}<input type="number" min="0" bind:value={draft.totalProtein} oninput={touched} /></label>
+        <label>{t('nutrition.carbs')}<input type="number" min="0" bind:value={draft.totalCarbs} oninput={touched} /></label>
+        <label>{t('nutrition.fat')}<input type="number" min="0" bind:value={draft.totalFat} oninput={touched} /></label>
+      </div>
+      <div class="row">
+        <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
+        <button type="button" class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined} onclick={save}><span class="busy-label">{t('common.save')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
+      </div>
+    </section>
+  {:else}
+    <div class="row">
+      <label class="cta" class:disabled={busy}>
+        <Icon name="camera" size={18} />
+        {busy ? t('nutrition.analyzing') : t('nutrition.photo')}
+        <input type="file" accept="image/*" capture="environment" onchange={analyze} disabled={busy} hidden />
+      </label>
+      <button type="button" onclick={manual}><Icon name="plus" size={16} /> {t('nutrition.manual')}</button>
+    </div>
+  {/if}
+
   {#if summary}
     {@const goal = summary.goal}
     {@const over = goal !== null && summary.consumed > goal}
     <section class="card hero">
-      <p class="eyebrow">{t('common.today')}</p>
       <p class="total">
         <span class="big-number kcal" class:over>{Math.round(summary.consumed)}</span>
         <span class="muted">{goal ? `/ ${goal} kcal` : 'kcal'}</span>
@@ -212,44 +249,21 @@
         <div><span class="big-number">{Math.round(todayMacros.c)}</span><span class="muted">{t('nutrition.carbsG')}</span></div>
         <div><span class="big-number">{Math.round(todayMacros.g)}</span><span class="muted">{t('nutrition.fatG')}</span></div>
       </div>
-      <form class="goal" onsubmit={saveGoal}>
-        <label>{t('nutrition.dailyGoal')}<input inputmode="numeric" bind:value={goalInput} placeholder={t('nutrition.noGoalPlaceholder')} /></label>
-        <button type="submit">{t('common.save')}</button>
-      </form>
+      {#if editingGoal}
+        <form class="goal" onsubmit={(e) => { void saveGoal(e); editingGoal = false; }}>
+          <label>{t('nutrition.dailyGoal')}<!-- svelte-ignore a11y_autofocus --><input inputmode="numeric" bind:value={goalInput} placeholder={t('nutrition.noGoalPlaceholder')} autofocus /></label>
+          <button type="submit">{t('common.save')}</button>
+        </form>
+      {:else}
+        <button type="button" class="goal-toggle ghost" onclick={() => (editingGoal = true)}>{goal ? t('nutrition.editGoal') : t('nutrition.setGoal')}</button>
+      {/if}
     </section>
   {:else if !error}
-    <section class="card hero loading"><p class="muted">{t('nutrition.loadingDay')}</p></section>
+    <Skeleton variant="card" rows={1} height={220} label={t('nutrition.loadingDay')} />
   {/if}
 
-  {#if draft}
-    <section class="card">
-      <h2>{t('nutrition.review')}</h2>
-      {#each draft.foodItems as item}
-        <p class="muted">{item.name} · {Math.round(item.calories)} kcal</p>
-      {/each}
-      <div class="fields">
-        <label>{t('nutrition.calories')}<input type="number" min="0" bind:value={draft.totalCalories} oninput={touched} /></label>
-        <label>{t('nutrition.protein')}<input type="number" min="0" bind:value={draft.totalProtein} oninput={touched} /></label>
-        <label>{t('nutrition.carbs')}<input type="number" min="0" bind:value={draft.totalCarbs} oninput={touched} /></label>
-        <label>{t('nutrition.fat')}<input type="number" min="0" bind:value={draft.totalFat} oninput={touched} /></label>
-      </div>
-      <div class="row">
-        <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
-        <button type="button" class="primary" disabled={busy} onclick={save}>{busy ? t('common.saving') : t('common.save')}</button>
-      </div>
-    </section>
-  {:else}
-    <div class="row">
-      <label class="cta" class:disabled={busy}>
-        <Icon name="camera" size={18} />
-        {busy ? t('nutrition.analyzing') : t('nutrition.photo')}
-        <input type="file" accept="image/*" capture="environment" onchange={analyze} disabled={busy} hidden />
-      </label>
-      <button type="button" onclick={manual}><Icon name="plus" size={16} /> {t('nutrition.manual')}</button>
-    </div>
-  {/if}
 
-  <h2>{t('nutrition.recent')}</h2>
+  <SectionHeader title={t('nutrition.recent')} />
   {#if entries.length === 0}
     <p class="muted">{t('nutrition.empty')}</p>
   {:else}
@@ -277,36 +291,14 @@
 <AppNav />
 
 <style>
-  .seg {
-    display: flex;
-    gap: 0.25rem;
-    margin-bottom: 0.9rem;
-    padding: 0.25rem;
-    background: var(--surface);
-    border-radius: 999px;
-    box-shadow: 0 0 0 1px var(--line) inset;
-  }
-  .seg button {
-    flex: 1;
-    min-height: 38px;
-    padding: 0;
-    border-radius: 999px;
+  .goal-toggle {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0 0.25rem;
     background: none;
     box-shadow: none;
-    color: var(--muted);
+    color: var(--accent-hi);
     font-size: var(--t-sm);
-    font-weight: 550;
-  }
-  .seg button.on {
-    background: var(--surface-hi);
-    box-shadow: 0 0 0 1px var(--line-strong) inset;
-    color: var(--text);
-  }
-  .eyebrow {
-    margin: 0 0 0.35rem;
-    color: var(--text);
-    font-size: var(--t-base);
-    font-weight: 600;
   }
   .total {
     display: flex;

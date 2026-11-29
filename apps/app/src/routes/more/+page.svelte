@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import ProfileMenu from '#lib/components/ProfileMenu.svelte';
   import { t, type MessageKey } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { session } from '#lib/session';
@@ -38,16 +40,20 @@
   onMount(() => {
     void studioApi.access().then((a) => (studioAllowed = a.allowed)).catch(() => {});
   });
-  const visibleLinks = $derived(
-    session.user?.isAdmin || studioAllowed
-      ? [
-          ...links.slice(0, -1),
-          ...(session.user?.isAdmin ? [{ href: '/admin/users', title: 'admin.users.navTitle', hint: 'admin.users.navHint', icon: 'users' } as const] : []),
-          { href: '/voice-studio', title: 'more.voiceStudio', hint: 'more.voiceStudioHint', icon: 'mic' } as const,
-          links.at(-1)!,
-        ]
-      : links,
-  );
+  type Link = { href: string; title: MessageKey; hint: MessageKey; icon: IconName };
+  // Grouped by purpose: what you log, the community, the app itself, and tools for the admin and testers.
+  const groups = $derived.by(() => {
+    const by = (h: string) => links.find((l) => l.href === h)!;
+    const tools: Link[] = [by('/voice-benchmark')];
+    if (session.user?.isAdmin) tools.unshift({ href: '/admin/users', title: 'admin.users.navTitle', hint: 'admin.users.navHint', icon: 'users' });
+    if (session.user?.isAdmin || studioAllowed) tools.push({ href: '/voice-studio', title: 'more.voiceStudio', hint: 'more.voiceStudioHint', icon: 'mic' });
+    return [
+      { title: 'more.group.log' as MessageKey, items: ['/nutrition', '/history', '/supplements', '/photos'].map(by) },
+      { title: 'more.group.community' as MessageKey, items: [by('/feedback')] },
+      { title: 'more.group.app' as MessageKey, items: [by('/settings')] },
+      { title: 'more.group.tools' as MessageKey, items: tools },
+    ];
+  });
 
   async function shareApp() {
     shareMessage = '';
@@ -93,6 +99,27 @@
 
 <main>
   <h1>{t('nav.more')}</h1>
+  <ProfileMenu />
+  {#each groups as g (g.title)}
+    <section class="group" aria-labelledby={`grp-${g.title}`}>
+      <SectionHeader title={t(g.title)} id={`grp-${g.title}`} />
+      <ul class="list">
+        {#each g.items as l (l.href)}
+          <li>
+            <a href={l.href}>
+              <span class="ico"><Icon name={l.icon} size={18} /></span>
+              <span class="grow">
+                <strong>{t(l.title)}</strong>
+                <span class="muted hint">{t(l.hint)}</span>
+              </span>
+              <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
+            </a>
+          </li>
+            {/each}
+      </ul>
+    </section>
+  {/each}
+
   <section class="card share-card" aria-labelledby="share-title">
     <div class="share-heading">
       <span class="ico"><Icon name="share" size={18} /></span>
@@ -105,12 +132,12 @@
       <button type="button" class="primary" onclick={shareApp}>
         <Icon name="share" size={18} />{t('more.sendLink')}
       </button>
-      <button type="button" class="qr-button" onclick={toggleQr} disabled={qrLoading}>
-        <Icon name="qr" size={18} />{qrLoading ? t('common.loading') : qrVisible ? t('more.hideQr') : t('more.showQr')}
+      <button type="button" class="qr-button" onclick={toggleQr} disabled={qrLoading} aria-busy={qrLoading} aria-label={qrLoading ? t('more.loadingQr') : undefined}>
+        <span class="busy-label"><Icon name="qr" size={18} />{qrVisible ? t('more.hideQr') : t('more.showQr')}</span>{#if qrLoading}<span class="busy-spin" aria-hidden="true"></span>{/if}
       </button>
     </div>
     {#if shareMessage}<p class="muted share-message" role="status">{shareMessage}</p>{/if}
-    <a class="landing-link" href={landingUrl} target="_blank" rel="noreferrer">{landingUrl}</a>
+    {#if shareMessage === t('more.copyLinkManually')}<a class="landing-link" href={landingUrl} target="_blank" rel="noreferrer">{landingUrl}</a>{/if}
     {#if qrVisible && qrDataUrl}
       <div class="qr-preview">
         <img src={qrDataUrl} alt={t('more.qrAlt')} width="240" height="240" />
@@ -118,20 +145,6 @@
       </div>
     {/if}
   </section>
-  <ul class="list">
-    {#each visibleLinks as l}
-      <li>
-        <a href={l.href}>
-          <span class="ico"><Icon name={l.icon} size={18} /></span>
-          <span class="grow">
-            <strong>{t(l.title)}</strong>
-            <span class="muted hint">{t(l.hint)}</span>
-          </span>
-          <span class="muted"><Icon name="right" size={16} /></span>
-        </a>
-      </li>
-    {/each}
-  </ul>
 
   {#if appUpdates.supported}
     <section class="card updates">
@@ -171,6 +184,14 @@
 <AppNav />
 
 <style>
+  .group {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+  }
+  .share-card {
+    margin-top: 1.5rem;
+  }
   .ico {
     display: grid;
     place-items: center;

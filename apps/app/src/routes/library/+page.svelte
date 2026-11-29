@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { t, tn } from '#lib/i18n';
   import Select from '#lib/components/Select.svelte';
@@ -45,7 +47,7 @@
 </script>
 
 <main>
-  <p><a class="back" href="/programs"><Icon name="left" size={16} /> {t('nav.train')}</a></p>
+  <BackLink href="/programs" label={t('nav.train')} />
   <h1>{t('library.title')}</h1>
   {#if stale}<p class="muted">{t('library.stale')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -57,7 +59,7 @@
   <p class="count muted">{tn('workout.exerciseCount', visible.length)}</p>
 
   {#if !loaded}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton rows={8} tile={64} height={88} />
   {:else if visible.length === 0}
     <section class="card empty">
       <p>{t('library.noMatch')}</p>
@@ -73,7 +75,7 @@
               <strong>{exerciseName(e.name)}{#if e.isCustom} <span class="badge">{t('library.custom')}</span>{/if}</strong>
               <span class="muted">{muscleLabel(e.primaryMuscle)} · {eqLabel(e.equipment)}</span>
             </span>
-            <Icon name="right" size={16} />
+            <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
           </a>
         </li>
       {/each}
@@ -99,9 +101,6 @@
   .list a > :global(svg:last-child) {
     flex: none;
     color: var(--faint);
-  }
-  .empty {
-    text-align: center;
   }
   .fab {
     position: fixed;

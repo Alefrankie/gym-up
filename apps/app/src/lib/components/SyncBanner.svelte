@@ -17,7 +17,7 @@
   const show = $derived((sync.pending > 0 && (sync.offline || stuck)) || sync.failed.length > 0);
 </script>
 
-<!-- Floats above the bottom bar so it never pushes the screen around. -->
+<!-- Island capsules at the top (DR-0037), like every other notice; they never push the screen around. -->
 {#if show}
 <div class="dock">
   {#if sync.pending > 0 && (sync.offline || stuck)}
@@ -58,9 +58,10 @@
     position: fixed;
     left: 1rem;
     right: 1rem;
-    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    top: calc(env(safe-area-inset-top) + 0.75rem);
     z-index: 30;
-    max-width: 28rem;
+    max-width: 26rem;
+    justify-items: center;
     margin: 0 auto;
     display: grid;
     gap: 0.4rem;
@@ -95,9 +96,11 @@
     flex-wrap: wrap;
     gap: 0.25rem;
   }
+  .banner { padding-left: 0.4rem; }
   button {
-    min-height: 44px;
-    padding: 0.3rem 0.75rem;
+    min-height: 36px;
+    padding: 0 0.85rem;
+    border-radius: 999px;
     font-size: var(--t-sm);
   }
   .banner { flex-wrap: wrap; }

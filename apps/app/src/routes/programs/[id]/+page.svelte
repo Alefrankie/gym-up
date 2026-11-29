@@ -1,4 +1,7 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { t, tn } from '#lib/i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -15,8 +18,12 @@
   import Icon from '#lib/components/Icon.svelte';
   import ProgramThumb from '#lib/components/ProgramThumb.svelte';
   import SaveBar from '#lib/components/SaveBar.svelte';
+  import ActionBar from '#lib/components/ActionBar.svelte';
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import IconButton from '#lib/components/IconButton.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
-  import TargetMuscles from '#lib/components/TargetMuscles.svelte';
+  import StatTile from '#lib/components/StatTile.svelte';
+  import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
   import UndoToast from '#lib/components/UndoToast.svelte';
 
   type RoutineDto = ProgramDetailDto['routines'][number];
@@ -144,7 +151,7 @@
     }, t('programs.adoptOffline'));
 
   async function archive() {
-    if (!confirm(t('programs.archiveConfirm'))) return;
+    if (!await askConfirm(t('programs.archiveConfirm'))) return;
     await act(async () => {
       await api(`/programs/${id}`, { method: 'DELETE' });
       await invalidateCache(['/programs', '/workouts/today']);
@@ -154,10 +161,10 @@
 </script>
 
 <main>
-  <p><a class="back" href="/programs"><Icon name="left" size={16} /> {t('nav.train')}</a></p>
+  <BackLink href="/programs" label={t('nav.train')} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !program && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton rows={5} tile={44} height={68} />
   {:else if program}
     <header class="hero">
       <ProgramThumb muscles={perMuscle.map(([k]) => k)} size={72} />
@@ -178,28 +185,27 @@
     </header>
 
     <div class="stats">
-      <div><strong>{routines.length}</strong><span>{tn('programs.dayWord', routines.length)}</span></div>
-      <div><strong>{allExercises.length}</strong><span>{tn('programs.exerciseWord', allExercises.length)}</span></div>
-      <div><strong>{setsTotal}</strong><span>{t('programs.setsPerWeek')}</span></div>
+      <StatTile size="sm" label={t('programs.stat.days')} value={routines.length} />
+      <StatTile size="sm" label={t('programs.stat.exercises')} value={allExercises.length} />
+      <StatTile size="sm" label={t('programs.stat.setsPerWeek')} value={setsTotal} />
     </div>
 
     {#if allExercises.length}
-      <TargetMuscles muscles={muscleLoad(allExercises)} />
+      <MuscleCoverage muscles={muscleLoad(allExercises)} />
     {/if}
 
-    <div class="head">
-      <h2>{t('programs.daysTitle')}</h2>
-      {#if editable}
-        <button class="icon add" onclick={addRoutine} disabled={busy || routines.length >= PROGRAM_LIMITS.routines} aria-label={t('programs.addDay')}>
-          <Icon name="plus" size={18} />
-        </button>
-      {/if}
-    </div>
+    <SectionHeader title={t('programs.daysTitle')}>
+      {#snippet action()}
+        {#if editable}
+          <IconButton label={t('programs.addDay')} onclick={addRoutine} disabled={busy || routines.length >= PROGRAM_LIMITS.routines} />
+        {/if}
+      {/snippet}
+    </SectionHeader>
 
     {#if routines.length === 0}
-      <button type="button" class="empty" disabled={!editable} onclick={addRoutine}><Icon name="plus" size={18} /> {t('programs.addFirstDay')}</button>
+      <button type="button" class="add-row" disabled={!editable} onclick={addRoutine}><Icon name="plus" size={18} /> {t('programs.addFirstDay')}</button>
     {:else}
-      <SortableRows items={routines} key={(r) => r.id} disabled={!editable} onreorder={(next) => ((routines = next), (saved = false))} onremove={editable ? remove : undefined}>
+      <SortableRows grouped items={routines} key={(r) => r.id} disabled={!editable} description={editable ? t('programs.daysHint') : undefined} onreorder={(next) => ((routines = next), (saved = false))} onremove={editable ? remove : undefined}>
         {#snippet row(r, i)}
           <a class="day" href={`/programs/${id}/${r.id}`}>
             <span class="num">{i + 1}</span>
@@ -217,21 +223,17 @@
           </a>
         {/snippet}
       </SortableRows>
-      {#if editable}
-        <p class="hint muted">{t('programs.daysHint')}</p>
-      {/if}
     {/if}
 
     {#if setsPerMuscle.length}
       <section class="card chart">
-        <h2 class="first">{t('programs.setsPerMuscle')}</h2>
-        <p class="muted sub">{t('programs.setsPerMuscleSub')}</p>
+        <SectionHeader title={t('programs.setsPerMuscle')} subtitle={t('programs.setsPerMuscleSub')} />
         <BarList items={setsPerMuscle} />
       </section>
     {/if}
 
     {#if editable}
-      <p class="archive"><button class="ghost danger-text" disabled={busy} onclick={archive}><Icon name="trash" size={16} /> {t('programs.archive')}</button></p>
+      <p class="archive"><button type="button" class="danger-link" disabled={busy} onclick={archive}><Icon name="trash" size={16} /> {t('programs.archive')}</button></p>
     {/if}
   {/if}
 </main>
@@ -239,11 +241,7 @@
 {#if program && !program.isTemplate}
   <SaveBar {dirty} {saved} {busy} disabled={!name.trim()} onsave={persist} />
 {:else if program}
-  <SaveBar dirty={false} saved={false} onsave={() => {}}>
-    {#snippet idle()}
-      <button class="primary" disabled={busy} onclick={adopt}>{t('programs.useThis')}</button>
-    {/snippet}
-  </SaveBar>
+  <ActionBar label={t('programs.useThis')} disabled={busy} onclick={adopt} />
 {/if}
 
 {#if removed}
@@ -297,46 +295,18 @@
     gap: 0.5rem;
     margin-bottom: 0.5rem;
   }
-  .stats div {
-    display: grid;
-    gap: 0.1rem;
-    padding: 0.75rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
-  .stats strong {
-    font-family: var(--font-display);
-    font-size: var(--t-xl);
-    font-weight: 700;
-    line-height: 1.1;
-  }
-  .stats span {
-    color: var(--muted);
-    font-size: var(--t-xs);
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .add {
-    width: 40px;
-    min-height: 40px;
-    border-radius: 50%;
-    color: var(--accent-hi);
-  }
   .day {
     display: flex;
     align-items: center;
     gap: 0.8rem;
     min-height: 72px;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
+    padding: 0.6rem 0.9rem;
+    border-radius: inherit;
     color: var(--text);
     text-decoration: none;
+  }
+  .day:active {
+    background: var(--surface-hi);
   }
   .num {
     flex: none;
@@ -348,7 +318,7 @@
     background: var(--surface-hi);
     color: var(--muted);
     font-size: var(--t-sm);
-    font-weight: 650;
+    font-weight: 600;
   }
   .grow {
     flex: 1;
@@ -365,40 +335,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hint {
-    margin: 0.75rem 0 0;
-    font-size: var(--t-xs);
-    text-align: center;
-  }
-  .empty {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    min-height: 56px;
-    background: none;
-    box-shadow: 0 0 0 1px var(--line) inset;
-    color: var(--muted);
-  }
   .chart {
     margin-top: 1.5rem;
   }
-  .first {
-    margin: 0;
-  }
-  .sub {
-    margin: 0.2rem 0 1rem;
-    font-size: var(--t-sm);
-  }
   .archive {
-    margin: 1.5rem 0 5rem;
-  }
-  .danger-text {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--danger);
-    font-size: var(--t-sm);
+    margin: 1.5rem 0 0;
   }
 </style>

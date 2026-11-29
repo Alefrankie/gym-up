@@ -1,10 +1,12 @@
 <script lang="ts">
+  import StatTile from '#lib/components/StatTile.svelte';
   import { t } from '#lib/i18n';
   import { formatDuration, formatRest } from '#lib/workout-math';
 
   /**
-   * What a session added up to, as one card of big coloured numbers: volume, calories, sets, records
-   * and rest. Duration is included when the screen does not already show it large.
+   * What a session added up to, as Tablero tiles (DR-0037): one number per tile, white by default,
+   * amber for volume and records (data), units small and muted. Duration is included when the screen
+   * does not already show it large.
    */
   let {
     seconds = null,
@@ -27,17 +29,17 @@
 
 <section class="stats">
   {#if seconds != null}
-    <div><span class="k">{t('finish.duration')}</span><span class="v time">{formatDuration(seconds)}</span></div>
+    <StatTile label={t('finish.duration')} value={formatDuration(seconds)} />
   {/if}
-  <div><span class="k">{t('summary.volume')}</span><span class="v vol">{volume.toLocaleString()}<small>{unit}</small></span></div>
-  <div><span class="k">{t('summary.energy')}</span><span class="v kcal">{kcal ? kcal : '—'}<small>kcal</small></span></div>
-  <div><span class="k">{t('finish.sets')}</span><span class="v sets">{sets}</span></div>
-  {#if records != null}
-    <div><span class="k">{t('summary.records')}</span><span class="v rec">{records}</span></div>
+  <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide duration={900} />
+  <StatTile label={t('finish.sets')} value={sets} />
+  <StatTile label={t('summary.energy')} value={kcal ? kcal : '—'} unit="kcal" count={false} />
+  {#if records}
+    <StatTile label={t('summary.records')} value={records} tone="ember" count={false} />
   {/if}
   {#if rest}
-    <div><span class="k">{t('summary.avgRest')}</span><span class="v rest">{formatRest(rest.avg)}</span></div>
-    <div><span class="k">{t('summary.medianRest')}</span><span class="v rest">{formatRest(rest.median)}</span></div>
+    <StatTile label={t('summary.avgRest')} value={formatRest(rest.avg)} />
+    <StatTile label={t('summary.medianRest')} value={formatRest(rest.median)} />
   {/if}
 </section>
 
@@ -45,51 +47,7 @@
   .stats {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.1rem 1rem;
-    margin: 1rem 0 0.5rem;
-    padding: 1.1rem 1.25rem;
-    border-radius: 22px;
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
-  .stats div {
-    display: grid;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-  .k {
-    color: var(--text);
-    font-size: var(--t-sm);
-  }
-  .v {
-    font-family: var(--font-display);
-    font-size: 2rem;
-    font-weight: 700;
-    line-height: 1.05;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.01em;
-  }
-  .v small {
-    margin-left: 0.1rem;
-    font-size: 1.25rem;
-    text-transform: uppercase;
-  }
-  .time {
-    color: var(--accent-hi);
-  }
-  .vol {
-    color: var(--info);
-  }
-  .kcal {
-    color: var(--danger);
-  }
-  .sets {
-    color: var(--ember);
-  }
-  .rec {
-    color: #ffd84d;
-  }
-  .rest {
-    color: #5fd4c4;
+    gap: 0.625rem;
+    margin: 0.75rem 0 1rem;
   }
 </style>

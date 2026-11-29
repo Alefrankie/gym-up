@@ -1,3 +1,4 @@
+import { askConfirm } from '#lib/confirm.svelte';
 import { tn } from '#lib/i18n';
 import { goto } from '$app/navigation';
 import { userSchema, type UserDto } from '@gym-up/contracts';
@@ -47,7 +48,7 @@ class Session {
   }
 
   async signOut(): Promise<void> {
-    if (sync.pending > 0 && !confirm(tn('auth.logoutPending', sync.pending))) {
+    if (sync.pending > 0 && !await askConfirm(tn('auth.logoutPending', sync.pending))) {
       return;
     }
     try {

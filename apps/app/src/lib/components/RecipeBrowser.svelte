@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { recipePageSchema, type RecipeSummaryDto } from '@gym-up/contracts';
@@ -126,7 +127,7 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if !items && !error}
-  <p class="muted loading">{t('common.loading')}</p>
+  <Skeleton variant="card" rows={4} height={120} />
 {:else if items}
   <div class="sect">
     <h2>{tn('recipes.count', items.length)}</h2>
@@ -149,8 +150,8 @@
   </div>
 
   {#if next}
-    <button class="more" disabled={loadingMore} onclick={more}>
-      {loadingMore ? t('common.loading') : t('recipes.more')}
+    <button class="more" disabled={loadingMore} aria-busy={loadingMore} aria-label={loadingMore ? t('common.loadingMore') : undefined} onclick={more}>
+      <span class="busy-label">{t('recipes.more')}</span>{#if loadingMore}<span class="busy-spin" aria-hidden="true"></span>{/if}
     </button>
   {/if}
 {/if}

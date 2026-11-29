@@ -1,4 +1,7 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { t } from '#lib/i18n';
   import { goto } from '$app/navigation';
@@ -9,6 +12,7 @@
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import Icon from '#lib/components/Icon.svelte';
+  import RecentSessions from '#lib/components/RecentSessions.svelte';
   import ExerciseInfo from '#lib/components/ExerciseInfo.svelte';
 
   const id = $derived(page.params.id ?? '');
@@ -32,7 +36,7 @@
 
   const mine = $derived(exercise?.isCustom && exercise.ownerId === session.user?.id);
   async function archive() {
-    if (!confirm(t('exercise.archiveConfirm'))) return;
+    if (!await askConfirm(t('exercise.archiveConfirm'))) return;
     busy = true;
     try {
       await api(`/exercises/${id}`, { method: 'DELETE' });
@@ -46,13 +50,13 @@
 </script>
 
 <main>
-  <p><a class="back" href="/library"><Icon name="left" size={16} /> {t('library.title')}</a></p>
+  <BackLink href="/library" label={t('library.title')} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if exercise}
-    <h1>{exerciseName(exercise.name)}</h1>
     {#if exercise.isArchived}<p class="muted">{t('exercise.archived')}</p>{/if}
 
-    <ExerciseInfo {exercise} />
+    <ExerciseInfo {exercise} name={exerciseName(exercise.name)} />
+    <RecentSessions exerciseId={exercise.id} unit={session.user?.weightUnit ?? 'kg'} />
 
     {#if mine && !exercise.isArchived}
       <div class="actions">
@@ -61,7 +65,7 @@
       </div>
     {/if}
   {:else if !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={3} height={160} />
   {/if}
 </main>
 

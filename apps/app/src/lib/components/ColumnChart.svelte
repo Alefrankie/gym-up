@@ -8,7 +8,7 @@
   const GHOST = [0.35, 0.55, 0.4, 0.7, 0.5, 0.8, 0.6, 0.9];
 </script>
 
-<div class="chart" class:empty={isEmpty} role="img" aria-label={isEmpty ? `${label}: ${empty}` : `${label}: ${values.join(', ')}`}>
+<div class="chart" class:is-empty={isEmpty} role="img" aria-label={isEmpty ? `${label}: ${empty}` : `${label}: ${values.join(', ')}`}>
   {#each values as v, i (i)}
     <div class="col">
       <span class="v">{isEmpty ? '' : v || ''}</span>

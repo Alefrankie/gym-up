@@ -6,10 +6,11 @@
     lead,
     children,
     actions,
-  }: { title: string; lead: string; children: Snippet; actions: Snippet } = $props();
+    integrated = false,
+  }: { title: string; lead: string; children: Snippet; actions: Snippet; integrated?: boolean } = $props();
 </script>
 
-<div class="shell">
+<div class="shell" class:integrated>
   <header class="brand">
     <span class="mark" aria-hidden="true">
       <svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 26v-8M11 29V15M37 29V15M42 26v-8M11 22h26"/><path d="M24 40V28M19 33l5-5 5 5"/></svg>
@@ -21,11 +22,14 @@
     <h1>{title}</h1>
     <p class="lead">{lead}</p>
     {@render children()}
+    {#if integrated}
+      <div class="actions">{@render actions()}</div>
+    {/if}
   </div>
 
-  <footer class="actions">
-    {@render actions()}
-  </footer>
+  {#if !integrated}
+    <footer class="actions">{@render actions()}</footer>
+  {/if}
 </div>
 
 <style>
@@ -62,7 +66,7 @@
     height: 1.15rem;
   }
   .word {
-    font-weight: 650;
+    font-weight: 600;
     font-size: var(--t-md);
     letter-spacing: -0.01em;
   }
@@ -76,7 +80,7 @@
   h1 {
     margin: 0;
     font-family: var(--font-body);
-    font-weight: 650;
+    font-weight: 600;
     font-size: var(--t-xl);
     letter-spacing: -0.02em;
     line-height: 1.15;
@@ -113,10 +117,51 @@
     background: var(--accent);
     box-shadow: none;
     font-size: var(--t-base);
-    font-weight: 650;
+    font-weight: 600;
   }
-  .actions :global(.primary:active:not(:disabled)) {
+  .actions :global(.primary:active:not(:disabled, [aria-busy='true'])) {
     background: var(--accent-hi);
+  }
+  .integrated {
+    justify-content: flex-start;
+    padding-top: calc(env(safe-area-inset-top) + max(1.5rem, (100dvh - 34rem) / 2));
+  }
+  .integrated .body {
+    margin-top: 1.5rem;
+    border: 1px solid var(--line-strong);
+    box-shadow: none;
+  }
+  .integrated h1 {
+    font-size: var(--t-num);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .integrated .actions {
+    padding: 1.25rem 0 0;
+  }
+  .integrated .body :global(input:not([type='radio'])) {
+    border: 2px solid var(--control-edge);
+    background: var(--bg);
+    box-shadow: none;
+    transition: border-color 160ms var(--ease);
+  }
+  .integrated .body :global(input::placeholder) {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .integrated .body :global(input:not([type='radio']):focus) {
+    border-color: var(--accent);
+  }
+  .integrated .body :global(input:-webkit-autofill) {
+    box-shadow: 0 0 0 100px var(--bg) inset;
+  }
+  .integrated .actions :global(.alt a) {
+    min-height: 44px;
+  }
+  @media (forced-colors: active) {
+    .integrated .body :global(input:not([type='radio']):focus) {
+      border-color: Highlight;
+    }
   }
   /* Flat, filled fields: quiet until focused. */
   .body :global(label),

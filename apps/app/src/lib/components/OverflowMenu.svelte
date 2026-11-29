@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
+  import { tick } from 'svelte';
   import { scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Icon, { type IconName } from './Icon.svelte';
@@ -12,16 +13,56 @@
 
   let open = $state(false);
   let root: HTMLElement;
+  let trigger: HTMLButtonElement;
+  let menu = $state<HTMLElement>();
+
+  async function show(focusLast = false) {
+    open = true;
+    await tick();
+    const choices = menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+    (focusLast ? choices?.[choices.length - 1] : choices?.[0])?.focus();
+  }
+
+  function close(restoreFocus = false) {
+    open = false;
+    if (restoreFocus) trigger.focus();
+  }
+
+  function handleKeys(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const choices = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    if (!choices.length) return;
+    const index = choices.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1
+      : event.key === 'ArrowDown' ? (index + 1) % choices.length
+        : (index - 1 + choices.length) % choices.length;
+    choices[next]?.focus();
+  }
 </script>
 
 <svelte:window onpointerdown={(e) => open && !root.contains(e.target as Node) && (open = false)} />
 
 <div class="overflow" bind:this={root}>
-  <button type="button" class="more" aria-label={label} aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>
+  <button bind:this={trigger} type="button" class="more" aria-label={label} aria-haspopup="menu" aria-expanded={open}
+    onclick={() => open ? close() : void show()}
+    onkeydown={(event) => {
+      if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        void show(event.key === 'ArrowUp');
+      }
+    }}>
     <Icon name="more" size={20} />
   </button>
   {#if open}
-    <div class="menu" role="menu" transition:scale={{ start: 0.95, duration: 150, easing: cubicOut }}>
+    <div bind:this={menu} class="menu" role="menu" tabindex="-1" onkeydown={handleKeys}
+      transition:scale={{ start: 0.95, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150, easing: cubicOut }}>
       {#each items as it (it.label)}
         <button
           type="button"
@@ -29,7 +70,7 @@
           class:danger={it.danger}
           disabled={it.disabled}
           onclick={() => {
-            open = false;
+            close(true);
             it.onselect();
           }}
         >
@@ -46,8 +87,8 @@
     position: relative;
   }
   .more {
-    width: 40px;
-    min-height: 40px;
+    width: 44px;
+    min-height: 44px;
     padding: 0;
     display: grid;
     place-items: center;

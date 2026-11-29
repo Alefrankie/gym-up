@@ -2,12 +2,14 @@
 class Nudge {
   text = $state<string | null>(null);
   kind = $state<'coach' | 'confirmation'>('coach');
+  ms = $state(2800);
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   show(text: string, ms = 2800, kind: 'coach' | 'confirmation' = 'coach') {
     clearTimeout(this.#timer);
     this.kind = kind;
     this.text = text;
+    this.ms = ms;
     navigator.vibrate?.([8, 40, 8]);
     this.#timer = setTimeout(() => (this.text = null), ms);
   }

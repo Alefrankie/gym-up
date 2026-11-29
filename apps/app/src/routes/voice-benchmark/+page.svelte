@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
   import { onMount } from 'svelte';
   import { transcribeWorkoutAudio } from '#lib/voice-transcriber';
   import { transcribeWithVosk, VOSK_MODEL_DOWNLOAD_URL } from '#lib/voice-benchmark';
@@ -277,7 +278,7 @@
 </svelte:head>
 
 <main class="page">
-  <a class="back" href="/more">← Más</a>
+  <BackLink href="/more" label="Más" />
   <header>
     <p class="eyebrow">PRUEBA DE VOZ</p>
     <h1>Compara el dictado</h1>
@@ -378,16 +379,15 @@
   h1 { font-size: clamp(2rem, 9vw, 3rem); line-height: 1; }
   h2 { font-size: 1.2rem; }
   h3 { font-size: 1rem; }
-  .eyebrow { color: var(--accent-hi); font-size: .72rem; letter-spacing: .12em; font-weight: 800; }
+  .eyebrow { color: var(--accent-hi); font-size: .72rem; letter-spacing: .12em; font-weight: 600; }
   .intro, .expected, .small, .notice span { color: var(--text-muted, #aaa); line-height: 1.45; }
   .intro { max-width: 60ch; }
-  .back { color: var(--accent-hi); text-decoration: none; font-weight: 700; }
   .card, .notice { display: grid; gap: .8rem; padding: 1rem; border-radius: 18px; background: var(--surface, #171719); box-shadow: 0 0 0 1px var(--line, #303034) inset; }
   .notice { border-color: var(--accent-hi, #d1ff4d); }
-  label { font-weight: 750; }
+  label { font-weight: 600; }
   select { width: 100%; padding: .8rem; border: 1px solid var(--line, #404046); border-radius: 12px; color: inherit; background: var(--surface, #171719); font: inherit; }
   .controls { display: flex; flex-wrap: wrap; gap: .6rem; }
-  button { min-height: 44px; border: 0; border-radius: 12px; padding: .65rem .9rem; font: inherit; font-weight: 750; cursor: pointer; }
+  button { min-height: 44px; border: 0; border-radius: 12px; padding: .65rem .9rem; font: inherit; font-weight: 600; cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: .45; }
   .primary { background: var(--accent-hi, #d1ff4d); color: #121212; }
   .secondary { background: var(--accent-soft, #30351f); color: var(--accent-hi, #d1ff4d); }
@@ -396,7 +396,7 @@
   .error { color: #ff8d85; overflow-wrap: anywhere; }
   .result-heading { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
   .result-heading > div { display: grid; gap: .3rem; }
-  .network { padding: .3rem .6rem; border-radius: 999px; background: var(--accent-soft, #30351f); color: var(--accent-hi, #d1ff4d); font-size: .8rem; font-weight: 800; }
+  .network { padding: .3rem .6rem; border-radius: 999px; background: var(--accent-soft, #30351f); color: var(--accent-hi, #d1ff4d); font-size: .8rem; font-weight: 600; }
   .engine-grid { display: grid; gap: .7rem; }
   .engine-result { display: grid; gap: .65rem; min-width: 0; padding: .85rem; border-radius: 14px; background: var(--bg, #101012); }
   .transcript { overflow-wrap: anywhere; line-height: 1.5; }
@@ -405,7 +405,7 @@
   dt { color: var(--text-muted, #aaa); }
   dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .accuracy { display: flex; align-items: center; gap: .5rem; }
-  .accuracy span { margin-right: auto; font-weight: 700; }
+  .accuracy span { margin-right: auto; font-weight: 600; }
   .accuracy button { min-height: 36px; padding: .35rem .75rem; }
   .accuracy button.chosen { background: var(--accent-hi, #d1ff4d); color: #121212; }
   ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .5rem; color: var(--text-muted, #aaa); line-height: 1.45; }

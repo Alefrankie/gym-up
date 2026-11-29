@@ -4,7 +4,8 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { deleteRequest, uploadBlob } from '#lib/api/binary';
   import { compressImage } from '#lib/image';
-  import { day, forgetPhoto, photoUrl, volume, weight } from '#lib/community';
+  import { day, forgetPhoto, photoUrl, today, volume, weight } from '#lib/community';
+  import { relativeDay } from '#lib/dates';
   import { exerciseName } from '#lib/exercise-name';
   import Avatar from './Avatar.svelte';
   import Icon from './Icon.svelte';
@@ -107,7 +108,7 @@
         <Avatar name={w.author.displayName} size={40} />
         <span class="grow">
           <strong>{w.author.displayName}</strong>
-          <span class="meta">{day(w.workoutDate)}{#if w.durationMinutes}{' · '}{t('community.minutes', { n: w.durationMinutes })}{/if}</span>
+          <span class="meta"><time datetime={w.workoutDate} title={day(w.workoutDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>{relativeDay(w.workoutDate, today())}</time>{#if w.durationMinutes}{' · '}{t('community.minutes', { n: w.durationMinutes })}{/if}</span>
         </span>
       </a>
     {:else}
@@ -211,10 +212,10 @@
     margin: 0;
     font-family: var(--font-display);
     font-size: 1.5rem;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.1;
     letter-spacing: 0.01em;
-    text-transform: uppercase;
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
   .routine {

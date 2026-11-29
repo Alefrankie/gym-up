@@ -32,7 +32,7 @@
           <button type="button" class="opt" disabled={busy} onclick={() => save(s)}>
             <span class="badge"><Icon name="plus" size={18} /></span>
             <span class="grow">{s}</span>
-            <Icon name="right" size={18} />
+            <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
           </button>
         </li>
       {/each}
@@ -49,7 +49,7 @@
     <label for="supplement-name">{t('supplements.customLabel')}</label>
     <input id="supplement-name" maxlength="40" autocomplete="off" placeholder={t('supplements.addPlaceholder')} bind:value={name} />
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <button class="primary" disabled={busy || !name.trim()}>{busy ? t('common.loading') : t('common.add')}</button>
+    <button class="primary" disabled={busy || !name.trim()} aria-busy={busy} aria-label={busy ? t('supplements.adding') : undefined}><span class="busy-label">{t('common.add')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
   </form>
 </Sheet>
 

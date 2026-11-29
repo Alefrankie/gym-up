@@ -6,26 +6,35 @@
   import { tokenStore } from '#lib/api/token';
   import { session } from '#lib/session';
   import AuthShell from '#lib/components/AuthShell.svelte';
-  import Icon from '#lib/components/Icon.svelte';
+  import AuthError from '#lib/components/AuthError.svelte';
+  import AuthSubmit from '#lib/components/AuthSubmit.svelte';
   import PasswordField from '#lib/components/PasswordField.svelte';
 
   let identifier = $state('');
   let password = $state('');
   let error = $state<string | null>(null);
   let busy = $state(false);
+  let errorMessage = $state<HTMLParagraphElement>();
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    error = null;
+    if (busy) return;
     busy = true;
     try {
       const body: LoginRequest = { identifier, password };
       const res = await api('/auth/login', { body, schema: sessionResponseSchema });
       tokenStore.set(res.token);
       await session.set(res.user);
-      await goto('/dashboard', { replaceState: true });
+      await goto('/dashboard', { replace: true });
     } catch (e) {
-      error = e instanceof ApiRequestError ? e.message : t('auth.noServer');
+      const message = (e instanceof ApiRequestError && e.message) || t('auth.noServer');
+      if (error === message && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        errorMessage?.animate([{ borderColor: 'var(--danger)' }, { borderColor: 'var(--danger-edge)' }], {
+          duration: 420,
+          easing: 'ease-out',
+        });
+      }
+      error = message;
     } finally {
       busy = false;
     }
@@ -34,8 +43,8 @@
 
 <svelte:head><title>{t('auth.login')} · Gym Up</title></svelte:head>
 
-<AuthShell title={t('auth.login')} lead={t('auth.loginLead')}>
-  <form id="auth" onsubmit={submit}>
+<AuthShell title={t('auth.login')} lead={t('auth.loginLead')} integrated>
+  <form id="auth" onsubmit={submit} oninput={() => { if (!busy) error = null; }}>
     <label>
       {t('auth.identifier')}
       <input
@@ -49,27 +58,20 @@
       />
     </label>
     <PasswordField bind:value={password} label={t('auth.password')} autocomplete="current-password" />
-    {#if error}<p class="error" role="alert"><Icon name="alert" size={20} /> {error}</p>{/if}
+    <AuthError message={error} bind:element={errorMessage} />
   </form>
 
   {#snippet actions()}
-    <button class="primary" type="submit" form="auth" disabled={busy}>{busy ? t('auth.loggingIn') : t('auth.login')}</button>
+    <AuthSubmit label={t('auth.login')} pendingLabel={t('auth.loggingIn')} {busy} />
     <p class="alt">{t('auth.firstTime')} <a href="/register">{t('auth.register')}</a></p>
   {/snippet}
 </AuthShell>
 
 <style>
   form {
-    gap: 1.1rem;
+    gap: 0;
   }
-  .error {
-    display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
-    margin: 0;
-  }
-  .error :global(svg) {
-    flex: none;
-    margin-top: 0.1rem;
+  form > label {
+    margin-bottom: 1.1rem;
   }
 </style>

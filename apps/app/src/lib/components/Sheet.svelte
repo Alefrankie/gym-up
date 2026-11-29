@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Icon from './Icon.svelte';
@@ -8,9 +8,42 @@
   /** A bottom sheet over the screen: swipe it down, tap outside or the close button to dismiss. */
   let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
 
-  let sheet = $state<HTMLDivElement>();
+  let dialog: HTMLDialogElement;
+  let sheet = $state<HTMLElement>();
+  let closeButton: HTMLButtonElement;
   let drag = $state(0);
   let dragging = $state(false);
+  const titleId = $props.id();
+  const motion = (duration: number) =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration;
+
+  function keepTabInside(event: KeyboardEvent) {
+    if (event.key !== 'Tab') return;
+    const controls = [...dialog.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]',
+    )].filter((control) => control.tabIndex >= 0 && !control.matches(':disabled')
+      && !control.closest('[inert]') && control.getClientRects().length
+      && getComputedStyle(control).visibility === 'visible');
+    const edge = event.shiftKey ? controls[0] : controls.at(-1);
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+  }
+
+  onMount(() => {
+    const frame = dialog;
+    const trigger = document.activeElement;
+    frame.showModal();
+    const preferred = frame.querySelector<HTMLElement>('[data-sheet-initial-focus]:not(:disabled)');
+    (preferred ?? closeButton).focus({ preventScroll: true });
+
+    return () => {
+      if (frame.open) frame.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
+  });
 
   // Swipe down to close. Only starts when the sheet is scrolled to the top, so scrolling its content still works.
   // touchmove must be non-passive to stop the page from scrolling while dragging, hence addEventListener.
@@ -43,41 +76,65 @@
       if (close) onclose();
       else drag = 0;
     };
+    const cancel = () => {
+      armed = false;
+      dragging = false;
+      drag = 0;
+    };
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', end);
+    el.addEventListener('touchcancel', cancel);
     return () => {
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end);
-      el.removeEventListener('touchcancel', end);
+      el.removeEventListener('touchcancel', cancel);
     };
   });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
-
-<div class="scrim" role="presentation" onclick={onclose} transition:fade={{ duration: 180 }}></div>
-<div
-  bind:this={sheet}
-  class="sheet"
-  class:settle={!dragging}
-  style:transform={drag ? `translateY(${drag}px)` : null}
-  role="dialog" aria-modal="true" aria-label={title} transition:fly={{ y: '100%', opacity: 1, duration: 260, easing: cubicOut }}>
-  <span class="grip" aria-hidden="true"></span>
-  <header>
-    <h2>{title}</h2>
-    <button type="button" class="icon ghost" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={20} /></button>
-  </header>
-  {@render children()}
-</div>
+<dialog class="frame" bind:this={dialog} aria-labelledby={titleId} onkeydown={keepTabInside} oncancel={(event) => {
+  event.preventDefault();
+  onclose();
+}}>
+  <div class="scrim" role="presentation" onclick={onclose} transition:fade|global={{ duration: motion(180) }}></div>
+  <section
+    bind:this={sheet}
+    class="sheet"
+    class:settle={!dragging}
+    style:transform={drag ? `translateY(${drag}px)` : null}
+    transition:fly|global={{ y: '100%', opacity: 1, duration: motion(260), easing: cubicOut }}>
+    <span class="grip" aria-hidden="true"></span>
+    <header>
+      <h2 id={titleId}>{title}</h2>
+      <button bind:this={closeButton} type="button" class="icon ghost" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={20} /></button>
+    </header>
+    {@render children()}
+  </section>
+</dialog>
 
 <style>
+  .frame {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    color: var(--text);
+    background: transparent;
+  }
+  .frame::backdrop {
+    background: transparent;
+  }
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 49;
     background: rgb(0 0 0 / 0.55);
   }
   .sheet {
@@ -85,7 +142,6 @@
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 50;
     max-height: 88dvh;
     overflow-y: auto;
     max-width: 34rem;
@@ -94,10 +150,11 @@
     border-radius: 24px 24px 0 0;
     background: var(--surface);
     box-shadow: var(--shadow-pop);
-    will-change: transform;
   }
-  .sheet.settle {
-    transition: transform 220ms var(--ease);
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet.settle {
+      transition: transform 220ms var(--ease);
+    }
   }
   .grip {
     display: block;

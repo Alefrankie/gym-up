@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Select from '#lib/components/Select.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { onMount } from 'svelte';
   import { api, NetworkError } from '#lib/api/client';
   import { session } from '#lib/session';
@@ -48,7 +51,7 @@
   }
 
   async function remove(item: FeedbackItemDto) {
-    if (!confirm(t('feedback.deleteConfirm', { title: item.title }))) return;
+    if (!await askConfirm({ message: t('feedback.deleteConfirm', { title: item.title }), confirmLabel: t('common.delete') })) return;
     try {
       await api(`/feedback/${item.id}`, { method: 'DELETE' });
       items = items.filter((entry) => entry.id !== item.id);
@@ -76,12 +79,10 @@
     <form onsubmit={submit}>
       <label>{t('feedback.titleLabel')}<input bind:value={title} maxlength="120" minlength="3" required /></label>
       <label>{t('feedback.descriptionLabel')}<textarea bind:value={description} maxlength="1000" rows="3"></textarea></label>
-      <label>{t('feedback.category')}<select bind:value={category}>
-        <option value="idea">{t('feedback.idea')}</option><option value="bug">{t('feedback.bug')}</option><option value="other">{t('feedback.other')}</option>
-      </select></label>
+      <div class="field"><span class="field-label">{t('feedback.category')}</span><Select bind:value={category} label={t('feedback.category')} options={[{ value: 'idea', label: t('feedback.idea') }, { value: 'bug', label: t('feedback.bug') }, { value: 'other', label: t('feedback.other') }]} /></div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       {#if notice}<p class="ok" role="status">{notice}</p>{/if}
-      <button class="primary" disabled={busy}>{busy ? t('common.saving') : t('feedback.submit')}</button>
+      <button class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined}><span class="busy-label">{t('feedback.submit')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
     </form>
   </section>
 
@@ -90,22 +91,20 @@
       {#each ['pending', 'resolved', 'all'] as const as v (v)}
         <button type="button" class="chip" class:on={view === v} aria-pressed={view === v} onclick={() => (view = v)}>{t(`feedback.view.${v}`)} <span class="n">{count(v)}</span></button>
       {/each}
-      <select class="cat" bind:value={categoryFilter} aria-label={t('feedback.category')}>
-        <option value="all">{t('feedback.allCategories')}</option><option value="idea">{t('feedback.idea')}</option><option value="bug">{t('feedback.bug')}</option><option value="other">{t('feedback.other')}</option>
-      </select>
+      <div class="cat"><Select bind:value={categoryFilter} label={t('feedback.category')} options={[{ value: 'all', label: t('feedback.allCategories') }, { value: 'idea', label: t('feedback.idea') }, { value: 'bug', label: t('feedback.bug') }, { value: 'other', label: t('feedback.other') }]} /></div>
     </div>
     {#if items.some((i) => i.canDelete)}<p class="muted hint">{t('feedback.swipeHint')}</p>{/if}
-    {#if loading}<p class="muted">{t('feedback.loading')}</p>
+    {#if loading}<Skeleton variant="card" rows={3} height={96} label={t('feedback.loading')} />
     {:else if shown.length === 0}<p class="muted empty">{items.length ? t('feedback.emptyFilter') : t('feedback.empty')}</p>
     {:else}
       <SortableRows items={shown} key={(i) => i.id} reorderable={false} onreorder={() => {}} onremove={remove} canRemove={(i) => i.canDelete}>
         {#snippet row(item)}
         <article class="card item" class:resolved={item.status === 'resolved'}>
-          <div class="top"><span class="tag">{t(`feedback.${item.category}` as Parameters<typeof t>[0])}</span><span class="status" class:done={item.status === 'resolved'}>{t(`feedback.status.${item.status}` as Parameters<typeof t>[0])}</span></div>
+          <div class="top"><span class="badge">{t(`feedback.${item.category}` as Parameters<typeof t>[0])}</span><span class="status" class:done={item.status === 'resolved'}>{t(`feedback.status.${item.status}` as Parameters<typeof t>[0])}</span></div>
           <h2>{item.title}</h2>
           {#if item.description}<p class="description">{item.description}</p>{/if}
           <div class="foot"><span class="muted">{t('feedback.author', { name: item.authorName })}</span>
-            {#if canManage}<label class="status-control"><select aria-label={t('feedback.ownStatus')} value={item.status} onchange={(e) => setStatus(item, e.currentTarget.value as FeedbackItemDto['status'])}>{#each statuses as status}<option value={status}>{t(`feedback.status.${status}` as Parameters<typeof t>[0])}</option>{/each}</select></label>{/if}
+            {#if canManage}<div class="status-control"><Select value={item.status} label={t('feedback.ownStatus')} options={statuses.map((status) => ({ value: status, label: t(`feedback.status.${status}` as Parameters<typeof t>[0]) }))} onchange={(value) => setStatus(item, value as FeedbackItemDto['status'])} /></div>{/if}
           </div>
         </article>
         {/snippet}
@@ -116,6 +115,14 @@
 <AppNav />
 
 <style>
+  .field {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .field-label {
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
   .lead { margin-top: -.45rem; margin-bottom: 1rem; }
   .first { margin: 0 0 .75rem; }
   form { display: grid; gap: .75rem; }
@@ -125,7 +132,7 @@
   .item h2 { margin: .65rem 0 .35rem; font-size: var(--t-lg); }
   .description { margin: 0 0 .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   .top, .foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-  .tag, .status { border-radius: 99px; padding: .25rem .6rem; background: var(--accent-soft); color: var(--accent-hi); font-size: var(--t-xs); }
+  .status { border-radius: var(--radius-pill); padding: .25rem .6rem; font-size: var(--t-xs); }
   .status { background: var(--raised); color: var(--muted); }
   .status.done { color: var(--accent-hi); }
   .resolved { opacity: .8; }
@@ -135,6 +142,4 @@
   .cat { min-height: 40px; margin-left: auto; }
   .hint { margin: 0; font-size: var(--t-xs); }
   .status-control { display: flex; align-items: center; gap: .4rem; font-size: var(--t-xs); }
-  .status-control select { min-height: 40px; padding: .25rem .5rem; }
-  .empty { text-align: center; padding: 1.5rem 1rem; }
 </style>

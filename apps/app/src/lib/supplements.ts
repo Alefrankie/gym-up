@@ -111,3 +111,6 @@ export async function persistMark(next: SupplementListResponse, id: string, take
   await updateCached<SupplementListResponse>(supplementsPath(next.day), () => next);
   await sync.enqueue(command);
 }
+
+/** First letter of a supplement's name, for its avatar when it has no photo. */
+export const initial = (name: string): string => ([...name.trim()][0] ?? '?').toLocaleUpperCase();

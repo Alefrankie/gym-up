@@ -8,7 +8,7 @@
 </script>
 
 {#if nudge.text}
-  <FloatingNotice placement={workout ? 'workout' : 'top'} ondismiss={() => nudge.hide()}>
+  <FloatingNotice placement={workout ? 'workout' : 'top'} ms={nudge.ms} ondismiss={() => nudge.hide()}>
     <div class="content" role="status">
       <span class="badge"><Icon name={nudge.kind === 'coach' ? 'bolt' : 'check'} size={18} /></span>
       <span class="message">
@@ -25,18 +25,19 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 0.65rem;
-    font-weight: 650;
-    line-height: 1.3;
+    font-weight: 500;
+    font-size: var(--t-sm);
+    line-height: 1.25;
   }
   .badge {
     display: grid;
     place-items: center;
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: 50%;
     background: var(--accent-soft);
     color: var(--accent-hi);
   }
   .message { display: grid; gap: 0.15rem; }
-  .message strong { color: var(--accent-hi); font-size: var(--t-xs); }
+  .message strong { color: var(--accent-hi); font-size: var(--t-xs); font-weight: 600; }
 </style>

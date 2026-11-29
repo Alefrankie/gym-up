@@ -18,6 +18,8 @@
     sets,
     lines = false,
     onmenu,
+    compact = false,
+    inset = false,
   }: {
     ex: RoutineExerciseDto;
     unit: 'kg' | 'lbs';
@@ -32,14 +34,18 @@
     lines?: boolean;
     /** Opens the row's options; shows a ⋮ in place of the chevron. */
     onmenu?: () => void;
+    /** Smaller tile so more of a long list fits (the workout in progress). */
+    compact?: boolean;
+    /** Row of a grouped list (`.list` / SortableRows `grouped`): the list's own row padding, no rounded press. */
+    inset?: boolean;
   } = $props();
 
   const finished = $derived(!!progress && progress.total > 0 && progress.done >= progress.total);
 </script>
 
 {#snippet inner()}
-  <span class="tile">
-    <MuscleFigure primary={ex.muscleGroup} secondary={ex.secondaryMuscles ?? []} size={46} />
+  <span class="tile" class:compact>
+    <MuscleFigure primary={ex.muscleGroup} secondary={ex.secondaryMuscles ?? []} size={compact ? 34 : 46} />
   </span>
   <span class="body">
     <strong>{exerciseName(ex.exerciseName)}</strong>
@@ -61,26 +67,26 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        {#if ex.equipment}{equipment(ex.equipment)} ·{' '}{/if}{tn('sets.count', ex.targetSets)} · {t('sets.repsTarget', { reps: ex.targetReps })}{#if ex.last} · {toDisplay(ex.last.weight, unit)} {unit}{/if}
+        {#if ex.equipment}{equipment(ex.equipment)} ·{' '}{/if}{tn('sets.count', ex.targetSets)} · {t('sets.repsTarget', { reps: ex.targetReps })}{#if ex.last}{' · '}{toDisplay(ex.last.weight, unit)} {unit}{/if}
       </span>
     {/if}
   </span>
   {#if progress}
     <span class="prog" class:done={finished}>
-      {#if finished}<Icon name="check" size={14} />{:else}{progress.done}/{progress.total}{/if}
+      {progress.done}/{progress.total}
     </span>
   {:else if (href || onclick) && !onmenu}
-    <Icon name="right" size={18} />
+    <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
   {/if}
 {/snippet}
 
 {#snippet main()}
   {#if href}
-    <a class="row" {href} draggable="false">{@render inner()}</a>
+    <a class="row" class:inset {href} draggable="false">{@render inner()}</a>
   {:else if onclick}
-    <button type="button" class="row" {onclick}>{@render inner()}</button>
+    <button type="button" class="row" class:inset {onclick}>{@render inner()}</button>
   {:else}
-    <div class="row">{@render inner()}</div>
+    <div class="row" class:inset>{@render inner()}</div>
   {/if}
 {/snippet}
 
@@ -91,21 +97,28 @@
 {/if}
 
 <style>
+  /* DR-0037 summary: each set is a compact chip; the exercise volume closes the row in amber. */
   .lines {
-    display: grid;
-    gap: 0.05rem;
-    margin-top: 0.15rem;
-    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+    color: var(--text);
     font-size: var(--t-sm);
     font-variant-numeric: tabular-nums;
   }
   .line {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.3rem;
+    min-height: 28px;
+    padding: 0 0.6rem;
+    border-radius: 999px;
+    background: var(--surface-hi);
   }
   .line.record {
-    color: var(--text);
+    background: color-mix(in srgb, var(--ember) 16%, var(--surface-hi));
+    color: var(--ember);
     font-weight: 600;
   }
   .rec {
@@ -123,8 +136,10 @@
     color: var(--ember);
   }
   .lines .vol {
-    margin-top: 0.2rem;
-    color: var(--text);
+    flex-basis: 100%;
+    margin-top: 0.15rem;
+    color: var(--ember);
+    font-weight: 600;
   }
   .setbars {
     display: inline-flex;
@@ -184,6 +199,11 @@
     text-decoration: none;
     transition: background-color 160ms var(--ease);
   }
+  .row.inset {
+    min-height: 0;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0;
+  }
   a.row:active,
   button.row:active:not(:disabled) {
     background: var(--surface-hi);
@@ -197,6 +217,14 @@
     border-radius: var(--radius);
     background: var(--surface-hi);
     overflow: hidden;
+  }
+  .tile.compact {
+    width: 48px;
+    height: 56px;
+  }
+  .row:has(.tile.compact) {
+    min-height: 64px;
+    gap: 0.75rem;
   }
   .body {
     flex: 1;
@@ -228,16 +256,16 @@
     display: grid;
     place-items: center;
     min-width: 2.25rem;
-    height: 1.75rem;
-    padding: 0 0.45rem;
-    border-radius: 999px;
-    background: var(--surface-hi);
     color: var(--muted);
-    font-size: var(--t-sm);
+    font-size: 1.125rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
+  /* Design: a finished exercise reads "4/4" in green, its name dimmed. */
   .prog.done {
-    background: var(--ok);
-    color: #12220a;
+    color: var(--ok);
+  }
+  .row:has(.prog.done) strong {
+    color: var(--muted);
   }
 </style>

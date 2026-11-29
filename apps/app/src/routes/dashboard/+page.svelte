@@ -1,4 +1,9 @@
 <script lang="ts">
+  import StatTile from '#lib/components/StatTile.svelte';
+  import { exerciseName } from '#lib/exercise-name';
+  import MuscleFigure from '#lib/components/MuscleFigure.svelte';
+  import ColumnChart from '#lib/components/ColumnChart.svelte';
+  import WeekSheet from '#lib/components/WeekSheet.svelte';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -14,6 +19,8 @@
     type CalendarDayDto,
     type TodayWorkoutResponse,
     type WorkoutHistoryItemDto,
+  workoutDetailSchema,
+  type RoutineExerciseDto,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { longDate } from '#lib/dates';
@@ -26,13 +33,11 @@
   import { sessionSummary } from '#lib/workout-math';
   import ActiveWorkoutCard from '#lib/components/ActiveWorkoutCard.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
-  import ColumnChart from '#lib/components/ColumnChart.svelte';
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import SupplementsCard from '#lib/components/SupplementsCard.svelte';
   import SyncBanner from '#lib/components/SyncBanner.svelte';
-  import TargetMuscles from '#lib/components/TargetMuscles.svelte';
-  import WeekDays from '#lib/components/WeekDays.svelte';
+  import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
   import { coachLine, speakSample } from '#lib/coach/coach.svelte';
@@ -61,6 +66,7 @@
   // Frozen days (DR-0032) show on the week strip like on /progress.
   let frozenDays = $state<string[]>([]);
   let recent = $state<WorkoutHistoryItemDto[]>([]);
+  let historyItems = $state<WorkoutHistoryItemDto[]>([]);
 
   // The Coach's line, in the user's tone (known once the session is loaded).
   let quote = $state<PickedLine | null>(null);
@@ -104,8 +110,8 @@
     void cachedGet('/progress/streak', streakSchema, { onCached: (c) => (frozenDays = c.data.frozenDays) })
       .then((r) => (frozenDays = r.data.frozenDays))
       .catch(() => {});
-    void cachedGet('/workouts?page=1', workoutHistoryResponseSchema, { onCached: (c) => (recent = c.data.items.slice(0, 3)) })
-      .then((r) => (recent = r.data.items.slice(0, 3)))
+    void cachedGet('/workouts?page=1', workoutHistoryResponseSchema, { onCached: (c) => ((historyItems = c.data.items), (recent = c.data.items.slice(0, 3))) })
+      .then((r) => ((historyItems = r.data.items), (recent = r.data.items.slice(0, 3))))
       .catch(() => {});
     // In parallel with today's suggestion, so a weekday program never flashes the rotation's pick first.
     void followWeekday();
@@ -123,25 +129,6 @@
     }
   });
 
-  /** Workouts per week over the last 8 weeks (Monday-first weeks, oldest first). */
-  const perWeek = $derived.by(() => {
-    const on = calendar.filter((d) => d.hasWorkout).map((d) => d.date);
-    const now = new Date();
-    const monday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-    return Array.from({ length: 8 }, (_, i) => {
-      const from = new Date(monday);
-      from.setUTCDate(monday.getUTCDate() - (7 - i) * 7);
-      const to = new Date(from);
-      to.setUTCDate(from.getUTCDate() + 7);
-      const a = from.toISOString().slice(0, 10);
-      const b = to.toISOString().slice(0, 10);
-      return {
-        // The week's Monday as "26 oct"; the current week just says so.
-        label: i === 7 ? t('home.nowWeek') : from.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', ''),
-        value: on.filter((d) => d >= a && d < b).length };
-    });
-  });
 
   // Weekday programs: Home shows the routine named after today, not the next one in the rotation.
   let planned = $state<Extract<TodayWorkoutResponse, { kind: 'workout_day' }>[]>([]);
@@ -215,6 +202,92 @@
       busy = false;
     }
   }
+  let coachOpen = $state(false);
+  /** Workouts per week over the last 8 weeks (Monday-first weeks, oldest first). */
+  const perWeek = $derived.by(() => {
+    const on = calendar.filter((d) => d.hasWorkout).map((d) => d.date);
+    const now = new Date();
+    const monday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    return Array.from({ length: 8 }, (_, i) => {
+      const from = new Date(monday);
+      from.setUTCDate(monday.getUTCDate() - (7 - i) * 7);
+      const to = new Date(from);
+      to.setUTCDate(from.getUTCDate() + 7);
+      const a = from.toISOString().slice(0, 10);
+      const b = to.toISOString().slice(0, 10);
+      return {
+        label: i === 7 ? t('home.nowWeek') : from.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', ''),
+        value: on.filter((d) => d >= a && d < b).length,
+      };
+    });
+  });
+  let weekOpen = $state(false);
+  const serverLive = $derived(historyItems.find((w) => w.status === 'in_progress') ?? null);
+  /** The plan of a workout started on another device: its routine's exercises and the sets already logged. */
+  let remote = $state<{ id: string; exercises: RoutineExerciseDto[]; done: Map<string, number> } | null>(null);
+  $effect(() => {
+    const w = serverLive;
+    if (!w || live) return;
+    type Detail = import('@gym-up/contracts').WorkoutDetailDto;
+    // Saved copies paint at once (stale-while-revalidate); the network answer replaces them when it lands.
+    const apply = (detail: Detail, routine: TodayWorkoutResponse | null) => {
+      const done = new Map<string, number>();
+      for (const e of detail.entries) if (e.completed && !e.dropIndex) done.set(e.exerciseId, (done.get(e.exerciseId) ?? 0) + 1);
+      remote = { id: w.id, exercises: routine?.kind === 'workout_day' ? routine.exercises : [], done };
+    };
+    const routineFor = async (detail: Detail, cachedOnly: boolean) => {
+      const id = detail.workout.routineDayId;
+      if (!id) return apply(detail, null);
+      let painted = false;
+      const r = cachedGet(`/workouts/routine/${id}`, todayWorkoutResponseSchema, {
+        onCached: (hit) => ((painted = true), apply(detail, hit.data)),
+      });
+      if (cachedOnly) return;
+      try {
+        apply(detail, (await r).data);
+      } catch {
+        if (!painted) apply(detail, null);
+      }
+    };
+    void (async () => {
+      try {
+        const res = await cachedGet(`/workouts/${w.id}`, workoutDetailSchema, { onCached: (hit) => void routineFor(hit.data, true) });
+        await routineFor(res.data, false);
+      } catch {
+        remote = null;
+      }
+    })();
+  });
+  const remoteNext = $derived(remote?.exercises.find((e) => (remote!.done.get(e.exerciseId) ?? 0) < e.targetSets) ?? null);
+  const remoteTotal = $derived(remote?.exercises.reduce((n, e) => n + e.targetSets, 0) ?? 0);
+  const remoteDone = $derived(remote ? [...remote.done.values()].reduce((a, b) => a + b, 0) : 0);
+  // Monday-first week on the phone's calendar.
+  const weekDays = $derived.by(() => {
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => localDay(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+  });
+  const trainedDays = $derived(new Set(calendar.filter((d) => d.hasWorkout).map((d) => d.date)));
+  const weekDone = $derived(weekDays.filter((d) => trainedDays.has(d)).length);
+  const weekTarget = $derived(today?.kind === 'workout_day' && today.week?.target ? today.week.target : 5);
+  /** Completed volume this week and last week, in kg, from the history page already loaded. */
+  const weekVolume = $derived.by(() => {
+    const done = historyItems.filter((w) => w.status === 'completed');
+    const day = (w: WorkoutHistoryItemDto) => localDay(new Date(w.workoutDate));
+    const prevStart = localDay(new Date(new Date(weekDays[0] + 'T12:00:00').getTime() - 7 * 86_400_000));
+    const sum = (from: string, to: string) => done.filter((w) => day(w) >= from && day(w) < to).reduce((n, w) => n + w.totalVolume, 0);
+    const end = localDay(new Date(new Date(weekDays[6] + 'T12:00:00').getTime() + 86_400_000));
+    return { now: sum(weekDays[0]!, end), prev: sum(prevStart, weekDays[0]!) };
+  });
+  /** "Next up: Monday, on Monday." says the day twice when the routine is named after it. */
+  function nextLine(next: { name: string; weekday: number }, key: 'home.nextOn' | 'home.doneNext', sameKey: 'home.nextOnSame' | 'home.doneNextSame') {
+    const day = weekdayName(next.weekday);
+    // Routines are often named after a weekday in either language ("Monday" with the app in Spanish).
+    const names = ['en-US', 'es-ES'].map((l) => new Date(Date.UTC(2024, 0, 1 + ((next.weekday + 6) % 7))).toLocaleDateString(l, { weekday: 'long', timeZone: 'UTC' }).toLowerCase());
+    const same = [day.toLowerCase(), ...names].includes(next.name.trim().toLowerCase());
+    return same ? t(sameKey, { day }) : t(key, { name: next.name, day });
+  }
 </script>
 
 <main>
@@ -222,37 +295,65 @@
     <p class="date">{dateLabel}</p>
     <h1>{session.user ? t('home.helloName', { name: session.user.displayName.split(' ')[0]! }) : t('home.hello')}</h1>
     {#if quote}<p class="quote">“{quote.text}”</p>{/if}
-    {#if session.user && !session.user.addressFormChosen}
-      <div class="ask" role="group" aria-label={t('coach.askAddress')}>
-        <p><strong>{t('coach.askAddress')}</strong><span class="muted">{t('coach.askAddressHint')}</span></p>
-        {#if addressError}<p class="error" role="alert">{t('settings.offline')}</p>{/if}
-        <div class="ask-actions">
-          <button type="button" class="primary" onclick={() => answerAddress('m')}>{t('coach.address.m')}</button>
-          <button type="button" class="primary" onclick={() => answerAddress('f')}>{t('coach.address.f')}</button>
-        </div>
-      </div>
-    {/if}
-    {#if session.user && coachVoice.pref === null}
-      <div class="ask" role="group" aria-label={t('coach.askVoice')}>
-        <p><strong>{t('coach.askVoice')}</strong><span class="muted">{t('coach.askVoiceHint')}</span></p>
-        <div class="ask-actions">
-          <button type="button" class="ghost" onclick={() => answerVoice(false)}>{t('coach.notNow')}</button>
-          <button type="button" class="primary" onclick={() => answerVoice(true)}>{t('coach.yes')}</button>
-        </div>
-      </div>
-    {/if}
-    {#if today?.kind === 'workout_day' && today.programName}
-      <a class="program" href="/programs"><Icon name="dumbbell" size={14} />{today.programName}</a>
-    {/if}
   </header>
+
+  {#if session.user && (!session.user.addressFormChosen || coachVoice.pref === null)}
+    <!-- The Coach setup waits in one line so it never pushes today's training down. -->
+    <section class="coach-setup">
+      <div class="coach-line">
+        <span>{t('home.coachSetup')}</span>
+        <button type="button" class="ghost" aria-expanded={coachOpen} aria-controls="coach-questions" onclick={() => (coachOpen = !coachOpen)}>{coachOpen ? t('common.close') : t('home.coachSetupAction')}</button>
+      </div>
+      {#if coachOpen}
+        <div id="coach-questions" class="coach-questions" transition:slide={{ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220, easing: cubicOut }}>
+        {#if session.user && !session.user.addressFormChosen}
+          <div class="ask" role="group" aria-label={t('coach.askAddress')}>
+            <p><strong>{t('coach.askAddress')}</strong><span class="muted">{t('coach.askAddressHint')}</span></p>
+            {#if addressError}<p class="error" role="alert">{t('settings.offline')}</p>{/if}
+            <div class="ask-actions">
+              <button type="button" class="seg" onclick={() => answerAddress('m')}>{t('coach.address.m')}</button>
+              <button type="button" class="seg" onclick={() => answerAddress('f')}>{t('coach.address.f')}</button>
+            </div>
+          </div>
+        {/if}
+        {#if session.user && coachVoice.pref === null}
+          <div class="ask" role="group" aria-label={t('coach.askVoice')}>
+            <p><strong>{t('coach.askVoice')}</strong><span class="muted">{t('coach.askVoiceHint')}</span></p>
+            <div class="ask-actions">
+              <button type="button" class="seg" onclick={() => answerVoice(false)}>{t('coach.notNow')}</button>
+              <button type="button" class="seg" onclick={() => answerVoice(true)}>{t('coach.yes')}</button>
+            </div>
+          </div>
+        {/if}
+            </div>
+      {/if}
+    </section>
+  {/if}
 
   <SyncBanner />
   {#if stale}<p class="muted">{t('common.offline')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+  <!-- Tablero (DR-0037): today's training leads in the large tile; the week and its volume follow as tiles. -->
+  <section class="today-tile" aria-label={t('common.today')}>
   <ActiveWorkoutCard oncancelled={() => location.reload()} />
+  {#if !live && serverLive}
+    <!-- Started on another device: this one has no local copy, but the server knows it is under way. -->
+    <a class="remote-live" href={`/workout/${serverLive.id}`}>
+      <span class="rl-top"><span class="rl-dot" aria-hidden="true"></span>{t('workout.inProgress')}</span>
+      <strong>{serverLive.routineDayName}</strong>
+      <span class="rl-fig" aria-hidden="true"><MuscleFigure primary={remoteNext?.muscleGroup ?? ''} secondary={remoteNext?.secondaryMuscles ?? []} size={84} /></span>
+      {#if remote && remoteTotal}
+        <span class="muted">{t('workout.setsOf', { done: remoteDone, total: remoteTotal })}{#if remoteNext}{' · '}{t('workout.nextIs', { name: exerciseName(remoteNext.exerciseName) })}{/if}</span>
+        <span class="rl-bar" aria-hidden="true"><i style:width={`${(remoteDone / remoteTotal) * 100}%`}></i></span>
+      {/if}
+    </a>
+    <a class="rl-go" href={remoteNext ? `/workout/${serverLive.id}/${remoteNext.exerciseId}` : `/workout/${serverLive.id}`}>
+      {remoteNext ? t('workout.continueExercise', { name: exerciseName(remoteNext.exerciseName) }) : t('workout.continueNamed', { name: serverLive.routineDayName })}
+    </a>
+  {/if}
 
-  {#if !live}
+  {#if !live && !serverLive}
     {#if byWeekday && planned.length > 1}
       <section class="today choices">
         <span class="label">{t('home.todayRoutine')}</span>
@@ -275,19 +376,35 @@
             </li>
           {/each}
         </ul>
-        {#if nextUp}<span class="muted">{t('home.nextOn', { name: nextUp.name, day: weekdayName(nextUp.weekday) })}</span>{/if}
+        {#if nextUp}<span class="muted">{nextLine(nextUp, 'home.nextOn', 'home.nextOnSame')}</span>{/if}
       </section>
-    {:else if byWeekday && restDay}
+    {:else if (byWeekday && restDay) || today?.kind === 'rest_day'}
+      {@const doneRest = recent.find((r) => localDay(new Date(r.workoutDate)) === localDay() && r.status === 'completed')}
+      {#if doneRest}
+        <!-- Trained on a rest day: the card reports it like any finished day instead of offering to train again. -->
+        <a class="today done" href={`/workout/${doneRest.id}`}>
+          <span class="label ok"><Icon name="check" size={14} /> {t('home.doneToday')}</span>
+          <strong>{doneRest.routineDayName}</strong>
+          <span class="muted">{t('home.seeSummary')}</span>
+          {#if nextUp}<span class="muted">{nextLine(nextUp, 'home.doneNext', 'home.doneNextSame')}</span>{/if}
+        </a>
+      {:else if byWeekday && restDay}
       <!-- A planned rest day never blocks training: plans change, the gym is still open. -->
       <section class="today">
         <span class="label">{t('common.today')}</span>
         <strong>{t('home.restDay')}</strong>
-        {#if nextUp}<span class="muted">{t('home.nextOn', { name: nextUp.name, day: weekdayName(nextUp.weekday) })}</span>{/if}
+        {#if nextUp}<span class="muted">{nextLine(nextUp, 'home.nextOn', 'home.nextOnSame')}</span>{/if}
         <div class="actions">
           <span></span>
           <button type="button" class="go secondary" onclick={() => (logDay = localDay())}><Icon name="bolt" size={16} /> {t('home.trainAnyway')}</button>
         </div>
       </section>
+      {:else}
+      <section class="today">
+        <span class="label">{t('common.today')}</span>
+        <strong>{t('home.restDay')}</strong>
+      </section>
+      {/if}
     {:else if !scheduleReady && today?.kind === 'workout_day'}
       <!-- First load with nothing saved: the card's shape, so nothing jumps when the routine arrives. -->
       <section class="today pending" aria-busy="true" aria-label={t('common.today')}>
@@ -302,7 +419,7 @@
           <span class="label ok"><Icon name="check" size={14} /> {t('home.doneToday')}</span>
           <strong>{w.routineDay.dayName}</strong>
           <span class="muted">{t('home.seeSummary')}</span>
-          {#if byWeekday && nextUp}<span class="muted">{t('home.doneNext', { name: nextUp.name, day: weekdayName(nextUp.weekday) })}</span>{/if}
+          {#if byWeekday && nextUp}<span class="muted">{nextLine(nextUp, 'home.doneNext', 'home.doneNextSame')}</span>{/if}
         </a>
       {:else}
         <section class="today">
@@ -310,7 +427,7 @@
             <span class="label">{#if byWeekday}{t('home.todayRoutine')}{:else}{t('home.todayIs')}{#if w.week?.target}{' · '}{t('home.dayOf', { n: w.dayNumber, total: w.week.target })}{/if}{/if}</span>
             <strong>{w.routineDay.dayName}</strong>
             <span class="meta">{w.routineDay.focus ? `${w.routineDay.focus} · ` : ''}{sessionSummary(w.exercises)}</span>
-            <TargetMuscles muscles={muscleLoad(w.exercises)} compact />
+            <MuscleCoverage muscles={muscleLoad(w.exercises)} compact />
           </a>
           <div class="actions">
             <button type="button" class="ghost toggle" aria-expanded={showExercises} onclick={() => (showExercises = !showExercises)}>
@@ -337,44 +454,57 @@
         <strong>{t('home.pickProgram')}</strong>
         <span class="muted">{t('home.pickProgramHint')}</span>
       </a>
-    {:else if today?.kind === 'rest_day'}
-      <section class="today">
-        <span class="label">{t('common.today')}</span>
-        <strong>{t('home.restDay')}</strong>
-      </section>
     {/if}
   {/if}
 
-  <SupplementsCard />
-
-  <section class="block">
-    <div class="block-head">
-      <h2>{t('home.thisWeek')}</h2>
-      {#if today?.kind === 'workout_day' && today.week && today.week.target > 0}
-        <span class="muted">{t('home.weekProgress', { done: Math.min(today.week.done, today.week.target), target: today.week.target })}</span>
-      {/if}
-    </div>
-    <WeekDays trained={calendar.filter((d) => d.hasWorkout).map((d) => d.date)} frozen={frozenDays} today={localDay()} onpick={openDay} />
-    <p class="muted tap-hint">{t('logDay.tap')}</p>
   </section>
 
-  {#if calendar.length}
-    <section class="block card">
-      <div class="block-head"><h2>{t('home.perWeek')}</h2><a href="/progress">{t('nav.progress')}</a></div>
-      <p class="muted chart-hint">{t('home.perWeekHint')}</p>
-      <ColumnChart values={perWeek.map((w) => w.value)} labels={perWeek.map((w) => w.label)} label={t('home.perWeekLabel')} empty={t('home.perWeekEmpty')} />
-    </section>
-  {/if}
+  <div class="bento">
+    <StatTile
+      label={`${t('home.thisWeek')} ›`}
+      value={weekDone}
+      unit={`/${weekTarget}`}
+      duration={500}
+      size="lg"
+      aria-haspopup="dialog"
+      onclick={() => (weekOpen = true)}
+    >
+      <span class="bars" aria-hidden="true">
+        {#each weekDays as d (d)}<i class:done={trainedDays.has(d)} class:now={d === localDay()}></i>{/each}
+      </span>
+    </StatTile>
+    <StatTile label={t('home.weekVolume')} value={Math.round(weekVolume.now / 100) / 10} decimals={1} unit="t" tone="ember" size="lg">
+      {#if weekVolume.prev > 0}
+        {@const pct = Math.round(((weekVolume.now - weekVolume.prev) / weekVolume.prev) * 100)}
+        <span class="delta" class:up={pct >= 0}>{pct >= 0 ? '▲' : '▼'} {t('home.vsLastWeek', { n: Math.abs(pct) })}</span>
+      {/if}
+    </StatTile>
+  </div>
+
+  <SupplementsCard />
+
+
 
   {#if recent.length}
     <section class="block">
       <div class="block-head"><h2>{t('home.recent')}</h2><a href="/history">{t('common.seeAll')}</a></div>
       <ul class="recent">
-        {#each recent as item (item.id)}<li><WorkoutHistoryRow {item} /></li>{/each}
+        {#each recent as item (item.id)}<li><WorkoutHistoryRow {item} compact /></li>{/each}
       </ul>
     </section>
   {/if}
+
+  {#if calendar.length}
+    <section class="block chart">
+      <div class="block-head"><h2>{t('home.perWeek')}</h2><a href="/progress">{t('nav.progress')}</a></div>
+      <ColumnChart values={perWeek.map((w) => w.value)} labels={perWeek.map((w) => w.label)} label={t('home.perWeekLabel')} empty={t('home.perWeekEmpty')} />
+    </section>
+  {/if}
 </main>
+
+{#if weekOpen}
+  <WeekSheet days={weekDays} trained={trainedDays} items={historyItems} target={weekTarget} onclose={() => (weekOpen = false)} onpick={(d) => { weekOpen = false; openDay(d); }} />
+{/if}
 
 {#if logDay}
   <LogDaySheet day={logDay} onclose={() => (logDay = null)} />
@@ -383,9 +513,15 @@
 <AppNav />
 
 <style>
-  .chart-hint {
-    margin: -0.25rem 0 0.75rem;
-    font-size: var(--t-xs);
+  @keyframes live-pulse {
+    50% {
+      box-shadow: 0 0 0 7px rgb(var(--accent-rgb) / 0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rl-dot {
+      animation: none;
+    }
   }
   .top {
     margin: 0.5rem 0 1rem;
@@ -431,18 +567,6 @@
     margin: 0;
     padding: 0 1.1rem;
   }
-  .program {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.65rem;
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent-hi);
-    font-size: var(--t-sm);
-    font-weight: 600;
-    text-decoration: none;
-  }
   .today.pending {
     min-height: 12rem;
     align-content: start;
@@ -472,6 +596,175 @@
     .bone {
       animation: none;
     }
+  }
+  .coach-setup {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0.75rem 0 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+  .coach-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: var(--t-sm);
+  }
+  .coach-line button {
+    min-height: 40px;
+    padding: 0 0.9rem;
+    border-radius: 999px;
+    background: var(--surface-hi);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .coach-questions {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .coach-questions .ask {
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .coach-questions .ask-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+  }
+  .coach-questions .seg {
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--surface-hi);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .today-tile {
+    min-height: 13.5rem;
+    display: grid;
+    gap: 0.75rem;
+    margin: 0.75rem 0 0.75rem;
+    padding: 1rem;
+    border-radius: 22px;
+    background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
+  }
+  .today-tile:empty {
+    display: none;
+  }
+  .today-tile .today {
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .today-tile :global(.wrap) {
+    margin: 0;
+  }
+  .remote-live {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .rl-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--accent-hi);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .rl-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+    animation: live-pulse 1.6s ease-in-out infinite;
+  }
+  .remote-live strong {
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+  .remote-live > :not(.rl-fig) {
+    grid-column: 1;
+  }
+  .remote-live > .rl-bar {
+    grid-column: 1 / -1;
+  }
+  .rl-fig {
+    width: 105px;
+    height: 131px;
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+    margin: -0.5rem -0.25rem -0.5rem 0;
+  }
+  .rl-bar {
+    height: 6px;
+    margin-top: 0.4rem;
+    border-radius: 3px;
+    background: var(--surface-hi);
+    overflow: hidden;
+  }
+  .rl-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .rl-go {
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    margin-top: 0.5rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .bento {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.625rem;
+    margin-bottom: 1rem;
+  }
+  .delta {
+    color: var(--muted);
+    font-size: var(--t-xs);
+  }
+  .delta.up {
+    color: var(--ok);
+  }
+  .bars {
+    display: flex;
+    gap: 4px;
+    margin-top: 0.25rem;
+  }
+  .bars i {
+    flex: 1;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--surface-hi);
+  }
+  .bars i.done {
+    background: var(--done);
+    box-shadow: inset 0 0 0 1.5px var(--done-edge);
+  }
+  .bars i.now {
+    background: var(--accent);
+    box-shadow: none;
   }
   .today {
     display: grid;
@@ -506,7 +799,7 @@
   }
   .today strong {
     font-size: var(--t-lg);
-    font-weight: 650;
+    font-weight: 600;
   }
   .today .muted,
   .meta {
@@ -566,7 +859,7 @@
   .choice-action {
     flex: 0 0 auto;
     font-size: var(--t-sm);
-    font-weight: 650;
+    font-weight: 600;
     text-decoration: none;
   }
   .choice-action.complete { color: var(--ok); }
@@ -584,17 +877,9 @@
     margin: 0;
   }
   .block-head a,
-  .block-head .muted {
-    font-size: var(--t-sm);
-  }
   .block-head a {
     font-weight: 600;
     text-decoration: none;
-  }
-  .tap-hint {
-    margin: 0.5rem 0 0;
-    font-size: var(--t-xs);
-    text-align: center;
   }
   .recent {
     list-style: none;

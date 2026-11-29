@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t } from '#lib/i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -7,8 +9,7 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { invalidateCache } from '#lib/offline/cache';
   import { session } from '#lib/session';
-  import Icon from '#lib/components/Icon.svelte';
-  import ExerciseForm, { type ExerciseFormValue } from '#lib/components/ExerciseForm.svelte';
+    import ExerciseForm, { type ExerciseFormValue } from '#lib/components/ExerciseForm.svelte';
 
   const id = $derived(page.params.id ?? '');
   let exercise = $state<LibraryExerciseDto | null>(null);
@@ -59,13 +60,13 @@
 </script>
 
 <main>
-  <p><a class="back" href={`/library/${id}`}><Icon name="left" size={16} /> {t('exercise.back')}</a></p>
+  <BackLink href={`/library/${id}`} label={t('exercise.back')} />
   <h1>{t('exercise.edit')}</h1>
   {#if exercise}
     <ExerciseForm initial={exercise} {busy} {error} submitLabel={t('common.saveChanges')} onsubmit={submit} />
   {:else if error}
     <p class="error" role="alert">{error}</p>
   {:else}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={4} height={56} />
   {/if}
 </main>

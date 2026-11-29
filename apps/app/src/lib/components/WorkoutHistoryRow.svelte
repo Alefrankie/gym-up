@@ -2,23 +2,23 @@
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { estimateKcal, formatDuration } from '#lib/workout-math';
-  import Icon from './Icon.svelte';
   import SetTypeBadge from './SetTypeBadge.svelte';
 
   /** One past workout: when, which routine, how many exercises, its volume and any warm-up / drop / failure sets. */
-  let { item }: { item: WorkoutHistoryItemDto } = $props();
+  /** `compact`: Home's short list (name, day and exercises, volume); History keeps the full detail. */
+  let { item, compact = false }: { item: WorkoutHistoryItemDto; compact?: boolean } = $props();
   const date = $derived(new Date(item.workoutDate).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).replaceAll('.', ''));
 </script>
 
-<a class="row" href={`/workout/${item.id}`}>
-  <span class="ico"><Icon name="dumbbell" size={18} /></span>
+<a class="row" class:compact href={`/workout/${item.id}`}>
   <span class="grow">
-    <strong>{item.routineDayName} {#if item.status === 'in_progress'}<span class="badge">{t('workout.inProgress')}</span>{/if}</strong>
-    <span class="muted meta">{date} · {tn('workout.exerciseCount', item.exerciseCount)}</span>
-    {#if item.durationSeconds}
+    <strong>{item.routineDayName} {#if item.status === 'in_progress' && !compact}<span class="badge">{t('workout.inProgress')}</span>{/if}</strong>
+    <span class="muted meta">{#if compact && item.status === 'in_progress'}<span class="live">{t('workout.inProgress')}</span>{' · '}{/if}{date} · {tn('workout.exerciseCount', item.exerciseCount)}</span>
+    <!-- A duration over 6 h is a session left open, not training time: it would print absurd calories. -->
+    {#if !compact && item.durationSeconds && item.durationSeconds < 6 * 3600}
       <span class="muted meta">{formatDuration(item.durationSeconds)} · <span class="kcal">≈ {estimateKcal(item.durationSeconds)} kcal</span></span>
     {/if}
-    {#if item.warmupSets || item.dropSets || item.failureSets}
+    {#if !compact && (item.warmupSets || item.dropSets || item.failureSets)}
       <span class="kinds">
         {#if item.warmupSets}<span class="kind"><SetTypeBadge type="warmup" />{item.warmupSets}</span>{/if}
         {#if item.dropSets}<span class="kind"><SetTypeBadge type="drop" />{item.dropSets}</span>{/if}
@@ -26,35 +26,33 @@
       </span>
     {/if}
   </span>
-  <span class="vol"><b>{Math.round(item.totalVolume)}</b> kg</span>
+  {#if item.status !== 'in_progress'}<span class="vol"><b>{Math.round(item.totalVolume).toLocaleString(dateLocale())}</b> kg</span>{/if}
 </a>
 
 <style>
+  .compact .vol,
+  .compact .vol b {
+    color: var(--text);
+    font-size: 1.375rem;
+    font-weight: 600;
+  }
+  .live {
+    color: var(--accent-hi);
+    font-weight: 500;
+  }
   .row {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-height: 60px;
-    padding: 0.6rem 0.8rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
+    min-height: 64px;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--line);
     color: var(--text);
     text-decoration: none;
     transition: background-color 160ms var(--ease);
   }
   .row:active {
-    background: var(--surface-hi);
-  }
-  .ico {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-hi);
-    color: var(--muted);
+    opacity: 0.7;
   }
   .grow {
     flex: 1;
@@ -63,7 +61,7 @@
     gap: 0.1rem;
   }
   strong {
-    font-weight: 600;
+    font-weight: 500;
   }
   .meta {
     font-size: var(--t-sm);
@@ -77,7 +75,9 @@
     white-space: nowrap;
   }
   .vol b {
-    font-size: var(--t-base);
+    font-size: 1.375rem;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
     font-weight: 600;
     color: var(--text);
   }

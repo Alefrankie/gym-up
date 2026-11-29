@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { communityMemberListSchema, type CommunityMemberDto } from '@gym-up/contracts';
@@ -24,11 +26,11 @@
 </script>
 
 <main>
-  <p><button class="ghost back" onclick={() => history.back()}><Icon name="left" size={18} /> {t('common.back')}</button></p>
+  <BackLink href="/community" label={t('common.back')} onclick={() => history.back()} />
   <h1>{t('community.members')}</h1>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !members && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton rows={8} tile={44} height={60} />
   {:else if members}
     <ul class="list">
       {#each members as m (m.id)}
@@ -41,7 +43,7 @@
                 {m.totalWorkouts ? tn('community.workouts', m.totalWorkouts) : t('community.noWorkoutYet')}{#if m.lastWorkout}{' · '}{t('community.last', { date: day(m.lastWorkout, { day: 'numeric', month: 'short' }) })}{/if}
               </span>
             </span>
-            <span class="chev"><Icon name="right" size={16} /></span>
+            <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
           </a>
         </li>
       {/each}
@@ -52,9 +54,6 @@
 <AppNav />
 
 <style>
-  .back {
-    padding-left: 0;
-  }
   .row-body {
     min-height: 64px;
     color: var(--text);
@@ -69,8 +68,5 @@
   }
   strong {
     font-weight: 600;
-  }
-  .chev {
-    color: var(--faint);
   }
 </style>

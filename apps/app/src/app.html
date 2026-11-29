@@ -9,6 +9,11 @@
     <meta name="apple-mobile-web-app-title" content="Gym Up" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>
+      // Accent theme before first paint, so the app never flashes the default colour.
+      try {
+        var accent = localStorage.getItem('gymup.accent');
+        if (accent && accent !== 'fire') document.documentElement.dataset.accent = accent;
+      } catch (e) {}
       // Plain-http origins (a dev server reached over LAN/Tailscale) have no crypto.randomUUID.
       if (window.crypto && !crypto.randomUUID) {
         crypto.randomUUID = function () {

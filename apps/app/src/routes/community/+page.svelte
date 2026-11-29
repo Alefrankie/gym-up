@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Skeleton from '#lib/components/Skeleton.svelte';
   import { t } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { communityPageSchema, type CommunityWorkoutDto } from '@gym-up/contracts';
@@ -72,7 +73,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if !items && !error}
-    <p class="muted loading">{t('common.loading')}</p>
+    <Skeleton variant="card" rows={3} height={160} />
   {:else if items && items.length === 0}
     <section class="empty">
       <p>{t('community.empty')}</p>
@@ -85,7 +86,7 @@
       {/each}
     </div>
     {#if next}
-      <button class="more" disabled={loadingMore} onclick={more}>{loadingMore ? t('common.loading') : t('community.more')}</button>
+      <button class="more" disabled={loadingMore} aria-busy={loadingMore} aria-label={loadingMore ? t('common.loadingMore') : undefined} onclick={more}><span class="busy-label">{t('community.more')}</span>{#if loadingMore}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
     {/if}
   {/if}
 </main>
@@ -151,12 +152,8 @@
   }
   .empty {
     margin-top: 2rem;
-    display: grid;
-    gap: 0.5rem;
-    color: var(--muted);
   }
   .empty a {
-    color: var(--accent);
     min-height: 44px;
   }
 </style>

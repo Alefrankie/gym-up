@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { askConfirm } from '#lib/confirm.svelte';
   import { onDestroy, onMount } from 'svelte';
   import {
     coachTextProblems,
@@ -268,8 +269,8 @@
       open = { ...open, [row.id]: true };
     });
 
-  const removeTake = (tk: StudioTakeDto) => {
-    if (!confirm(t(tk.active ? 'studio.deleteActiveConfirm' : 'studio.deleteConfirm'))) return;
+  const removeTake = async (tk: StudioTakeDto) => {
+    if (!await askConfirm({ message: t(tk.active ? 'studio.deleteActiveConfirm' : 'studio.deleteConfirm'), confirmLabel: t('common.delete') })) return;
     void act(`del:${tk.id}`, () => studioApi.deleteTake(tk.id));
   };
   const choose = (row: Row, tk: StudioTakeDto) => act(`use:${tk.id}`, () => studioApi.choose(row.id, tk.id));
@@ -347,8 +348,8 @@
     );
 
   const approveLine = (row: Row) => row.custom && act(`approve:${row.id}`, () => studioApi.approveLine(row.custom!.groupId));
-  const deleteLine = (row: Row) => {
-    if (!row.custom || !confirm(t('studio.deleteLineConfirm'))) return;
+  const deleteLine = async (row: Row) => {
+    if (!row.custom || !await askConfirm({ message: t('studio.deleteLineConfirm'), confirmLabel: t('common.delete') })) return;
     void act(`delline:${row.id}`, () => studioApi.deleteLine(row.custom!.groupId));
   };
   const confirmTake = (tk: StudioTakeDto) => act(`confirm:${tk.id}`, () => studioApi.confirmTake(tk.id));
