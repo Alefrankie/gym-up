@@ -1,4 +1,4 @@
-import { todayWorkoutResponseSchema, type TodayWorkoutResponse } from '@gym-up/contracts';
+import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHistoryResponse } from '@gym-up/contracts';
 import { api } from '../api/client';
 import { invalidateCache, updateCached } from './cache';
 import { restTimer } from './rest.svelte';
@@ -36,7 +36,26 @@ export async function beginWorkout(t: WorkoutDay, day?: string): Promise<string>
 }
 
 /** Throws away a workout in progress, here and (once there is signal) on the server. */
+/**
+ * Workouts cancelled on this device. Until the server processes the discard, its lists still report them
+ * in progress; screens filter these out so a cancelled workout never comes back as "continue".
+ */
+const DISCARDED_KEY = 'gymup.discardedWorkouts';
+const discarded = new Set<string>(readDiscarded());
+function readDiscarded(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(DISCARDED_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+export const isDiscarded = (id: string) => discarded.has(id);
+
 export async function cancelWorkoutById(id: string): Promise<void> {
+  discarded.add(id);
+  try {
+    localStorage.setItem(DISCARDED_KEY, JSON.stringify([...discarded].slice(-20)));
+  } catch {}
   await sync.cancelWorkout(id);
   await deleteSnapshot(id);
   if ((await getActiveWorkoutId()) === id) await setActiveWorkoutId(null);

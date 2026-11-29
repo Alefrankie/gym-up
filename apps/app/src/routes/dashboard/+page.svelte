@@ -28,7 +28,7 @@
   import type { ZodType } from 'zod';
   import { cachedGet } from '#lib/offline/cache';
   import { getActiveWorkoutId, loadSnapshot } from '#lib/offline/workout-session';
-  import { beginWorkout } from '#lib/offline/start-workout';
+  import { beginWorkout, isDiscarded } from '#lib/offline/start-workout';
   import { session } from '#lib/session';
   import { sessionSummary } from '#lib/workout-math';
   import ActiveWorkoutCard from '#lib/components/ActiveWorkoutCard.svelte';
@@ -116,8 +116,11 @@
     // In parallel with today's suggestion, so a weekday program never flashes the rotation's pick first.
     void followWeekday();
     try {
-      const res = await cachedGet('/workouts/today', todayWorkoutResponseSchema, { onCached: (c) => (today = c.data) });
-      today = res.data;
+      // A workout cancelled here but not yet discarded on the server is not "in progress" any more.
+      const clean = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
+        d.kind === 'workout_day' && d.existingWorkoutId && isDiscarded(d.existingWorkoutId) ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d;
+      const res = await cachedGet('/workouts/today', todayWorkoutResponseSchema, { onCached: (c) => (today = clean(c.data)) });
+      today = clean(res.data);
       stale = res.stale;
     } catch (e) {
       error =
@@ -223,7 +226,7 @@
     });
   });
   let weekOpen = $state(false);
-  const serverLive = $derived(historyItems.find((w) => w.status === 'in_progress') ?? null);
+  const serverLive = $derived(historyItems.find((w) => w.status === 'in_progress' && !isDiscarded(w.id)) ?? null);
   /** The plan of a workout started on another device: its routine's exercises and the sets already logged. */
   let remote = $state<{ id: string; exercises: RoutineExerciseDto[]; done: Map<string, number> } | null>(null);
   $effect(() => {

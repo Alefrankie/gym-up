@@ -233,7 +233,7 @@
   <!-- Finishing is the last step of the list, not a bar competing with the next exercise. -->
   <button type="button" class="finish-row" disabled={view.finishing || !view.anyCompleted} onclick={() => (finishing = true)}>
     <Icon name="check" size={18} />
-    <span>{view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}</span>
+    <span class="finish-label">{view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}</span>
     <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
   </button>
 {/if}
@@ -431,7 +431,8 @@
     font-weight: 500;
     text-align: left;
   }
-  .finish-row span {
+  /* Only the label grows; the check and the chevron keep their size at the edges. */
+  .finish-label {
     flex: 1;
   }
   .finish-row:disabled {

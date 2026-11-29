@@ -102,19 +102,25 @@
     z-index: 30;
     top: calc(100% + 0.25rem);
     right: 0;
+    min-width: 12rem;
     padding: 0.3rem;
     display: grid;
-    border-radius: var(--radius);
+    border-radius: var(--radius-md);
     background: var(--surface-hi);
-    box-shadow: var(--shadow-pop);
+    box-shadow: inset 0 0 0 1px var(--line), var(--shadow-pop);
     transform-origin: top right;
   }
   .menu button {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    justify-content: flex-start;
+    gap: 0.6rem;
+    width: 100%;
     min-height: 44px;
+    margin: 0;
     padding: 0 0.75rem;
+    border-radius: var(--radius-sm);
+    text-align: left;
     background: none;
     box-shadow: none;
     color: var(--text);
