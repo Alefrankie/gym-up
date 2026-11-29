@@ -79,7 +79,7 @@
     min-height: 56px;
     border-radius: var(--radius-pill);
     background: var(--ok);
-    color: #0d1f07;
+    color: var(--ok-ink);
   }
   .done svg {
     fill: none;

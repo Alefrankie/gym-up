@@ -1,0 +1,12 @@
+{
+  "src": "src",
+  "globalsCss": "src/app.css",
+  "componentsDir": "src/lib/components",
+  "ignore": ["routes/voice-benchmark/*", "routes/voice-studio/*", "routes/descarga/*"],
+  "allow": {
+    "dialog": ["lib/components/Sheet.svelte", "lib/components/Overlay.svelte", "lib/components/ConfirmDialog.svelte"],
+    "fixedBottom": ["lib/components/ActionBar.svelte", "lib/components/AppNav.svelte", "lib/components/Sheet.svelte", "lib/components/FloatingNotice.svelte", "lib/components/SyncBanner.svelte"],
+    "select": ["lib/components/Select.svelte"],
+    "unused": ["lib/components/WorkoutVoiceAssistant.svelte"]
+  }
+}

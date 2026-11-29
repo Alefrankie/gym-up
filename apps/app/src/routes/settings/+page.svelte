@@ -314,7 +314,7 @@
     gap: 0.6rem;
     min-height: 52px;
     padding: 0 0.85rem;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     border: 2px solid transparent;
     background: var(--surface-hi);
     box-shadow: none;

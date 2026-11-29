@@ -236,7 +236,7 @@
     min-height: 48px;
     margin-top: 0.9rem;
   }
-  .empty {
+  p.empty {
     margin: 0 0 0.9rem;
   }
   .stale {

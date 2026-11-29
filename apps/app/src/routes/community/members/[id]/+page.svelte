@@ -250,7 +250,7 @@
   summary .muted {
     font-size: var(--t-sm);
   }
-  .chev {
+  summary .chev {
     color: var(--faint);
     transition: transform 200ms var(--ease);
   }
@@ -293,7 +293,7 @@
     min-height: 48px;
   }
   @media (prefers-reduced-motion: reduce) {
-    .chev {
+    summary .chev {
       transition: none;
     }
   }

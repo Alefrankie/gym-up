@@ -74,9 +74,9 @@
     transform-origin: left;
     transition: transform 0.25s linear;
   }
-  .card {
+  .inline-rest.card {
     padding: 0.55rem 0.9rem 0.85rem;
-    border-radius: 18px;
+    border-radius: var(--radius-lg);
     background: color-mix(in oklab, var(--accent) 9%, var(--surface));
     box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
     overflow: hidden;

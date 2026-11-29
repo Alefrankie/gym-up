@@ -30,7 +30,7 @@
       {#each suggestions as s (s)}
         <li>
           <button type="button" class="opt" disabled={busy} onclick={() => save(s)}>
-            <span class="badge"><Icon name="plus" size={18} /></span>
+            <span class="supp-icon"><Icon name="plus" size={18} /></span>
             <span class="grow">{s}</span>
             <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
           </button>
@@ -81,7 +81,7 @@
   .opt :global(svg:last-child) {
     color: var(--muted);
   }
-  .badge {
+  .supp-icon {
     display: grid;
     place-items: center;
     width: 44px;
@@ -105,7 +105,7 @@
     font-size: var(--t-sm);
     font-weight: 500;
   }
-  .error {
+  p.error {
     margin: 0;
   }
 </style>

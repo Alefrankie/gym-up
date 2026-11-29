@@ -127,7 +127,7 @@
     gap: 0.2rem;
     margin-left: 0.4rem;
     padding: 0.05rem 0.45rem;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--ember) 15%, transparent);
     color: var(--ember);
     font-size: var(--t-xs);

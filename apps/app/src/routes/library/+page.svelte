@@ -12,6 +12,7 @@
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import IconButton from '#lib/components/IconButton.svelte';
   import ExerciseFilters from '#lib/components/ExerciseFilters.svelte';
   import { emptyFilter, filterExercises } from '#lib/exercise-filter';
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
@@ -83,10 +84,18 @@
   {/if}
 </main>
 
-<a class="fab" href="/library/new" aria-label={t('library.new')}><Icon name="plus" size={20} /></a>
+<div class="fab"><IconButton label={t('library.new')} href="/library/new" /></div>
 <AppNav />
 
-<style>
+<style> /* dis-lint-ignore: .fab floats one round IconButton above the dock; it is not a bottom action bar */
+  /* The library's "+" is the shared IconButton, lifted above the dock by this wrapper. */
+  .fab {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    border-radius: 50%;
+    box-shadow: var(--shadow-pop);
+  }
   .mine {
     display: flex;
     align-items: center;
@@ -101,18 +110,5 @@
   .list a > :global(svg:last-child) {
     flex: none;
     color: var(--faint);
-  }
-  .fab {
-    position: fixed;
-    right: 1rem;
-    bottom: calc(5.4rem + env(safe-area-inset-bottom));
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: var(--surface-hi);
-    box-shadow: var(--shadow-pop);
-    color: var(--accent);
   }
 </style>

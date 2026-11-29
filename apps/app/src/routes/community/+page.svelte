@@ -150,7 +150,7 @@
     margin-top: 1rem;
     min-height: 48px;
   }
-  .empty {
+  section.empty {
     margin-top: 2rem;
   }
   .empty a {

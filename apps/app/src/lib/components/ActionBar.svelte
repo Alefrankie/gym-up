@@ -166,7 +166,7 @@
     color: var(--bg);
   }
   .action.contrast:active:not(:disabled) {
-    background: #ffffff;
+    background: var(--press-contrast);
   }
   .secondary {
     display: flex;

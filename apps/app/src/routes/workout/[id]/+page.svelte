@@ -261,7 +261,7 @@
     gap: 0.3rem;
     margin: 0.5rem 0 0.25rem;
     padding: 1rem;
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
     box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
   }
@@ -367,7 +367,7 @@
     gap: 0.9rem 1rem;
     margin: 0.75rem 0 1.25rem;
     padding: 1rem;
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
     box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
   }
@@ -424,7 +424,7 @@
     min-height: 56px;
     margin: 1.25rem 0 1rem;
     padding: 0 1rem;
-    border-radius: 18px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
     color: var(--text);

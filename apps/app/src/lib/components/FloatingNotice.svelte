@@ -78,7 +78,7 @@
     max-width: 26rem;
     margin-inline: auto;
     padding: 0.5rem 0.9rem 0.5rem 0.5rem;
-    border-radius: 26px;
+    border-radius: var(--radius-dock);
     background: rgb(24 22 21 / 0.92);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);

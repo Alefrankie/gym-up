@@ -197,7 +197,7 @@
     gap: 0.85rem;
     min-height: 72px;
     padding: 0.75rem 1rem 0.75rem 0.75rem;
-    border-radius: 18px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line) inset;
     text-align: left;

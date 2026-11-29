@@ -11,7 +11,7 @@
 
 {#if message}
   <div class="error-slot" transition:slide={{ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220, easing: cubicOut }}>
-    <p bind:this={element} class="error" role="alert">
+    <p bind:this={element} class="error auth-error" role="alert">
       <Icon name="alert" size={20} /> {message}
     </p>
   </div>
@@ -21,7 +21,7 @@
   .error-slot {
     padding-top: 1.1rem;
   }
-  .error {
+  .auth-error {
     display: flex;
     gap: 0.5rem;
     align-items: flex-start;

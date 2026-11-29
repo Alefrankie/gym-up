@@ -147,7 +147,7 @@
     max-width: 34rem;
     margin: 0 auto;
     padding: 0.5rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
-    border-radius: 24px 24px 0 0;
+    border-radius: var(--radius-dock) var(--radius-dock) 0 0;
     background: var(--surface);
     box-shadow: var(--shadow-pop);
   }

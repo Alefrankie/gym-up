@@ -362,7 +362,7 @@
     box-shadow: inset 0 0 0 1.5px var(--done-edge);
   }
   .cell.frozen {
-    background: #7cc4f0;
+    background: var(--freeze);
   }
   .freeze {
     display: grid;

@@ -70,7 +70,7 @@
     gap: 0.9rem;
     align-items: center;
     padding: 0.875rem;
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: radial-gradient(90% 120% at 0% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
     box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.28);
   }
@@ -122,7 +122,7 @@
     gap: 0.75rem;
     align-items: start;
     padding: 0.75rem;
-    border-radius: 18px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
   }
   .n {
@@ -140,7 +140,7 @@
     gap: 0.25rem;
     margin-top: 0.75rem;
     padding: 0.75rem 0.875rem;
-    border-radius: 18px;
+    border-radius: var(--radius-lg);
     background: color-mix(in oklab, var(--ember) 10%, var(--surface));
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ember) 30%, transparent);
   }
@@ -164,7 +164,7 @@
   }
   .ph {
     height: 160px;
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: var(--surface-hi);
   }
 </style>

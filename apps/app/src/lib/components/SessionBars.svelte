@@ -76,7 +76,7 @@
     align-self: end;
     width: 100%;
     max-width: 3rem;
-    border-radius: 12px 12px 6px 6px;
+    border-radius: var(--radius) var(--radius) 6px 6px;
     background: var(--surface-hi);
     transition: height 500ms var(--ease);
   }

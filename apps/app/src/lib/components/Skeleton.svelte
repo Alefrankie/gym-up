@@ -70,7 +70,7 @@
     height: 1.25rem;
   }
   .block {
-    border-radius: 20px;
+    border-radius: var(--radius-card);
   }
   @media (prefers-reduced-motion: no-preference) {
     .bone {

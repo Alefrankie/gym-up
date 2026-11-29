@@ -84,7 +84,7 @@
   }
   .danger {
     background: var(--danger);
-    color: #fff;
+    color: var(--on-danger);
   }
   @media (prefers-reduced-motion: no-preference) {
     dialog[open] .panel {

@@ -141,7 +141,7 @@
     gap: 0.35rem 0.75rem;
     margin: 1rem 0 0.5rem;
     padding: 1rem;
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
     box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
     color: var(--text);

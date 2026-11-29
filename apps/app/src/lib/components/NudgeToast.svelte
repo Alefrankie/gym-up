@@ -10,7 +10,7 @@
 {#if nudge.text}
   <FloatingNotice placement={workout ? 'workout' : 'top'} ms={nudge.ms} ondismiss={() => nudge.hide()}>
     <div class="content" role="status">
-      <span class="badge"><Icon name={nudge.kind === 'coach' ? 'bolt' : 'check'} size={18} /></span>
+      <span class="nudge-icon"><Icon name={nudge.kind === 'coach' ? 'bolt' : 'check'} size={18} /></span>
       <span class="message">
         {#if nudge.kind === 'coach'}<strong>{t('workout.coachNotice')}</strong>{/if}
         <span>{nudge.text}</span>
@@ -29,7 +29,7 @@
     font-size: var(--t-sm);
     line-height: 1.25;
   }
-  .badge {
+  .nudge-icon {
     display: grid;
     place-items: center;
     width: 32px;

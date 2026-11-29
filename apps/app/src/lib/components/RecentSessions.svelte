@@ -140,7 +140,7 @@
     text-decoration: none;
     margin: 1.25rem 0 7rem;
     padding: 0.875rem;
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
   }

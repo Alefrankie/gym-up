@@ -55,7 +55,6 @@
   strong { color: var(--accent-hi); font-size: var(--t-xs); }
   p { margin: 0.3rem 0 0; color: var(--muted); font-size: var(--t-sm); }
   .notes { color: var(--text); }
-  .error { color: var(--danger, #d44); }
   .progress { margin-bottom: 0.3rem; }
   .actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 0.35rem; align-items: stretch; }
   .dismiss { background: transparent; color: var(--muted); box-shadow: none; }

@@ -93,7 +93,7 @@
 <style>
   .cal {
     padding: 1rem;
-    border-radius: 20px;
+    border-radius: var(--radius-card);
     background: var(--surface);
     box-shadow: var(--shadow-card);
   }
@@ -127,7 +127,7 @@
     min-height: 0;
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--surface-hi);
     color: inherit;
   }

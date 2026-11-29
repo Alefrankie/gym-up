@@ -263,7 +263,7 @@
     height: auto;
     padding: 0.5rem;
     border-radius: var(--radius-sm);
-    background: #fff;
+    background: #fff; /* dis-lint-ignore: a QR code needs a pure white quiet zone to scan */
   }
   .updates {
     display: grid;

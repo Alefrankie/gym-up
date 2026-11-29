@@ -7,13 +7,15 @@
   const t = $derived(setTypeOf(type));
 </script>
 
-<b class="badge {size} st-{t.value}" title={t.label}>{t.short || n || '#'}</b>
+<b class="type-badge {size} st-{t.value}" title={t.label}>{t.short || n || '#'}</b>
 
 <style>
-  .badge {
+  .type-badge {
     flex: none;
     display: inline-grid;
     place-items: center;
+    padding: 0.1rem 0.45rem;
+    vertical-align: middle;
     border-radius: 5px;
     background: var(--raised);
     color: var(--muted);

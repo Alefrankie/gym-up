@@ -110,7 +110,4 @@
   .pager .muted {
     font-size: var(--t-sm);
   }
-  .pager {
-    margin-top: 0.5rem;
-  }
 </style>

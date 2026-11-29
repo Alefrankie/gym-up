@@ -229,7 +229,7 @@
   /* Variant 3: sets in one block with hairline dividers; the set in hand is tinted, its boxes framed. */
   .table :global(.rows),
   .table > :global(ul) {
-    border-radius: 22px;
+    border-radius: var(--radius-card);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
     overflow: hidden;
@@ -352,7 +352,7 @@
     color: var(--ember);
   }
   .table .set :global(.mark.st-drop) {
-    color: #8ab4ff;
+    color: var(--info);
   }
   .table .set :global(.mark.st-failure) {
     color: var(--danger);
@@ -380,7 +380,7 @@
     place-items: center;
     min-height: 50px;
     padding: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     box-shadow: none;
     color: var(--muted);
@@ -429,7 +429,7 @@
   .set input {
     min-height: 50px;
     padding: 0 0.5rem;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     border: 2px solid transparent;
     box-shadow: none;
     text-align: center;

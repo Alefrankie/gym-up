@@ -60,7 +60,7 @@
     min-height: 168px;
     margin: calc(-1 * (env(safe-area-inset-top) + 0.75rem)) -1rem 0.75rem;
     padding: calc(env(safe-area-inset-top) + 2.75rem) 1rem 1rem;
-    background: radial-gradient(70% 90% at 85% 35%, rgb(var(--accent-rgb) / 0.3), transparent 70%), linear-gradient(180deg, #1c1816, var(--bg));
+    background: radial-gradient(70% 90% at 85% 35%, rgb(var(--accent-rgb) / 0.3), transparent 70%), linear-gradient(180deg, var(--hero-top), var(--bg));
   }
   .hero.inset {
     margin: 0 0 0.75rem;

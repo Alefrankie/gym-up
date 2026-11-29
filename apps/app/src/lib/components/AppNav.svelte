@@ -36,7 +36,7 @@
     align-items: center;
     justify-content: space-around;
     padding: 0 0.5rem;
-    border-radius: 24px;
+    border-radius: var(--radius-dock);
     background: rgb(30 27 25 / 0.86);
     -webkit-backdrop-filter: blur(18px) saturate(1.2);
     backdrop-filter: blur(18px) saturate(1.2);
@@ -47,7 +47,7 @@
     place-items: center;
     width: 56px;
     height: 48px;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     color: var(--faint);
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;

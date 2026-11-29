@@ -119,7 +119,7 @@
     min-height: 0;
   }
   .picker :global(.filters) { gap: 0.35rem; }
-  .list {
+  .picker .list {
     display: grid;
     max-height: 48dvh;
     overflow-y: auto;
@@ -174,16 +174,16 @@
     width: 100%;
     min-height: 48px;
     border: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     background: var(--accent);
     color: var(--accent-ink);
     font: inherit;
     font-weight: 650;
   }
   .add:disabled { background: var(--raised); color: var(--muted); }
-  .empty { display: grid; justify-items: center; gap: 0.65rem; padding: 2.5rem 1rem; text-align: center; }
+  .picker .empty { display: grid; justify-items: center; gap: 0.65rem; padding: 2.5rem 1rem; text-align: center; }
   .empty p { margin: 0; color: var(--muted); }
-  .clear { min-height: 44px; border: 1px solid var(--line-strong); border-radius: 12px; background: transparent; color: var(--accent-hi); padding: 0.5rem 0.85rem; }
+  .clear { min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; color: var(--accent-hi); padding: 0.5rem 0.85rem; }
   .pick:active:not(:disabled) {
     background: var(--surface-hi);
   }

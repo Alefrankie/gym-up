@@ -281,7 +281,7 @@
 {/if}
 
 <style>
-  .assistant { display: grid; gap: 0.55rem; margin: 0.75rem 0 1rem; padding: 0.8rem; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line) inset; }
+  .assistant { display: grid; gap: 0.55rem; margin: 0.75rem 0 1rem; padding: 0.8rem; border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line) inset; }
   .topline { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
   .hint { color: var(--muted); font-size: var(--t-xs); }
   .mic, .apply { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 46px; padding: 0 1rem; }

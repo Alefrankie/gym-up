@@ -336,7 +336,7 @@
     margin: 0;
     flex-basis: 100%;
   }
-  .error {
+  p.error {
     margin: 0;
   }
   @media (prefers-reduced-motion: reduce) {

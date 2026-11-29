@@ -104,8 +104,9 @@
   .chips::-webkit-scrollbar {
     display: none;
   }
-  .chip {
+  .chips .chip {
     flex: none;
+    min-height: 48px;
   }
   .picker-filters {
     display: grid;
@@ -137,11 +138,8 @@
   .picker-selects :global(.trigger) {
     min-height: 48px;
     border-width: 1px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--surface-hi);
     font-size: var(--t-xs);
-  }
-  .chip {
-    min-height: 48px;
   }
 </style>

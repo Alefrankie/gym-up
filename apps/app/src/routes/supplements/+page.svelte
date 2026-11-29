@@ -321,7 +321,7 @@
     gap: 0.25rem;
     margin-top: 0.75rem;
     padding: 0.75rem 1rem;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
     background: var(--surface);
   }
   .pick .when {

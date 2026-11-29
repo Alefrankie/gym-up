@@ -143,7 +143,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .chev {
+  .trigger .chev {
     flex: none;
     display: grid;
     color: var(--muted);
@@ -192,6 +192,6 @@
     .trigger.open, .trigger:focus-visible { border-color: Highlight; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .chev, li { transition: none; }
+    .trigger .chev, li { transition: none; }
   }
 </style>
