@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import ProgressRing from '#lib/components/ProgressRing.svelte';
   import { restTimer } from '#lib/offline/rest.svelte';
   import CountUp from '#lib/components/CountUp.svelte';
@@ -41,12 +42,35 @@
   // Reordering across the "next" card: a pending row dropped on the card becomes next (the old next goes first in
   // the list); the card held and dragged down below its edge swaps places with the first pending exercise.
   let leading = $state(false);
+  /**
+   * A new order across the card morphs in place: each exercise carries a view-transition name, so the browser glides
+   * the row into the card and the card into the list instead of swapping their contents at once.
+   */
+  function smoothly(update: () => unknown) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || reduced) return void update();
+    document.documentElement.dataset.reorder = '';
+    const transition = document.startViewTransition(async () => {
+      await update();
+      await tick();
+    });
+    void transition.finished.finally(() => delete document.documentElement.dataset.reorder);
+  }
   function makeNext(ex: RoutineExerciseDto) {
     const rest = listed.filter((e) => e !== ex);
-    return view.reorder([...finishedList, ex, ...(upNext ? [upNext] : []), ...rest]);
+    smoothly(() => view.reorder([...finishedList, ex, ...(upNext ? [upNext] : []), ...rest]));
   }
   let cardDrag = $state<{ y0: number; dy: number; on: boolean; timer?: ReturnType<typeof setTimeout>; id: number } | null>(null);
   let cardMoved = false;
+  let card = $state<HTMLElement>();
+  // Once the card is held, the finger moving must drag it, not scroll the page (Svelte's own listeners are passive).
+  $effect(() => {
+    const el = card;
+    if (!el) return;
+    const block = (e: TouchEvent) => { if (cardDrag?.on) e.preventDefault(); };
+    el.addEventListener('touchmove', block, { passive: false });
+    return () => el.removeEventListener('touchmove', block);
+  });
   function cardDown(e: PointerEvent) {
     if (!listed.length || (e.target as Element).closest('.rest-ctl')) return;
     const id = e.pointerId;
@@ -74,13 +98,16 @@
     clearTimeout(cardDrag.timer);
     const { on, dy } = cardDrag;
     const height = (e.currentTarget as HTMLElement).offsetHeight;
-    cardDrag = null;
-    if (!on) return;
+    if (!on) return void (cardDrag = null);
     cardMoved = true;
     setTimeout(() => (cardMoved = false), 0);
-    if (dy > height * 0.6 && upNext && listed.length) {
+    if (dy > height * 0.5 && upNext && listed.length) {
       const [first, ...rest] = listed;
-      void view.reorder([...finishedList, first!, upNext, ...rest]);
+      const next = upNext;
+      // The card leaves from where the finger dropped it: clear the drag inside the transition, not before it.
+      smoothly(() => { cardDrag = null; return view.reorder([...finishedList, first!, next, ...rest]); });
+    } else {
+      cardDrag = null;
     }
   }
 
@@ -226,6 +253,8 @@
   {@const p = view.progress(upNext)}
   <!-- Variant "Anillo" (DR-0037): the day's progress as a ring beside the next exercise; the whole card opens it. -->
   <section
+    bind:this={card}
+    style:view-transition-name={`ex-${upNext.exerciseId}`}
     class="upnext"
     class:leading
     class:lifted={cardDrag?.on}
@@ -287,7 +316,7 @@
   label={(ex) => exerciseName(ex.exerciseName)}
 >
   {#snippet row(ex, _i, menu)}
-    <ExerciseRow onmenu={menu} {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.isCompleted ? undefined : view.progress(ex)} sets={view.isCompleted ? view.doneSets(ex) : undefined} lines={view.isCompleted} compact={!view.isCompleted} inset={view.isCompleted} />
+    <div class="vt" style:view-transition-name={view.isCompleted ? undefined : `ex-${ex.exerciseId}`}><ExerciseRow onmenu={menu} {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.isCompleted ? undefined : view.progress(ex)} sets={view.isCompleted ? view.doneSets(ex) : undefined} lines={view.isCompleted} compact={!view.isCompleted} inset={view.isCompleted} /></div>
   {/snippet}
 </SortableRows>
 {#if !view.isCompleted}
@@ -449,6 +478,20 @@
   .upnext.leading {
     box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-pop);
     transform: scale(0.98);
+  }
+  /* Reordering across the card: only the moved exercises glide; the rest of the screen stays still. */
+  :global(html[data-reorder]::view-transition-old(root)),
+  :global(html[data-reorder]::view-transition-new(root)) {
+    animation: none;
+  }
+  :global(html[data-reorder]::view-transition-group(*)) {
+    animation-duration: 340ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .hit {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+    user-select: none;
   }
   .upnext.lifted {
     z-index: 2;
