@@ -1,6 +1,5 @@
 <script lang="ts">
   import ProgressBar from './ProgressBar.svelte';
-  import { askConfirm } from '#lib/confirm.svelte';
   import { onMount } from 'svelte';
   import { getActiveWorkoutId, loadSnapshot, type WorkoutSnapshot } from '#lib/offline/workout-session';
   import { cancelWorkoutById } from '#lib/offline/start-workout';
@@ -45,7 +44,7 @@
   });
 
   async function cancel() {
-    if (!snap || !await askConfirm({ message: t('workout.cancelNamedConfirm', { name: snap.dayName }), confirmLabel: t('common.discardWorkout') })) return;
+    if (!snap) return;
     busy = true;
     await cancelWorkoutById(snap.workoutId);
     snap = null;
@@ -76,7 +75,7 @@
     <a class="go" href={next ? `/workout/${snap.workoutId}/${next.exerciseId}` : `/workout/${snap.workoutId}`}>
       {next ? t('workout.continueExercise', { name: exerciseName(next.exerciseName) }) : t('workout.continueNamed', { name: snap.dayName })}
     </a>
-    <div class="more"><OverflowMenu items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, onselect: cancel }]} /></div>
+    <div class="more"><OverflowMenu items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: { message: t('workout.cancelNamedConfirm', { name: snap.dayName }), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]} /></div>
   </div>
 {/if}
 

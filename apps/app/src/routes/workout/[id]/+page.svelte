@@ -121,8 +121,8 @@
     return true;
   });
 
+  // Asked inside the ⋯ sheet itself (OverflowMenu `confirm`), so no second dialog opens on top.
   async function cancel() {
-    if (!await askConfirm({ message: t('workout.cancelConfirm'), confirmLabel: t('common.discardWorkout') })) return;
     await view.cancel();
   }
 </script>
@@ -132,7 +132,7 @@
   {#if view.isCompleted}
     <OverflowMenu items={[{ label: t('workout.edit'), icon: 'edit', onselect: () => view.reopen() }, { label: t('summary.share'), icon: 'copy', onselect: share }]} />
   {:else if !view.snap?.editing}
-    <OverflowMenu items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: view.cancelling || view.finishing, onselect: cancel }]} />
+    <OverflowMenu items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: view.cancelling || view.finishing, confirm: { message: t('workout.cancelConfirm'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]} />
   {/if}
 </header>
 

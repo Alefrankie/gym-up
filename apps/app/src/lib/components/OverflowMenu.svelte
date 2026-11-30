@@ -1,91 +1,83 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
-  import { tick } from 'svelte';
-  import { scale } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
   import Icon, { type IconName } from './Icon.svelte';
+  import Sheet from './Sheet.svelte';
 
-  /** A ⋯ button with a small menu of secondary actions (cancel, archive…). Destructive items go in red. */
-  let {
-    items,
-    label = t('common.moreOptions'),
-  }: { items: { label: string; icon: IconName; danger?: boolean; disabled?: boolean; onselect: () => void }[]; label?: string } = $props();
+  /**
+   * A ⋯ button that opens its secondary actions (cancel, archive…) in a bottom sheet (DR-0037).
+   * An action with `confirm` asks in the same sheet before running: no second dialog on top.
+   * Destructive actions go last and in red.
+   */
+  type Item = {
+    label: string;
+    icon: IconName;
+    danger?: boolean;
+    disabled?: boolean;
+    /** Ask in the sheet before running; `message` explains what is lost. */
+    confirm?: { message: string; confirmLabel: string };
+    onselect: () => void;
+  };
+  let { items, label = t('common.moreOptions'), title }: { items: Item[]; label?: string; title?: string } = $props();
 
   let open = $state(false);
-  let root: HTMLElement;
+  let asking = $state<Item | null>(null);
   let trigger: HTMLButtonElement;
-  let menu = $state<HTMLElement>();
 
-  async function show(focusLast = false) {
-    open = true;
-    await tick();
-    const choices = menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
-    (focusLast ? choices?.[choices.length - 1] : choices?.[0])?.focus();
-  }
+  // Destructive actions last, whatever order the screen passed.
+  const ordered = $derived([...items.filter((i) => !i.danger), ...items.filter((i) => i.danger)]);
 
-  function close(restoreFocus = false) {
+  function close() {
     open = false;
-    if (restoreFocus) trigger.focus();
+    asking = null;
+    trigger?.focus({ preventScroll: true });
   }
 
-  function handleKeys(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
+  function choose(item: Item) {
+    if (item.confirm) {
+      asking = item;
       return;
     }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const choices = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
-    if (!choices.length) return;
-    const index = choices.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1
-      : event.key === 'ArrowDown' ? (index + 1) % choices.length
-        : (index - 1 + choices.length) % choices.length;
-    choices[next]?.focus();
+    close();
+    item.onselect();
+  }
+
+  function confirmed() {
+    const item = asking;
+    close();
+    item?.onselect();
   }
 </script>
 
-<svelte:window onpointerdown={(e) => open && !root.contains(e.target as Node) && (open = false)} />
+<button bind:this={trigger} type="button" class="more" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open = true)}>
+  <Icon name="more" size={20} />
+</button>
 
-<div class="overflow" bind:this={root}>
-  <button bind:this={trigger} type="button" class="more" aria-label={label} aria-haspopup="menu" aria-expanded={open}
-    onclick={() => open ? close() : void show()}
-    onkeydown={(event) => {
-      if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-        event.preventDefault();
-        void show(event.key === 'ArrowUp');
-      }
-    }}>
-    <Icon name="more" size={20} />
-  </button>
-  {#if open}
-    <div bind:this={menu} class="menu" role="menu" tabindex="-1" onkeydown={handleKeys}
-      transition:scale={{ start: 0.95, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150, easing: cubicOut }}>
-      {#each items as it (it.label)}
-        <button
-          type="button"
-          role="menuitem"
-          class:danger={it.danger}
-          disabled={it.disabled}
-          onclick={() => {
-            close(true);
-            it.onselect();
-          }}
-        >
-          <Icon name={it.icon} size={18} />
-          {it.label}
-        </button>
-      {/each}
-    </div>
-  {/if}
-</div>
+{#if open}
+  <Sheet title={asking ? asking.label : (title ?? label)} onclose={close}>
+    {#if asking}
+      <div class="ask">
+        <p>{asking.confirm?.message}</p>
+        <div class="choices">
+          <button type="button" class="go" class:danger={asking.danger} onclick={confirmed}>{asking.confirm?.confirmLabel}</button>
+          <button type="button" class="back" data-sheet-initial-focus onclick={() => (asking = null)}>{t('common.cancel')}</button>
+        </div>
+      </div>
+    {:else}
+      <ul class="list actions">
+        {#each ordered as it (it.label)}
+          <li>
+            <button type="button" class:danger={it.danger} disabled={it.disabled} onclick={() => choose(it)}>
+              <Icon name={it.icon} size={20} />
+              <span class="grow">{it.label}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </Sheet>
+{/if}
 
 <style>
-  .overflow {
-    position: relative;
-  }
   .more {
     width: 44px;
     min-height: 44px;
@@ -97,39 +89,53 @@
     box-shadow: none;
     color: var(--muted);
   }
-  .menu {
-    position: absolute;
-    z-index: 30;
-    top: calc(100% + 0.25rem);
-    right: 0;
-    min-width: 12rem;
-    padding: 0.3rem;
-    display: grid;
-    border-radius: var(--radius-md);
-    background: var(--surface-hi);
-    box-shadow: inset 0 0 0 1px var(--line), var(--shadow-pop);
-    transform-origin: top right;
-  }
-  .menu button {
+  .actions button {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: 0.6rem;
+    gap: 0.75rem;
     width: 100%;
-    min-height: 44px;
+    min-height: 56px;
     margin: 0;
-    padding: 0 0.75rem;
-    border-radius: var(--radius-sm);
-    text-align: left;
+    padding: 0 1rem;
+    border-radius: 0;
     background: none;
     box-shadow: none;
     color: var(--text);
-    white-space: nowrap;
+    font-weight: 500;
+    text-align: left;
   }
-  .menu button:active {
-    background: var(--raised);
+  .actions button:active {
+    background: var(--surface-hi);
   }
-  .menu button.danger {
+  .actions button.danger {
     color: var(--danger);
+  }
+  .ask p {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .choices {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .choices button {
+    width: 100%;
+    min-height: 56px;
+    margin: 0;
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+  }
+  .go {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .go.danger {
+    background: var(--danger);
+    color: var(--on-danger);
+  }
+  .back {
+    background: var(--surface-hi);
+    color: var(--text);
   }
 </style>
