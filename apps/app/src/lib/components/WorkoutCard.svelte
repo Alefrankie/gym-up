@@ -234,7 +234,7 @@
     height: 100%;
     object-fit: cover;
     display: block;
-    animation: reveal 420ms var(--ease) both;
+    animation: reveal 420ms var(--ease) backwards;
   }
   @keyframes reveal {
     from {

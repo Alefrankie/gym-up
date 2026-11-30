@@ -218,7 +218,7 @@
     box-shadow: var(--shadow-pop);
     color: var(--text);
     transform-origin: top center;
-    animation: drop-in 180ms var(--ease) both;
+    animation: drop-in 180ms var(--ease) backwards;
   }
   .dropdown.above {
     transform-origin: bottom center;
