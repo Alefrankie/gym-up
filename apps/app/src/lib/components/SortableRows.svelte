@@ -22,6 +22,8 @@
     label,
     description,
     grouped = false,
+    onlead,
+    leading = $bindable(false),
   }: {
     items: T[];
     key: (item: T) => string;
@@ -48,6 +50,10 @@
     description?: string;
     /** One grouped block with hairline dividers (the global `.list` look) instead of a card per row. */
     grouped?: boolean;
+    /** Dropping a row above the list's top edge hands it to the slot before the list (e.g. the "next" card). */
+    onlead?: (item: T) => void;
+    /** True while a dragged row is over that slot, so the screen can highlight it. */
+    leading?: boolean;
   } = $props();
   const uid = $props.id();
 
@@ -145,6 +151,7 @@
     dragY = 0;
     swipeKey = null;
     swipeX = 0;
+    leading = false;
   }
 
   function down(e: PointerEvent, item: T) {
@@ -203,6 +210,7 @@
       if (!el) return;
       const rel = e.clientY - list.getBoundingClientRect().top;
       dragY = rel - g.grab - el.offsetTop;
+      leading = !!onlead && rel < -12;
       const center = rel - g.grab + el.offsetHeight / 2;
       const others = working.filter((i) => key(i) !== dragKey);
       const target = others.filter((i) => {
@@ -232,6 +240,13 @@
       if (item && Math.abs(x) > COMMIT && help) remember('used');
       if (item && x > COMMIT) void swipeRemove(item);
       else if (item && x < -COMMIT) onreplace?.(item);
+    } else if (mode === 'drag' && leading && onlead) {
+      const item = find(k);
+      suppressClick = true;
+      leading = false;
+      reset();
+      navigator.vibrate?.(14);
+      if (item) onlead(item);
     } else if (mode === 'drag') {
       const next = working;
       const changed = next.some((i, n) => key(i) !== key(items[n]!));

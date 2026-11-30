@@ -38,6 +38,52 @@
   const upNext = $derived(view.isCompleted ? null : (exercises.find((e) => { const p = view.progress(e); return p.done < p.total; }) ?? null));
   const finishedList = $derived(view.isCompleted ? [] : exercises.filter((e) => { const p = view.progress(e); return p.total > 0 && p.done >= p.total; }));
   const listed = $derived(view.isCompleted ? exercises.filter((e) => view.doneSets(e).length) : exercises.filter((e) => e !== upNext && !finishedList.includes(e)));
+  // Reordering across the "next" card: a pending row dropped on the card becomes next (the old next goes first in
+  // the list); the card held and dragged down below its edge swaps places with the first pending exercise.
+  let leading = $state(false);
+  function makeNext(ex: RoutineExerciseDto) {
+    const rest = listed.filter((e) => e !== ex);
+    return view.reorder([...finishedList, ex, ...(upNext ? [upNext] : []), ...rest]);
+  }
+  let cardDrag = $state<{ y0: number; dy: number; on: boolean; timer?: ReturnType<typeof setTimeout>; id: number } | null>(null);
+  let cardMoved = false;
+  function cardDown(e: PointerEvent) {
+    if (!listed.length || (e.target as Element).closest('.rest-ctl')) return;
+    const id = e.pointerId;
+    const el = e.currentTarget as HTMLElement;
+    cardDrag = { y0: e.clientY, dy: 0, on: false, id };
+    cardDrag.timer = setTimeout(() => {
+      if (!cardDrag) return;
+      cardDrag.on = true;
+      try { el.setPointerCapture(id); } catch { /* synthetic pointer */ }
+      navigator.vibrate?.(18);
+    }, 380);
+  }
+  function cardMove(e: PointerEvent) {
+    if (!cardDrag) return;
+    const dy = e.clientY - cardDrag.y0;
+    if (!cardDrag.on) {
+      if (Math.abs(dy) > 9) { clearTimeout(cardDrag.timer); cardDrag = null; }
+      return;
+    }
+    e.preventDefault();
+    cardDrag.dy = Math.max(0, dy);
+  }
+  function cardUp(e: PointerEvent) {
+    if (!cardDrag) return;
+    clearTimeout(cardDrag.timer);
+    const { on, dy } = cardDrag;
+    const height = (e.currentTarget as HTMLElement).offsetHeight;
+    cardDrag = null;
+    if (!on) return;
+    cardMoved = true;
+    setTimeout(() => (cardMoved = false), 0);
+    if (dy > height * 0.6 && upNext && listed.length) {
+      const [first, ...rest] = listed;
+      void view.reorder([...finishedList, first!, upNext, ...rest]);
+    }
+  }
+
   /** The list hides the next exercise: put it back where it was before saving a new order. */
   function reorderListed(next: RoutineExerciseDto[]) {
     if (!upNext) return view.reorder(next);
@@ -179,7 +225,19 @@
 {#if upNext}
   {@const p = view.progress(upNext)}
   <!-- Variant "Anillo" (DR-0037): the day's progress as a ring beside the next exercise; the whole card opens it. -->
-  <section class="upnext" aria-labelledby="upnext-label">
+  <section
+    class="upnext"
+    class:leading
+    class:lifted={cardDrag?.on}
+    style:translate={cardDrag?.on ? `0 ${cardDrag.dy}px` : undefined}
+    aria-labelledby="upnext-label"
+    onpointerdown={cardDown}
+    onpointermove={cardMove}
+    onpointerup={cardUp}
+    onpointercancel={() => (cardDrag = null)}
+    onclickcapture={(e) => { if (cardMoved) { e.preventDefault(); e.stopPropagation(); } }}
+    oncontextmenu={(e) => e.preventDefault()}
+  >
     {#if restTimer.seconds > 0}
       <!-- Resting: the same ring counts the rest down instead of a separate card. -->
       <ProgressRing value={restTimer.progress} resting role="timer" aria-label={`${t('workout.rest')} ${restTimer.label}`}>
@@ -221,6 +279,8 @@
   key={(ex) => ex.exerciseId}
   disabled={view.isCompleted}
   onreorder={reorderListed}
+  onlead={view.isCompleted ? undefined : makeNext}
+  bind:leading
   onremove={view.isCompleted ? undefined : removeExercise}
   {removeConfirm}
   onreplace={view.isCompleted ? undefined : (ex) => openPicker({ mode: 'replace', target: ex })}
@@ -382,7 +442,18 @@
   }
   .upnext {
     position: relative;
-    transition: transform 160ms var(--ease);
+    touch-action: pan-y;
+    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+  }
+  /* A row dragged over the card will take its place; the card held to move down lifts. */
+  .upnext.leading {
+    box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-pop);
+    transform: scale(0.98);
+  }
+  .upnext.lifted {
+    z-index: 2;
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5), var(--shadow-pop);
+    transition: box-shadow 160ms var(--ease);
   }
   .upnext:has(.hit:active) {
     transform: scale(0.985);
