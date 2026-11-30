@@ -551,7 +551,7 @@ button.icon {
 
 /* Screens fade in as they mount. Unlike view transitions this never blocks a tap. */
 main {
-  animation: page-in 180ms var(--ease) both;
+  animation: page-in 180ms var(--ease) backwards;
 }
 @keyframes page-in {
   from {
@@ -676,8 +676,10 @@ body::before {
 
 /* Life (DR-0037): a screen's blocks rise in, one after another, the first time they appear. */
 @media (prefers-reduced-motion: no-preference) {
+  /* `backwards`, not `both`: a fill that keeps the final transform leaves every block a stacking context, which
+     traps menus and popovers under the next block (the cancel menu sat under the workout title). */
   main > * {
-    animation: rise 460ms var(--ease) both;
+    animation: rise 460ms var(--ease) backwards;
   }
   main > *:nth-child(2) { animation-delay: 35ms; }
   main > *:nth-child(3) { animation-delay: 70ms; }
