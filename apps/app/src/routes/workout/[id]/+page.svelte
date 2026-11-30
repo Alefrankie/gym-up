@@ -3,7 +3,6 @@
   import { restTimer } from '#lib/offline/rest.svelte';
   import CountUp from '#lib/components/CountUp.svelte';
   import Confetti from '#lib/components/Confetti.svelte';
-  import { askConfirm } from '#lib/confirm.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { page } from '$app/state';
@@ -71,9 +70,12 @@
   }
 
   async function removeExercise(ex: RoutineExerciseDto) {
-    if (view.progress(ex).done > 0 && !await askConfirm({ message: t('workout.removeDoneConfirm', { name: exerciseName(ex.exerciseName) }), confirmLabel: t('common.remove') })) return;
     await view.removeExercise(ex.exerciseId);
   }
+  /** Removing an exercise with sets already done loses them: asked in the ⋯ sheet (or a dialog after a swipe). */
+  const removeConfirm = (ex: RoutineExerciseDto) => view.progress(ex).done > 0
+    ? { message: t('workout.removeDoneConfirm', { name: exerciseName(ex.exerciseName) }), confirmLabel: t('common.remove') }
+    : undefined;
 
   // "29 oct 2026, 20:30 – 21:20"
   const range = $derived.by(() => {
@@ -125,6 +127,9 @@
   async function cancel() {
     await view.cancel();
   }
+  // The ⋯ sheet's context header: the routine, its sets and the minutes so far (while the clock runs).
+  const name = $derived(view.snap?.dayName ?? t('workout.title'));
+  const minutes = $derived(view.elapsed && view.snap ? Math.floor((view.now - view.snap.startedAt) / 60000) : null);
 </script>
 
 <header class="bar">
@@ -132,7 +137,10 @@
   {#if view.isCompleted}
     <OverflowMenu items={[{ label: t('workout.edit'), icon: 'edit', onselect: () => view.reopen() }, { label: t('summary.share'), icon: 'copy', onselect: share }]} />
   {:else if !view.snap?.editing}
-    <OverflowMenu items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: view.cancelling || view.finishing, confirm: { message: t('workout.cancelConfirm'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]} />
+    <OverflowMenu
+      context={{ title: name, done, total, detail: [t('workout.setsOf', { done, total }), minutes !== null ? t('workout.minutes', { n: minutes }) : null].filter(Boolean).join(' · ') }}
+      items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: view.cancelling || view.finishing, confirm: { title: t('workout.cancelTitle', { name }), message: t('workout.cancelLoses'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]}
+    />
   {/if}
 </header>
 
@@ -214,6 +222,7 @@
   disabled={view.isCompleted}
   onreorder={reorderListed}
   onremove={view.isCompleted ? undefined : removeExercise}
+  {removeConfirm}
   onreplace={view.isCompleted ? undefined : (ex) => openPicker({ mode: 'replace', target: ex })}
   label={(ex) => exerciseName(ex.exerciseName)}
 >

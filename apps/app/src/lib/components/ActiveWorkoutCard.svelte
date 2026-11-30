@@ -75,7 +75,10 @@
     <a class="go" href={next ? `/workout/${snap.workoutId}/${next.exerciseId}` : `/workout/${snap.workoutId}`}>
       {next ? t('workout.continueExercise', { name: exerciseName(next.exerciseName) }) : t('workout.continueNamed', { name: snap.dayName })}
     </a>
-    <div class="more"><OverflowMenu items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: { message: t('workout.cancelNamedConfirm', { name: snap.dayName }), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]} /></div>
+    <div class="more"><OverflowMenu
+      context={{ title: snap.dayName, done, total, detail: [t('workout.setsOf', { done, total }), snap.day ? null : t('workout.minutes', { n: Math.max(0, Math.floor((now - snap.startedAt) / 60000)) })].filter(Boolean).join(' · ') }}
+      items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: { title: t('workout.cancelTitle', { name: snap.dayName }), message: t('workout.cancelLoses'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]}
+    /></div>
   </div>
 {/if}
 

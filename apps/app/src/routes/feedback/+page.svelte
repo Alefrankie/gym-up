@@ -1,7 +1,6 @@
 <script lang="ts">
   import Select from '#lib/components/Select.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
-  import { askConfirm } from '#lib/confirm.svelte';
   import { onMount } from 'svelte';
   import { api, NetworkError } from '#lib/api/client';
   import { session } from '#lib/session';
@@ -51,7 +50,6 @@
   }
 
   async function remove(item: FeedbackItemDto) {
-    if (!await askConfirm({ message: t('feedback.deleteConfirm', { title: item.title }), confirmLabel: t('common.delete') })) return;
     try {
       await api(`/feedback/${item.id}`, { method: 'DELETE' });
       items = items.filter((entry) => entry.id !== item.id);
@@ -97,7 +95,7 @@
     {#if loading}<Skeleton variant="card" rows={3} height={96} label={t('feedback.loading')} />
     {:else if shown.length === 0}<p class="muted empty">{items.length ? t('feedback.emptyFilter') : t('feedback.empty')}</p>
     {:else}
-      <SortableRows items={shown} key={(i) => i.id} reorderable={false} onreorder={() => {}} onremove={remove} canRemove={(i) => i.canDelete}>
+      <SortableRows items={shown} key={(i) => i.id} reorderable={false} onreorder={() => {}} onremove={remove} removeConfirm={(i) => ({ message: t('feedback.deleteConfirm', { title: i.title }), confirmLabel: t('common.delete') })} canRemove={(i) => i.canDelete}>
         {#snippet row(item)}
         <article class="card item" class:resolved={item.status === 'resolved'}>
           <div class="top"><span class="badge">{t(`feedback.${item.category}` as Parameters<typeof t>[0])}</span><span class="status" class:done={item.status === 'resolved'}>{t(`feedback.status.${item.status}` as Parameters<typeof t>[0])}</span></div>

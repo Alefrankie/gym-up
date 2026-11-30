@@ -16,6 +16,7 @@
   import { t, tn } from '#lib/i18n';
   import Icon from '#lib/components/Icon.svelte';
   import SetTypeBadge from '#lib/components/SetTypeBadge.svelte';
+  import Dropdown from '#lib/components/Dropdown.svelte';
   import { SET_TYPES, setTypeOf } from '#lib/set-types';
   import SetRows, { type SetRowItem } from '#lib/components/SetRows.svelte';
   import ActionBar from '#lib/components/ActionBar.svelte';
@@ -82,7 +83,8 @@
 
   // The kind of set is chosen when the set is added; tapping a set's number marks it done.
   let adding = $state(false);
-  let addRoot = $state<HTMLElement>();
+  let addButton = $state<HTMLButtonElement>();
+  const addOptions = $derived(SET_TYPES.map((o) => ({ value: o.value, label: o.label, sub: o.hint })));
 
   async function addSet(type: SetType) {
     adding = false;
@@ -100,7 +102,6 @@
 </script>
 
 
-<svelte:window onpointerdown={(e) => adding && addRoot && !addRoot.contains(e.target as Node) && (adding = false)} />
 
 {#if !ex}
   <p class="muted">{t('workout.notInWorkout')}</p>
@@ -123,19 +124,12 @@
   <SectionHeader title={t('workout.sets')}>
     {#snippet action()}
       {#if !view.isCompleted}
-        <div class="addwrap" bind:this={addRoot}>
-          <button type="button" class="text-action" aria-haspopup="menu" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
-          {#if adding}
-            <div class="addmenu" role="menu">
-              {#each SET_TYPES as o (o.value)}
-                <button type="button" role="menuitem" onclick={() => addSet(o.value)}>
-                  <SetTypeBadge type={o.value} n={view.setNumbers(ex).length + 1} size="md" />
-                  <span class="text"><strong>{o.label}</strong><small>{o.hint}</small></span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-        </div>
+        <button bind:this={addButton} type="button" class="text-action" aria-haspopup="listbox" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
+        {#if adding && addButton}
+          <Dropdown anchor={addButton} options={addOptions} ariaLabel={t('workout.addShort')} onpick={(type) => void addSet(type)} onclose={() => (adding = false)}>
+            {#snippet lead(o)}<SetTypeBadge type={o.value} n={view.setNumbers(ex!).length + 1} size="md" />{/snippet}
+          </Dropdown>
+        {/if}
       {/if}
     {/snippet}
   </SectionHeader>
@@ -241,45 +235,6 @@
     border-radius: 50%;
     color: var(--text);
   }
-  .addwrap {
-    position: relative;
-    display: grid;
-  }
-  .addmenu {
-    position: absolute;
-    z-index: 20;
-    bottom: calc(100% + 0.35rem);
-    left: 0;
-    width: 15.5rem;
-    padding: 0.3rem;
-    display: grid;
-    gap: 0.1rem;
-    border-radius: var(--radius);
-    background: var(--surface-hi);
-    box-shadow: var(--shadow-pop);
-  }
-  .addmenu button {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-height: 44px;
-    padding: 0.35rem 0.5rem;
-    background: none;
-    box-shadow: none;
-    text-align: left;
-    color: var(--text);
-  }
-  .addmenu button:active {
-    background: var(--raised);
-  }
-  .addmenu .text {
-    display: grid;
-    line-height: 1.25;
-  }
-  .addmenu small {
-    color: var(--muted);
-    font-size: var(--t-xs);
-  }
   .round {
     display: grid;
     place-items: center;
@@ -289,45 +244,6 @@
     padding: 0;
     border-radius: 50%;
     color: var(--text);
-  }
-  .addwrap {
-    position: relative;
-    display: grid;
-  }
-  .addmenu {
-    position: absolute;
-    z-index: 20;
-    bottom: calc(100% + 0.35rem);
-    left: 0;
-    width: 15.5rem;
-    padding: 0.3rem;
-    display: grid;
-    gap: 0.1rem;
-    border-radius: var(--radius);
-    background: var(--surface-hi);
-    box-shadow: var(--shadow-pop);
-  }
-  .addmenu button {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-height: 44px;
-    padding: 0.35rem 0.5rem;
-    background: none;
-    box-shadow: none;
-    text-align: left;
-    color: var(--text);
-  }
-  .addmenu button:active {
-    background: var(--raised);
-  }
-  .addmenu .text {
-    display: grid;
-    line-height: 1.25;
-  }
-  .addmenu small {
-    color: var(--muted);
-    font-size: var(--t-xs);
   }
   .round.back {
     flex: none;

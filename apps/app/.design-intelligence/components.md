@@ -23,14 +23,16 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Navegación principal | `AppNav` | Dock flotante solo iconos. |
 | Atrás en páginas | `BackLink` | Un solo estilo. Los modales usan el botón de `Overlay`. |
 | Pantalla modal | `Overlay` | `hideTitle` cuando el contenido ya muestra el nombre. |
-| Hoja inferior | `Sheet` | Para selectores y menús. |
-| Confirmar / borrar | `askConfirm` + `ConfirmDialog` | Nunca un diálogo propio. |
+| Hoja inferior | `Sheet` | Para selectores y contenido propio. Los menús de acciones usan `ActionSheet`. |
+| Menú de acciones | `ActionSheet` (+ `OverflowMenu` = botón ⋯) | El único menú de acciones (menu-acciones C + confirmación A): hoja inferior con cabecera de contexto opcional (`context`: anillo `ProgressRing` pequeño con hechas/total, nombre y línea de detalle, p. ej. "12 de 23 series · 34 min"), luego filas planas (icono + texto, separadores finos), destructivas al final en rojo. Una acción con `confirm` (`title`, `message`, `confirmLabel`) sustituye las filas por la pregunta, un botón píldora de peligro a todo el ancho y "Volver" (`common.back`), sin segundo diálogo. `selected` para opciones de radio, `header` para identidad, `href` para enlaces. Lo usan `OverflowMenu` (con `context` en el entreno en curso y en `ActiveWorkoutCard`), el ⋯ de fila de `SortableRows` (`removeConfirm`) y `ProfileMenu`. Los desplegables (tipo de serie, añadir serie) no son menús de acciones: usan `Dropdown`. |
+| Confirmar / borrar | `askConfirm` + `ConfirmDialog` | Nunca un diálogo propio. Si la acción sale de un menú, usa el `confirm` de `ActionSheet`. |
 | Avisos | `FloatingNotice` (+ `NudgeToast`, `UndoToast`, `SyncBanner`, `UpdateBanner`) | Isla arriba; `ms` dibuja el tiempo restante. |
 | Acción principal fija | `ActionBar` / `SaveBar` | Ancho completo, reserva espacio, `dock` sobre AppNav. |
 | Cabecera de sección | `SectionHeader` | Título, subtítulo y acción. |
 | Botón redondo («+») | `IconButton` | `label` obligatorio. |
 | Selector segmentado | `Segmented` | Botones, pestañas o radios. |
-| Desplegable | `Select` | Nunca `<select>` nativo. |
+| Lista desplegable | `Dropdown` | La única lista flotante (desplegables A): anclada a su disparador, en la capa superior (`popover`), abre abajo si cabe y si no arriba, se ajusta al viewport (8px + safe area) con scroll interno; filas de 48px, la elegida en `--surface-hi` con texto de acento y check, `sub`/`badge` o `lead` opcionales; flechas/Home/End/Enter/Escape y vuelta del foco. La usan `Select`, `SetTypeCell` (tipo de serie) y "Añadir serie" del ejercicio en curso. Nunca un popover propio. |
+| Desplegable de formulario | `Select` | Campo con aspecto de input que abre `Dropdown`. Nunca `<select>` nativo. |
 | Cifra | `StatTile` | `size`, `tone="ember"`, `inset` dentro de tarjeta. |
 | Resumen de sesión | `SessionStats` | Sobre `StatTile`. |
 | Progreso circular | `ProgressRing` | |
@@ -39,7 +41,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Celebración | `Confetti` | Respeta movimiento reducido. |
 | Carga | `Skeleton` | Con la forma del contenido final. |
 | Avatar | `Avatar` | |
-| Menú de perfil | `ProfileMenu` | |
+| Menú de perfil | `ProfileMenu` | Sobre `ActionSheet` con `header` de identidad. |
 | Figura muscular | `MuscleFigure` | Busto orgánico. |
 | Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. |
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |

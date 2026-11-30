@@ -3,8 +3,9 @@
   import { onMount, tick, type Snippet } from 'svelte';
   import { flip } from 'svelte/animate';
   import { cubicOut } from 'svelte/easing';
+  import { askConfirm } from '#lib/confirm.svelte';
+  import ActionSheet, { type ActionItem } from './ActionSheet.svelte';
   import Icon from './Icon.svelte';
-  import Sheet from './Sheet.svelte';
 
   let {
     items,
@@ -12,6 +13,7 @@
     row,
     onreorder,
     onremove,
+    removeConfirm,
     onreplace,
     canRemove,
     reorderable = true,
@@ -28,6 +30,8 @@
     onreorder: (items: T[]) => void;
     /** Swipe right. */
     onremove?: (item: T) => void;
+    /** Rows whose removal must be confirmed: asked inside the ⋯ sheet, or in a dialog after a swipe. */
+    removeConfirm?: (item: T) => { message: string; confirmLabel: string } | undefined;
     /** Swipe left. */
     onreplace?: (item: T) => void;
     /** Rows that may be swiped away; all of them when omitted. */
@@ -49,10 +53,18 @@
 
   // The ⋯ sheet lives outside the rows: a row's transform would trap a fixed-position sheet inside it.
   let menuFor = $state<T | null>(null);
-  function act(fn: ((item: T) => void) | undefined) {
-    const item = menuFor;
-    menuFor = null;
-    if (item) fn?.(item);
+  const menuItems = (item: T): ActionItem[] => [
+    ...(onreplace ? [{ label: t('plan.replace'), icon: 'swap' as const, onselect: () => onreplace(item) }] : []),
+    ...(removable(item)
+      ? [{ label: t('plan.delete'), icon: 'trash' as const, danger: true, confirm: removeConfirm?.(item), onselect: () => onremove?.(item) }]
+      : []),
+  ];
+
+  /** A swipe has no sheet to ask in, so a removal that needs confirming asks in the app dialog. */
+  async function swipeRemove(item: T) {
+    const confirm = removeConfirm?.(item);
+    if (confirm && !await askConfirm(confirm)) return;
+    onremove?.(item);
   }
 
   const removable = (item: T) => !!onremove && (!canRemove || canRemove(item));
@@ -218,7 +230,7 @@
       suppressClick = true;
       reset();
       if (item && Math.abs(x) > COMMIT && help) remember('used');
-      if (item && x > COMMIT) onremove?.(item);
+      if (item && x > COMMIT) void swipeRemove(item);
       else if (item && x < -COMMIT) onreplace?.(item);
     } else if (mode === 'drag') {
       const next = working;
@@ -267,22 +279,7 @@
   <p id={`${uid}-desc`} class="sr-only">{describe}</p>
 {/if}
 {#if menuFor}
-  <Sheet title={label?.(menuFor) ?? t('common.moreOptions')} onclose={() => (menuFor = null)}>
-    <div class="actions">
-      {#if onreplace}
-        <button type="button" class="action" onclick={() => act(onreplace)}>
-          <span class="glyph"><Icon name="swap" size={20} /></span>
-          {t('plan.replace')}
-        </button>
-      {/if}
-      {#if removable(menuFor)}
-        <button type="button" class="action danger" onclick={() => act(onremove)}>
-          <span class="glyph"><Icon name="trash" size={20} /></span>
-          {t('plan.delete')}
-        </button>
-      {/if}
-    </div>
-  </Sheet>
+  <ActionSheet title={label?.(menuFor) ?? t('common.moreOptions')} items={menuItems(menuFor)} onclose={() => (menuFor = null)} />
 {/if}
 
 <style>
@@ -310,37 +307,6 @@
     position: relative;
     will-change: transform;
     transition: transform 280ms var(--ease);
-  }
-  .actions {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .action {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-height: 56px;
-    padding: 0 0.75rem;
-    justify-content: flex-start;
-    border-radius: var(--radius);
-    background: var(--raised);
-    box-shadow: none;
-    color: var(--text);
-    font-weight: 550;
-  }
-  .action:active {
-    filter: brightness(1.15);
-  }
-  .glyph {
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--surface);
-  }
-  .action.danger {
-    color: var(--danger);
   }
   li.swiping .face,
   li.dragging .face {

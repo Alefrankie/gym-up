@@ -3,9 +3,9 @@
   import ExerciseInfo from './ExerciseInfo.svelte';
   import RecentSessions from './RecentSessions.svelte';
   import { session } from '#lib/session';
-  import type { IconName } from './Icon.svelte';
   import Overlay from './Overlay.svelte';
   import OverflowMenu from './OverflowMenu.svelte';
+  import type { ActionItem } from './ActionSheet.svelte';
 
   /**
    * One exercise on its own screen, over the current one: what it is and how to do it in the middle,
@@ -20,7 +20,7 @@
   }: {
     title: string;
     exercise: ComponentProps<typeof ExerciseInfo>['exercise'];
-    actions?: { label: string; icon: IconName; danger?: boolean; onselect: () => void }[];
+    actions?: ActionItem[];
     onclose: () => void;
     children?: Snippet;
   } = $props();
