@@ -15,6 +15,9 @@
   import { cachedGet } from '#lib/offline/cache';
   import ExercisePicker from '#lib/components/ExercisePicker.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
+  import SwipeActions, { revealWidth } from '#lib/components/SwipeActions.svelte';
+  import DropTrash, { overTrash } from '#lib/components/DropTrash.svelte';
+  import UndoToast from '#lib/components/UndoToast.svelte';
   import { localDay, relativeDay } from '#lib/dates';
   import { dateLocale, t } from '#lib/i18n';
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
@@ -60,47 +63,107 @@
     const rest = listed.filter((e) => e !== ex);
     smoothly(() => view.reorder([...finishedList, ex, ...(upNext ? [upNext] : []), ...rest]));
   }
-  let cardDrag = $state<{ y0: number; dy: number; on: boolean; timer?: ReturnType<typeof setTimeout>; id: number } | null>(null);
+  // The card takes the rows' gestures too (Android notification style): flung either way it is removed, swiped
+  // slowly and let go it stays open on its round buttons, held it can be dropped on the trash or moved down.
+  let cardDrag = $state<{ x0: number; y0: number; dx: number; dy: number; on: boolean; swipe: boolean; lx: number; lt: number; vx: number; timer?: ReturnType<typeof setTimeout>; id: number } | null>(null);
+  let cardOpenX = $state(0);
+  let cardFlungX = $state(0);
+  let cardTrash = $state<HTMLElement>();
+  let cardOverTrash = $state(false);
+  const cardX = $derived(cardFlungX || (cardDrag?.swipe ? cardDrag.dx : cardOpenX));
+  const CARD_REVEAL = $derived(revealWidth(listed.length ? 3 : 2));
+  $effect(() => {
+    if (!cardOpenX) return;
+    const away = (e: PointerEvent) => { if (!card?.contains(e.target as Node)) cardOpenX = 0; };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  });
   let cardMoved = false;
   let card = $state<HTMLElement>();
   // Once the card is held, the finger moving must drag it, not scroll the page (Svelte's own listeners are passive).
   $effect(() => {
     const el = card;
     if (!el) return;
-    const block = (e: TouchEvent) => { if (cardDrag?.on) e.preventDefault(); };
+    const block = (e: TouchEvent) => { if (cardDrag?.on || cardDrag?.swipe) e.preventDefault(); };
     el.addEventListener('touchmove', block, { passive: false });
     return () => el.removeEventListener('touchmove', block);
   });
   function cardDown(e: PointerEvent) {
-    if (!listed.length || (e.target as Element).closest('.rest-ctl')) return;
+    if ((e.target as Element).closest('.rest-ctl, [data-nodrag]')) return;
     const id = e.pointerId;
     const el = e.currentTarget as HTMLElement;
-    cardDrag = { y0: e.clientY, dy: 0, on: false, id };
+    cardDrag = { x0: e.clientX - cardOpenX, y0: e.clientY, dx: cardOpenX, dy: 0, on: false, swipe: false, lx: e.clientX, lt: e.timeStamp, vx: 0, id };
     cardDrag.timer = setTimeout(() => {
-      if (!cardDrag) return;
+      if (!cardDrag || cardDrag.swipe) return;
       cardDrag.on = true;
+      cardOpenX = 0;
       try { el.setPointerCapture(id); } catch { /* synthetic pointer */ }
       navigator.vibrate?.(18);
     }, 380);
   }
   function cardMove(e: PointerEvent) {
     if (!cardDrag) return;
+    const dx = e.clientX - cardDrag.x0;
     const dy = e.clientY - cardDrag.y0;
-    if (!cardDrag.on) {
-      if (Math.abs(dy) > 9) { clearTimeout(cardDrag.timer); cardDrag = null; }
-      return;
+    const dt = e.timeStamp - cardDrag.lt;
+    if (dt > 0) cardDrag.vx = 0.6 * ((e.clientX - cardDrag.lx) / dt) + 0.4 * cardDrag.vx;
+    cardDrag.lx = e.clientX;
+    cardDrag.lt = e.timeStamp;
+    if (!cardDrag.on && !cardDrag.swipe) {
+      if (Math.hypot(dx - cardDrag.dx, dy) <= 9) return;
+      clearTimeout(cardDrag.timer);
+      if (Math.abs(dx - cardDrag.dx) > Math.abs(dy) * 1.2) {
+        cardDrag.swipe = true;
+        try { (e.currentTarget as HTMLElement).setPointerCapture(cardDrag.id); } catch { /* synthetic pointer */ }
+      } else {
+        cardDrag = null; // a vertical scroll
+        return;
+      }
     }
     e.preventDefault();
-    cardDrag.dy = Math.max(0, dy);
+    if (cardDrag.swipe) {
+      cardDrag.dx = dx;
+      return;
+    }
+    cardDrag.dx = 0;
+    cardDrag.dy = dy;
+    const over = overTrash(cardTrash, e.clientX, e.clientY);
+    if (over !== cardOverTrash) navigator.vibrate?.(10);
+    cardOverTrash = over;
   }
-  function cardUp(e: PointerEvent) {
+  async function cardUp(e: PointerEvent) {
     if (!cardDrag) return;
     clearTimeout(cardDrag.timer);
-    const { on, dy } = cardDrag;
-    const height = (e.currentTarget as HTMLElement).offsetHeight;
-    if (!on) return void (cardDrag = null);
+    const { on, swipe, dx, dy, vx } = cardDrag;
+    const el = e.currentTarget as HTMLElement;
+    const height = el.offsetHeight;
+    if (!on && !swipe) return void (cardDrag = null);
     cardMoved = true;
     setTimeout(() => (cardMoved = false), 0);
+    const ex = upNext;
+    if (swipe) {
+      cardDrag = null;
+      const flung = (Math.abs(vx) > 0.5 && Math.abs(dx) > 40 && Math.sign(vx) === Math.sign(dx)) || Math.abs(dx) > el.offsetWidth * 0.55;
+      if (flung && ex) {
+        cardOpenX = 0;
+        cardFlungX = Math.sign(dx) * el.offsetWidth * 1.1;
+        navigator.vibrate?.(14);
+        await new Promise((r) => setTimeout(r, 200));
+        await removeExercise(ex);
+        cardFlungX = 0;
+      } else {
+        cardOpenX = Math.abs(dx) > 48 ? Math.sign(dx) * CARD_REVEAL : 0;
+      }
+      return;
+    }
+    if (cardOverTrash && ex) {
+      cardDrag = null;
+      cardOverTrash = false;
+      navigator.vibrate?.(14);
+      await removeExercise(ex);
+      return;
+    }
+    cardOverTrash = false;
     if (dy > height * 0.5 && upNext && listed.length) {
       const [first, ...rest] = listed;
       const next = upNext;
@@ -109,6 +172,12 @@
     } else {
       cardDrag = null;
     }
+  }
+
+  /** "To the end": the exercise stays pending, behind every other pending one (e.g. its machine is busy). */
+  function moveLast(ex: RoutineExerciseDto) {
+    const pending = [...(upNext ? [upNext] : []), ...listed].filter((e) => e !== ex);
+    smoothly(() => view.reorder([...finishedList, ...pending, ex]));
   }
 
   /** The list hides the next exercise: put it back where it was before saving a new order. */
@@ -142,13 +211,17 @@
     picker = null;
   }
 
+  // A removal is never asked first: the island offers to undo it for a few seconds instead.
+  let removed = $state<{ ex: RoutineExerciseDto; index: number } | null>(null);
   async function removeExercise(ex: RoutineExerciseDto) {
+    removed = { ex, index: exercises.findIndex((e) => e.exerciseId === ex.exerciseId) };
     await view.removeExercise(ex.exerciseId);
   }
-  /** Removing an exercise with sets already done loses them: asked in the ⋯ sheet (or a dialog after a swipe). */
-  const removeConfirm = (ex: RoutineExerciseDto) => view.progress(ex).done > 0
-    ? { message: t('workout.removeDoneConfirm', { name: exerciseName(ex.exerciseName) }), confirmLabel: t('common.remove') }
-    : undefined;
+  async function undoRemove() {
+    const r = removed;
+    removed = null;
+    if (r) smoothly(() => view.restoreExercise(r.ex, r.index));
+  }
 
   // "29 oct 2026, 20:30 – 21:20"
   const range = $derived.by(() => {
@@ -252,13 +325,25 @@
 {#if upNext}
   {@const p = view.progress(upNext)}
   <!-- Variant "Anillo" (DR-0037): the day's progress as a ring beside the next exercise; the whole card opens it. -->
+  {@const next = upNext}
+  <div class="card-slot">
+  {#if cardX !== 0 && !cardFlungX}
+    <SwipeActions
+      side={cardX < 0 ? 'right' : 'left'}
+      onreplace={() => { cardOpenX = 0; openPicker({ mode: 'replace', target: next }); }}
+      onlast={listed.length ? () => { cardOpenX = 0; moveLast(next); } : undefined}
+      onremove={() => { cardOpenX = 0; void removeExercise(next); }}
+    />
+  {/if}
   <section
     bind:this={card}
     style:view-transition-name={`ex-${upNext.exerciseId}`}
     class="upnext"
     class:leading
     class:lifted={cardDrag?.on}
-    style:translate={cardDrag?.on ? `0 ${cardDrag.dy}px` : undefined}
+    class:swiping={!!cardDrag?.swipe}
+    class:flung={!!cardFlungX}
+    style:translate={cardDrag?.on ? `0 ${cardDrag.dy}px` : cardX ? `${cardX}px 0` : undefined}
     aria-labelledby="upnext-label"
     onpointerdown={cardDown}
     onpointermove={cardMove}
@@ -292,6 +377,8 @@
     {/if}
     <a class="hit" href={`/workout/${id}/${upNext.exerciseId}`} aria-label={p.done > 0 ? t('workout.continueExercise', { name: exerciseName(upNext.exerciseName) }) : t('workout.startExercise', { name: exerciseName(upNext.exerciseName) })}></a>
   </section>
+  </div>
+  {#if cardDrag?.on}<DropTrash bind:el={cardTrash} over={cardOverTrash} />{/if}
 {/if}
 {/if}
 
@@ -311,8 +398,8 @@
   onlead={view.isCompleted ? undefined : makeNext}
   bind:leading
   onremove={view.isCompleted ? undefined : removeExercise}
-  {removeConfirm}
   onreplace={view.isCompleted ? undefined : (ex) => openPicker({ mode: 'replace', target: ex })}
+  onlast={view.isCompleted ? undefined : moveLast}
   label={(ex) => exerciseName(ex.exerciseName)}
 >
   {#snippet row(ex, _i, menu)}
@@ -352,6 +439,12 @@
 {/if}
 
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
+
+{#if removed}
+  {#key removed}
+    <UndoToast message={t('programs.removed', { name: exerciseName(removed.ex.exerciseName) })} onundo={undoRemove} ondismiss={() => (removed = null)} />
+  {/key}
+{/if}
 
 <style>
   .hero {
@@ -458,12 +551,22 @@
     font-size: var(--t-sm);
     font-weight: 500;
   }
+  .card-slot {
+    position: relative;
+    margin: 0.75rem 0 1.25rem;
+  }
+  .upnext.swiping {
+    transition: none;
+  }
+  .upnext.flung {
+    opacity: 0;
+    transition: translate 200ms var(--ease), opacity 200ms var(--ease);
+  }
   .upnext {
     display: grid;
     grid-template-columns: 104px minmax(0, 1fr);
     align-items: center;
     gap: 0.9rem 1rem;
-    margin: 0.75rem 0 1.25rem;
     padding: 1rem;
     border-radius: var(--radius-card);
     background: radial-gradient(90% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.2), transparent 60%), var(--surface);
@@ -472,7 +575,7 @@
   .upnext {
     position: relative;
     touch-action: pan-y;
-    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), translate 280ms var(--ease);
   }
   /* A row dragged over the card will take its place; the card held to move down lifts. */
   .upnext.leading {

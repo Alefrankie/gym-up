@@ -589,6 +589,17 @@ export class WorkoutView {
     await saveSnapshot(snap);
   }
 
+  /** Puts back an exercise just removed, at its old place; its logged sets never left the snapshot. */
+  async restoreExercise(ex: RoutineExerciseDto, index: number) {
+    const snap = this.snap;
+    if (!snap || snap.exercises.some((e) => e.exerciseId === ex.exerciseId)) return;
+    const list = [...snap.exercises];
+    list.splice(Math.max(0, Math.min(index, list.length)), 0, ex);
+    snap.exercises = list.map((e, i) => ({ ...e, exerciseOrder: i + 1 }));
+    this.#ensureRows(snap);
+    await saveSnapshot(snap);
+  }
+
   /** What this set weighed last session (in the user's unit), to compare against; null for warm-ups or no history. */
   lastWeightFor(ex: RoutineExerciseDto, n: number): number | null {
     return this.lastSetFor(ex, n)?.weight ?? null;

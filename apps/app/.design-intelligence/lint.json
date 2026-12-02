@@ -18,7 +18,8 @@
       "lib/components/AppNav.svelte",
       "lib/components/Sheet.svelte",
       "lib/components/FloatingNotice.svelte",
-      "lib/components/SyncBanner.svelte"
+      "lib/components/SyncBanner.svelte",
+      "lib/components/DropTrash.svelte"
     ],
     "select": [
       "lib/components/Select.svelte"
