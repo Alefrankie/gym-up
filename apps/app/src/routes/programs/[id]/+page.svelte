@@ -24,7 +24,7 @@
   import SortableRows from '#lib/components/SortableRows.svelte';
   import StatTile from '#lib/components/StatTile.svelte';
   import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
-  import UndoToast from '#lib/components/UndoToast.svelte';
+  import FloatingNotice from '#lib/components/FloatingNotice.svelte';
 
   type RoutineDto = ProgramDetailDto['routines'][number];
 
@@ -245,7 +245,15 @@
 {/if}
 
 {#if removed}
-  <UndoToast message={t('programs.removed', { name: removed.item.name })} onundo={undo} ondismiss={() => (removed = null)} />
+  <FloatingNotice
+    placement="bottom"
+    ms={5000}
+    autoDismiss
+    icon="trash"
+    message={t('programs.removed', { name: removed.item.name })}
+    actions={[{ label: t('common.undo'), onclick: undo }]}
+    ondismiss={() => (removed = null)}
+  />
 {/if}
 
 <style>

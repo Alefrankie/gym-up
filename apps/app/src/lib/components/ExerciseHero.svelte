@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n';
+  import { TYPE_LABELS, equipment, muscle, style } from '#lib/labels';
   import Icon from './Icon.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import TechniqueSheet from './TechniqueSheet.svelte';
@@ -11,6 +12,7 @@
    * and the exercise detail (library, routine), so both look and behave the same.
    */
   let {
+    exercise,
     exerciseId,
     name,
     primary,
@@ -23,9 +25,17 @@
   }: {
     /** Under a screen's own top bar: a rounded block in the content instead of bleeding to the top edge. */
     inset?: boolean;
-    exerciseId: string;
+    exercise?: {
+      id: string;
+      primaryMuscle: string;
+      secondaryMuscles: string[];
+      equipment?: string;
+      exerciseType?: string;
+      styles?: string[];
+    };
+    exerciseId?: string;
     name: string;
-    primary: string;
+    primary?: string;
     secondary?: string[];
     /** Small pill in the corner, e.g. "Exercise 2 of 5". */
     step?: string;
@@ -34,22 +44,44 @@
     children?: Snippet;
   } = $props();
 
+  const resolvedId = $derived(exercise?.id ?? exerciseId ?? '');
+  const resolvedPrimary = $derived(exercise?.primaryMuscle ?? primary ?? '');
+  const resolvedSecondary = $derived(exercise?.secondaryMuscles ?? secondary);
+  const resolvedTop = $derived(
+    top ?? (exercise ? [muscle(exercise.primaryMuscle), exercise.equipment ? equipment(exercise.equipment) : null].filter(Boolean).join(' · ') : undefined),
+  );
+  const resolvedBottomText = $derived(
+    !bottom && exercise
+      ? [
+          exercise.secondaryMuscles.length ? exercise.secondaryMuscles.map(muscle).join(', ') : null,
+          exercise.exerciseType ? (TYPE_LABELS[exercise.exerciseType] ?? exercise.exerciseType) : null,
+          exercise.styles?.length ? exercise.styles.map(style).join(', ') : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '',
+  );
+
   let techOpen = $state(false);
 </script>
 
 <section class="hero" class:inset aria-label={name}>
-  <span class="hfig" aria-hidden="true"><MuscleFigure {primary} {secondary} size={120} /></span>
+  <span class="hfig" aria-hidden="true"><MuscleFigure primary={resolvedPrimary} secondary={resolvedSecondary} size={120} /></span>
   {#if step}<span class="step">{step}</span>{/if}
   <div class="htext">
-    {#if top}<span class="hmeta">{top}</span>{/if}
+    {#if resolvedTop}<span class="hmeta">{resolvedTop}</span>{/if}
     <h1>{name}</h1>
-    {#if bottom}<span class="hmeta">{@render bottom()}</span>{/if}
+    {#if bottom}
+      <span class="hmeta">{@render bottom()}</span>
+    {:else if resolvedBottomText}
+      <span class="hmeta">{resolvedBottomText}</span>
+    {/if}
     {@render children?.()}
   </div>
   <button type="button" class="tech" onclick={() => (techOpen = true)}>{t('workout.technique')} <Icon name="right" size={14} /></button>
 </section>
 
-{#if techOpen}<TechniqueSheet {exerciseId} {name} onclose={() => (techOpen = false)} />{/if}
+{#if techOpen}<TechniqueSheet exerciseId={resolvedId} {name} onclose={() => (techOpen = false)} />{/if}
 
 <style>
   .hero {

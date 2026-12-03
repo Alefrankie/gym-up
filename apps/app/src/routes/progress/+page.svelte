@@ -27,7 +27,6 @@
   import AppNav from '#lib/components/AppNav.svelte';
   import ColumnChart from '#lib/components/ColumnChart.svelte';
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
-  import SyncBanner from '#lib/components/SyncBanner.svelte';
   import Icon from '#lib/components/Icon.svelte';
 
   const KG_TO_LBS = 2.20462;
@@ -184,7 +183,6 @@
 
 <main>
   <h1>{t('nav.progress')}</h1>
-  <SyncBanner />
   {#if stale}<p class="muted">{t('progress.stale')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 

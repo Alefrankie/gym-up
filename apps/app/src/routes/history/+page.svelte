@@ -9,7 +9,6 @@
   import { bodyWeightKg } from '#lib/workout-math';
   import { formatCompactDuration, formatMonthVolume, groupHistoryByMonth } from '#lib/history-month';
   import AppNav from '#lib/components/AppNav.svelte';
-  import SyncBanner from '#lib/components/SyncBanner.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
 
@@ -54,7 +53,6 @@
 
 <main>
   <h1>{t('history.title')}</h1>
-  <SyncBanner />
   {#if stale}<p class="muted">{t('history.stale')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !history && !error}

@@ -36,7 +36,6 @@
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import SupplementsCard from '#lib/components/SupplementsCard.svelte';
-  import SyncBanner from '#lib/components/SyncBanner.svelte';
   import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
@@ -333,7 +332,6 @@
     </section>
   {/if}
 
-  <SyncBanner />
   {#if stale}<p class="muted">{t('common.offline')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 

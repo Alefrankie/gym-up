@@ -34,9 +34,12 @@
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import IconButton from '#lib/components/IconButton.svelte';
   import PastDaySheet from '#lib/components/PastDaySheet.svelte';
-  import ExerciseScreen from '#lib/components/ExerciseScreen.svelte';
+  import Overlay from '#lib/components/Overlay.svelte';
+  import OverflowMenu from '#lib/components/OverflowMenu.svelte';
+  import ExerciseHero from '#lib/components/ExerciseHero.svelte';
+  import RecentSessions from '#lib/components/RecentSessions.svelte';
   import WeekdayPicker from '#lib/components/WeekdayPicker.svelte';
-  import UndoToast from '#lib/components/UndoToast.svelte';
+  import FloatingNotice from '#lib/components/FloatingNotice.svelte';
   import { goto } from '$app/navigation';
   import { startRoutine } from '#lib/offline/start-workout';
 
@@ -360,21 +363,31 @@
 
 {#if openDraft}
   {@const d = openDraft}
-  <ExerciseScreen
-    title={exerciseName(d.exerciseName)}
-    exercise={library.find((x) => x.id === d.exerciseId) ?? { id: d.exerciseId, primaryMuscle: d.muscleGroup, secondaryMuscles: d.secondaryMuscles }}
-    actions={editable
-      ? [
-          { label: t('routine.replaceExercise'), icon: 'swap', onselect: () => replaceFromDetail(d) },
-          { label: t('common.remove'), icon: 'trash', danger: true, onselect: () => removeFromDetail(d) },
-        ]
-      : []}
-    onclose={() => (open = null)}
-  >
+  <Overlay title={exerciseName(d.exerciseName)} hideTitle onclose={() => (open = null)}>
+    {#snippet trailing()}
+      {#if editable}
+        <OverflowMenu
+          items={[
+            { label: t('routine.replaceExercise'), icon: 'swap', onselect: () => replaceFromDetail(d) },
+            { label: t('common.remove'), icon: 'trash', danger: true, onselect: () => removeFromDetail(d) },
+          ]}
+        />
+      {:else}
+        <span></span>
+      {/if}
+    {/snippet}
+    <ExerciseHero
+      inset
+      exercise={library.find((x) => x.id === d.exerciseId) ?? { id: d.exerciseId, primaryMuscle: d.muscleGroup, secondaryMuscles: d.secondaryMuscles }}
+      name={exerciseName(d.exerciseName)}
+    />
     {#if editable}
-      <SetPlanEditor title={t('routine.setsTitle')} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
+      <section class="exercise-settings">
+        <SetPlanEditor title={t('routine.setsTitle')} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
+      </section>
     {/if}
-  </ExerciseScreen>
+    <RecentSessions exerciseId={d.exerciseId} unit={session.user?.weightUnit ?? 'kg'} />
+  </Overlay>
 {/if}
 
 {#if pastDay}
@@ -393,7 +406,15 @@
   />
 {/if}
 {#if removed}
-  <UndoToast message={t('programs.removed', { name: exerciseName(removed.item.exerciseName) })} onundo={undo} ondismiss={() => (removed = null)} />
+  <FloatingNotice
+    placement="bottom"
+    ms={5000}
+    autoDismiss
+    icon="trash"
+    message={t('programs.removed', { name: exerciseName(removed.item.exerciseName) })}
+    actions={[{ label: t('common.undo'), onclick: undo }]}
+    ondismiss={() => (removed = null)}
+  />
 {/if}
 
 <style>
@@ -450,5 +471,11 @@
     gap: 0.4rem;
     margin-top: 0.75rem;
     font-size: var(--t-sm);
+  }
+  .exercise-settings {
+    margin-top: 0.5rem;
+  }
+  .exercise-settings > :global(:first-child) {
+    margin-top: 0;
   }
 </style>

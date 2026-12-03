@@ -7,7 +7,6 @@
   import { session } from '#lib/session';
   import AuthShell from '#lib/components/AuthShell.svelte';
   import AuthError from '#lib/components/AuthError.svelte';
-  import AuthSubmit from '#lib/components/AuthSubmit.svelte';
   import PasswordField from '#lib/components/PasswordField.svelte';
 
   let identifier = $state('');
@@ -62,7 +61,9 @@
   </form>
 
   {#snippet actions()}
-    <AuthSubmit label={t('auth.login')} pendingLabel={t('auth.loggingIn')} {busy} />
+    <button class="primary" type="submit" form="auth" aria-disabled={busy} aria-busy={busy} aria-label={busy ? t('auth.loggingIn') : undefined}>
+      <span class="busy-label">{t('auth.login')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}
+    </button>
     <p class="alt">{t('auth.firstTime')} <a href="/register">{t('auth.register')}</a></p>
   {/snippet}
 </AuthShell>

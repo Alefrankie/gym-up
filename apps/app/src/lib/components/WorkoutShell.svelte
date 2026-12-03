@@ -10,7 +10,6 @@
   import { coachLine } from '#lib/coach/coach.svelte';
   import { coachVoice } from '#lib/coach/voice.svelte';
   import { startWorkoutNotification, cancelWorkoutNotification } from '#lib/notify';
-  import SyncBanner from './SyncBanner.svelte';
 
   let { id, children }: { id: string; children: Snippet } = $props();
 
@@ -65,7 +64,6 @@
 </script>
 
 <main>
-  <SyncBanner />
   {#if view.error}<p class="error" role="alert">{view.error}</p>{/if}
   {#if !view.snap && !view.error}<Skeleton rows={6} />{/if}
   {#if view.snap}{@render children()}{/if}

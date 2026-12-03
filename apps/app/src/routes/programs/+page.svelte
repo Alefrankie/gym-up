@@ -11,7 +11,6 @@
   import Icon from '#lib/components/Icon.svelte';
   import NewProgramSheet from '#lib/components/NewProgramSheet.svelte';
   import ProgramThumb from '#lib/components/ProgramThumb.svelte';
-  import SyncBanner from '#lib/components/SyncBanner.svelte';
 
   let data = $state<ProgramListResponse | null>(null);
   let error = $state<string | null>(null);
@@ -63,7 +62,6 @@
     <h1>{t('nav.train')}</h1>
     <IconButton label={t('programs.new')} onclick={() => (creating = true)} />
   </header>
-  <SyncBanner />
   {#if stale}<p class="muted">{t('programs.stale')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 

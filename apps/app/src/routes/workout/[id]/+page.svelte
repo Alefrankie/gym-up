@@ -17,7 +17,7 @@
   import SortableRows from '#lib/components/SortableRows.svelte';
   import SwipeActions, { revealWidth } from '#lib/components/SwipeActions.svelte';
   import DropTrash, { overTrash } from '#lib/components/DropTrash.svelte';
-  import UndoToast from '#lib/components/UndoToast.svelte';
+  import FloatingNotice from '#lib/components/FloatingNotice.svelte';
   import { localDay, relativeDay } from '#lib/dates';
   import { dateLocale, t } from '#lib/i18n';
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
@@ -442,7 +442,15 @@
 
 {#if removed}
   {#key removed}
-    <UndoToast message={t('programs.removed', { name: exerciseName(removed.ex.exerciseName) })} onundo={undoRemove} ondismiss={() => (removed = null)} />
+    <FloatingNotice
+      placement="bottom"
+      ms={5000}
+      autoDismiss
+      icon="trash"
+      message={t('programs.removed', { name: exerciseName(removed.ex.exerciseName) })}
+      actions={[{ label: t('common.undo'), onclick: undoRemove }]}
+      ondismiss={() => (removed = null)}
+    />
   {/key}
 {/if}
 

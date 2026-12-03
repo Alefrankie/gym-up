@@ -1,5 +1,5 @@
 /**
- * In-app replacement for window.confirm(): one dialog at a time, rendered by ConfirmHost in the root layout.
+ * In-app replacement for window.confirm(): one dialog at a time, rendered by ConfirmDialog in the root layout.
  * Cancel is the default (focused) choice so a stray Enter never confirms a destructive action.
  */
 export type ConfirmRequest = {

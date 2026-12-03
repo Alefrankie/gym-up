@@ -7,7 +7,6 @@
   import { session } from '#lib/session';
   import AuthShell from '#lib/components/AuthShell.svelte';
   import AuthError from '#lib/components/AuthError.svelte';
-  import AuthSubmit from '#lib/components/AuthSubmit.svelte';
   import PasswordField from '#lib/components/PasswordField.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
 
@@ -88,7 +87,9 @@
   </form>
 
   {#snippet actions()}
-    <AuthSubmit label={t('auth.register')} pendingLabel={t('auth.creating')} {busy} />
+    <button class="primary" type="submit" form="auth" aria-disabled={busy} aria-busy={busy} aria-label={busy ? t('auth.creating') : undefined}>
+      <span class="busy-label">{t('auth.register')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}
+    </button>
     <p class="alt">{t('auth.haveAccount')} <a href="/login">{t('auth.login')}</a></p>
   {/snippet}
 </AuthShell>

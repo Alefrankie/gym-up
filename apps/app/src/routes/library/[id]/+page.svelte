@@ -13,7 +13,7 @@
   import { session } from '#lib/session';
   import Icon from '#lib/components/Icon.svelte';
   import RecentSessions from '#lib/components/RecentSessions.svelte';
-  import ExerciseInfo from '#lib/components/ExerciseInfo.svelte';
+  import ExerciseHero from '#lib/components/ExerciseHero.svelte';
 
   const id = $derived(page.params.id ?? '');
   let exercise = $state<LibraryExerciseDto | null>(null);
@@ -55,7 +55,7 @@
   {#if exercise}
     {#if exercise.isArchived}<p class="muted">{t('exercise.archived')}</p>{/if}
 
-    <ExerciseInfo {exercise} name={exerciseName(exercise.name)} />
+    <ExerciseHero inset {exercise} name={exerciseName(exercise.name)} />
     <RecentSessions exerciseId={exercise.id} unit={session.user?.weightUnit ?? 'kg'} />
 
     {#if mine && !exercise.isArchived}

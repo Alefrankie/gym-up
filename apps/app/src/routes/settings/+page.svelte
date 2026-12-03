@@ -12,7 +12,6 @@
   import { session } from '#lib/session';
   import { toDisplay } from '#lib/offline/workout-view.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
-  import SyncBanner from '#lib/components/SyncBanner.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { i18n, t, type LocalePreference } from '#lib/i18n';
   import { appUpdates } from '#lib/updates.svelte';
@@ -137,7 +136,6 @@
 <main>
   <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('settings.title')}</h1>
-  <SyncBanner />
   {#if appUpdates.supported}
   <section class="card">
     <SectionHeader title={t('update.title')} />

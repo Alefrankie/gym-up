@@ -265,6 +265,12 @@ button[aria-busy='true']:disabled {
   opacity: 1;
   cursor: progress;
 }
+button[aria-busy='true']:active {
+  transform: none;
+}
+button.primary[aria-busy='true']:active {
+  background: var(--accent);
+}
 /* The label wrapper keeps the button's icon + text layout. */
 button > .busy-label {
   display: inline-flex;

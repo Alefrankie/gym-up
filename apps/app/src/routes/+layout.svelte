@@ -4,12 +4,28 @@
   import { navigating, page } from '$app/state';
   import { afterNavigate, onNavigate } from '$app/navigation';
   import { sync } from '#lib/offline/sync.svelte';
-  import { htmlLang, i18n, t } from '#lib/i18n';
-  import NudgeToast from '#lib/components/NudgeToast.svelte';
-  import UpdateBanner from '#lib/components/UpdateBanner.svelte';
-  import ConfirmHost from '#lib/components/ConfirmHost.svelte';
+  import { htmlLang, i18n, t, tn } from '#lib/i18n';
+  import { nudge } from '#lib/nudge.svelte';
+  import { appUpdates } from '#lib/updates.svelte';
+  import FloatingNotice from '#lib/components/FloatingNotice.svelte';
+  import ProgressBar from '#lib/components/ProgressBar.svelte';
+  import { confirmState, answerConfirm } from '#lib/confirm.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 
   let { children } = $props();
+
+  // A change that reaches the server within a few seconds is nothing to report: only offline or stuck sends show.
+  let syncStuck = $state(false);
+  $effect(() => {
+    if (sync.pending === 0) {
+      syncStuck = false;
+      return;
+    }
+    const timer = setTimeout(() => (syncStuck = true), 5000);
+    return () => clearTimeout(timer);
+  });
+  const showSync = $derived((sync.pending > 0 && (sync.offline || syncStuck)) || sync.failed.length > 0);
+  const pendingStatus = $derived(sync.offline ? t('sync.offline') : sync.syncing ? t('sync.syncing') : t('sync.pending'));
 
   // Screen changes cross-fade with a slight slide (reversed when going back). Only a change of route animates:
   // a query or hash change on the same screen updates in place. Skipped when the API is missing or motion is reduced.
@@ -45,6 +61,7 @@
   // The sync loop runs for the whole life of the app, whichever screen is open.
   onMount(() => {
     sync.start();
+    void appUpdates.check();
 
     // The Android WebView has its own native offline storage and does not need this worker.
     if (
@@ -69,9 +86,89 @@
 
 {@render children()}
 
-<NudgeToast workout={page.route.id === '/workout/[id]/[exercise]'} />
-<UpdateBanner />
-<ConfirmHost />
+{#if nudge.text}
+  <FloatingNotice
+    placement={page.route.id === '/workout/[id]/[exercise]' ? 'workout' : 'top'}
+    ms={nudge.ms}
+    icon={nudge.kind === 'coach' ? 'bolt' : 'check'}
+    title={nudge.kind === 'coach' ? t('workout.coachNotice') : undefined}
+    message={nudge.text}
+    ondismiss={() => nudge.hide()}
+  />
+{/if}
+
+{#if showSync}
+  <div class="sync-dock">
+    {#if sync.pending > 0 && (sync.offline || syncStuck)}
+      <FloatingNotice
+        placement="stacked"
+        icon="cloud"
+        tone="ember"
+        message="{pendingStatus}: {tn('sync.changesToSend', sync.pending)}"
+        actions={sync.syncing ? [] : [{ label: t('sync.retry'), onclick: () => sync.kick(true) }]}
+      />
+    {/if}
+    {#each sync.failed as item (item.seq)}
+      <FloatingNotice
+        placement="stacked"
+        icon="alert"
+        tone="danger"
+        role="alert"
+        message={t('sync.failed', { error: item.error })}
+        actions={[
+          { label: t('sync.retry'), onclick: () => sync.retry(item.seq) },
+          { label: t('sync.discard'), onclick: () => sync.discard(item.seq), variant: 'ghost' },
+        ]}
+      />
+    {/each}
+  </div>
+{/if}
+
+{#if appUpdates.supported && appUpdates.available && !appUpdates.dismissed}
+  <FloatingNotice
+    placement="update"
+    icon="up"
+    label={t('update.title')}
+    title={t('update.title')}
+    message={t('update.description', { version: appUpdates.available.version })}
+    actionsLayout="stacked"
+    actions={appUpdates.downloading
+      ? []
+      : [
+          { label: t('update.install'), onclick: () => appUpdates.install(), variant: 'primary' },
+          { label: t('update.dismiss'), onclick: () => appUpdates.dismiss(), variant: 'ghost' },
+        ]}
+    ondismiss={appUpdates.downloading ? undefined : () => appUpdates.dismiss()}
+  >
+    {#if appUpdates.available.releaseNotes}
+      <p class="update-detail update-notes">{t('update.notes')}: {appUpdates.available.releaseNotes}</p>
+    {/if}
+    {#if appUpdates.downloading}
+      <p class="update-detail update-progress" aria-live="polite">
+        {appUpdates.progressPercent === null
+          ? t('update.downloading')
+          : t('update.progress', { percent: appUpdates.progressPercent })}
+      </p>
+      <ProgressBar value={appUpdates.progressPercent} />
+    {/if}
+    {#if appUpdates.permissionRequired}
+      <p class="update-detail">{t('update.permission')}</p>
+    {/if}
+    {#if appUpdates.error}<p class="update-detail error" role="alert">{appUpdates.errorDetail || t('update.downloadError')}</p>{/if}
+  </FloatingNotice>
+{/if}
+{#if confirmState.current}
+  {@const req = confirmState.current}
+  {#key req}
+    <ConfirmDialog
+      title={req.title ?? t('common.confirmTitle')}
+      message={req.message}
+      confirmLabel={req.confirmLabel ?? t('common.confirm')}
+      danger={req.danger ?? true}
+      onanswer={answerConfirm}
+    />
+  {/key}
+{/if}
 
 <style>
   .nav-progress {
@@ -97,5 +194,30 @@
       animation: none;
       transform: scaleX(0.6);
     }
+  }
+  .sync-dock {
+    position: fixed;
+    inset-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+    z-index: 50;
+    max-width: 26rem;
+    margin: 0 auto;
+    display: grid;
+    gap: 0.4rem;
+    pointer-events: none;
+  }
+  .sync-dock > :global(*) {
+    pointer-events: auto;
+  }
+  .update-detail {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  .update-notes {
+    color: var(--text);
+  }
+  .update-progress {
+    margin-bottom: 0.25rem;
   }
 </style>
