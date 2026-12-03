@@ -95,7 +95,8 @@
             >
               {#each g.pulse as d (d.day)}
                 <i
-                  class="p-bar {d.kind}"
+                  class="p-bar"
+                  data-kind={d.kind}
                   style:height={d.pct ? `${d.pct}%` : undefined}
                   title={`${d.day} ${g.shortMonth}${d.volume > 0 ? ` · ${Math.round(d.volume).toLocaleString(dateLocale())} kg` : ''}`}
                 ></i>
@@ -141,8 +142,10 @@
 <style>
   .month {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     margin-top: 1rem;
+    min-width: 0;
   }
   .month + .month {
     margin-top: 1.5rem;
@@ -151,7 +154,9 @@
   /* Month pulse hero card (DR-0037 warm charcoal + accent radial glow) */
   .m-hero {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.65rem;
+    min-width: 0;
     padding: 0.9rem 0.95rem;
     border-radius: var(--radius-card);
     background:
@@ -164,6 +169,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    min-width: 0;
   }
   .lab {
     margin: 0;
@@ -189,6 +195,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     flex-wrap: wrap;
+    min-width: 0;
   }
   .mh-big {
     font-size: 1.875rem;
@@ -210,29 +217,33 @@
 
   .pulse-wrap {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
+    min-width: 0;
   }
   .pulse {
     height: 34px;
+    min-width: 0;
     display: grid;
-    grid-template-columns: repeat(var(--days, 30), 1fr);
+    grid-template-columns: repeat(var(--days, 30), minmax(0, 1fr));
     align-items: end;
     gap: 3px;
     padding-top: 4px;
   }
   .p-bar {
     display: block;
+    min-width: 0;
     height: 18%;
     border-radius: 99px;
     background: var(--surface-hi);
   }
-  .p-bar.done {
+  .p-bar[data-kind='done'] {
     background: var(--done-edge);
   }
-  .p-bar.latest {
+  .p-bar[data-kind='latest'] {
     background: var(--accent);
   }
-  .p-bar.peak {
+  .p-bar[data-kind='peak'] {
     background: var(--ember);
     box-shadow: 0 0 8px rgb(255 190 92 / 0.45);
   }
@@ -241,19 +252,30 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    min-width: 0;
     font-size: 0.7rem;
     color: var(--faint);
   }
+  .pulse-cap > span:first-child,
+  .pulse-cap > span:last-child {
+    flex: none;
+    white-space: nowrap;
+  }
   .peak-cap {
+    min-width: 0;
     color: var(--ember);
     font-weight: 500;
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Grouped workout list container (DR-0037 inset-grouped surface) */
   .glist {
     margin: 0;
     padding: 0;
+    min-width: 0;
     list-style: none;
     border-radius: var(--radius-card);
     background: var(--surface);
