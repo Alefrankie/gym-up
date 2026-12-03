@@ -132,6 +132,9 @@ export const pt: Record<keyof typeof es, string> = {
   'history.startToday': 'Começa o de hoje',
   'history.prev': 'Anterior',
   'history.next': 'Seguinte',
+  'history.peak': 'Pico',
+  'history.peakSummary': 'Pico: {volume} kg ({date})',
+  'history.pulseLabel': 'Atividade de {month}: {trained} dias treinados',
 
   'nutrition.needsConnection': 'Esta função precisa de ligação à internet.',
   'nutrition.aiDisabled': 'A análise com IA ainda não está ativa. Podes adicionar a refeição à mão.',

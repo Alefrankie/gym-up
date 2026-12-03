@@ -131,6 +131,9 @@ export const es = {
   'history.startToday': 'Empieza el de hoy',
   'history.prev': 'Anterior',
   'history.next': 'Siguiente',
+  'history.peak': 'Pico',
+  'history.peakSummary': 'Pico: {volume} kg ({date})',
+  'history.pulseLabel': 'Actividad de {month}: {trained} días entrenados',
 
   'nutrition.needsConnection': 'Esta función necesita conexión a internet.',
   'nutrition.aiDisabled': 'El análisis con IA todavía no está activado. Puedes agregar la comida a mano.',
@@ -570,6 +573,9 @@ export const en: Record<keyof typeof es, string> = {
   'history.startToday': "Start today's",
   'history.prev': 'Previous',
   'history.next': 'Next',
+  'history.peak': 'Peak',
+  'history.peakSummary': 'Peak: {volume} kg ({date})',
+  'history.pulseLabel': '{month} activity: {trained} days trained',
 
   'nutrition.needsConnection': 'This needs an internet connection.',
   'nutrition.aiDisabled': "AI analysis isn't enabled yet. You can add the meal by hand.",
