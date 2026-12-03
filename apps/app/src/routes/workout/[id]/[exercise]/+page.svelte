@@ -89,9 +89,7 @@
   async function addSet(type: SetType) {
     adding = false;
     if (!ex) return;
-    await view.addSet(ex);
-    const nums = view.setNumbers(ex);
-    if (type !== 'normal') await view.retype(ex.exerciseId, nums[nums.length - 1]!, type);
+    await view.addSet(ex, type);
   }
 
   function go(delta: number) {

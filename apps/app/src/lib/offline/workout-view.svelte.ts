@@ -514,6 +514,14 @@ export class WorkoutView {
     });
   }
 
+  /** Warm-ups always come first, in order; working sets keep their order after them. */
+  #groupedOrder(ex: RoutineExerciseDto, nums = this.setNumbers(ex)): number[] {
+    return [
+      ...nums.filter((k) => this.row(ex.exerciseId, k)?.type === 'warmup'),
+      ...nums.filter((k) => this.row(ex.exerciseId, k)?.type !== 'warmup'),
+    ];
+  }
+
   /** Marks a set as warm-up, drop set, to failure or normal; a completed set is re-sent. */
   async retype(exerciseId: string, setNumber: number, type: SetType) {
     const r = this.snap?.rows[rowKey(exerciseId, setNumber)];
@@ -526,6 +534,17 @@ export class WorkoutView {
       r.drops = undefined;
     }
     r.type = type;
+    const ex = this.snap?.exercises.find((e) => e.exerciseId === exerciseId);
+    if (ex) {
+      const nums = this.setNumbers(ex);
+      const order = this.#groupedOrder(ex, nums);
+      if (order.some((k, i) => k !== nums[i])) {
+        r.awaitingHistory = false;
+        if (!r.completed) restTimer.stopNag();
+        await this.reorderSets(ex, order);
+        return;
+      }
+    }
     await this.edited(exerciseId, setNumber);
   }
 
@@ -614,13 +633,20 @@ export class WorkoutView {
     return { weight: toDisplay(set?.weight ?? ex.last.weight, this.snap.unit), reps: set?.reps ?? ex.last.reps };
   }
 
-  /** Adds one more set to an exercise, copying the previous set's reps and weight. */
-  async addSet(ex: RoutineExerciseDto) {
+  /** Adds one more set to an exercise, copying the previous set's reps and weight (warm-ups copy the last warm-up and sit before working sets). */
+  async addSet(ex: RoutineExerciseDto, type: SetType = 'normal') {
     const snap = this.snap;
     if (!snap) return;
     const nums = this.setNumbers(ex);
     const n = (nums[nums.length - 1] ?? 0) + 1;
-    const prev = snap.rows[rowKey(ex.exerciseId, n - 1)];
+    const lastWarmup =
+      type === 'warmup'
+        ? [...nums]
+            .reverse()
+            .map((k) => snap.rows[rowKey(ex.exerciseId, k)])
+            .find((row) => row?.type === 'warmup')
+        : undefined;
+    const source = lastWarmup ?? snap.rows[rowKey(ex.exerciseId, n - 1)];
     // Same rule as a row created with the exercise: on a bodyweight lift the box is the added
     // weight, so only a load the routine states for this set is carried in, never the set before.
     const planned = ex.sets?.[n - 1]?.weight;
@@ -628,13 +654,22 @@ export class WorkoutView {
       ? planned !== undefined
         ? toDisplay(planned, snap.unit)
         : 0
-      : (prev?.weight ?? 0);
+      : (source?.weight ?? 0);
     snap.rows[rowKey(ex.exerciseId, n)] = {
       id: crypto.randomUUID(),
-      reps: prev?.reps ?? ex.targetReps,
+      reps: source?.reps ?? ex.targetReps,
       weight,
       completed: false,
+      ...(type !== 'normal' ? { type } : {}),
     };
+    if (type === 'warmup') {
+      const nextNums = [...nums, n];
+      const order = this.#groupedOrder(ex, nextNums);
+      if (order.some((k, i) => k !== nextNums[i])) {
+        await this.reorderSets(ex, order);
+        return;
+      }
+    }
     await saveSnapshot(snap);
   }
 
