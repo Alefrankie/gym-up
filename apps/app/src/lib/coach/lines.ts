@@ -1,5 +1,6 @@
 import type { CoachTone } from '@gym-up/contracts';
 import { WORKOUT_LINES, type WorkoutEvent } from './lines-workout';
+import { PT_LINES } from './lines-pt';
 
 /**
  * Everything the Coach says, hand-written per tone, language and moment. Nothing is generated live.
@@ -20,7 +21,7 @@ export type AppEvent = 'home' | 'weightDrop' | 'restLong' | 'leftApp';
 export type CoachEvent = AppEvent | WorkoutEvent;
 export const COACH_EVENTS: readonly CoachEvent[] = ['home', 'weightDrop', 'restLong', 'setDone', 'setDrop', 'progressUp', 'pr', 'restHalf', 'restEnd', 'finish'];
 
-export type CoachLocale = 'es' | 'en';
+export type CoachLocale = 'es' | 'en' | 'pt';
 export type TimeOfDay = 'morning' | 'afternoon' | 'night';
 export type Line = string | { text: string; time: TimeOfDay };
 
@@ -569,10 +570,11 @@ const APP_LINES: Catalog<AppEvent> = {
 export const LINES = Object.fromEntries(
   (Object.keys(APP_LINES) as CoachTone[]).map((tone) => [
     tone,
-    Object.fromEntries(
-      (['es', 'en'] as const)
+    Object.fromEntries([
+      ...(['es', 'en'] as const)
         .filter((l) => APP_LINES[tone][l] || WORKOUT_LINES[tone][l])
         .map((l) => [l, { ...APP_LINES[tone][l]!, ...WORKOUT_LINES[tone][l]! }]),
-    ),
+      ['pt', PT_LINES[tone]],
+    ]),
   ]),
 ) as Catalog<CoachEvent>;

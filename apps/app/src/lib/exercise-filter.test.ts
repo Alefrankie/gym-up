@@ -40,6 +40,16 @@ describe('exercise search', () => {
     expect(names('rumano')).toEqual(['Romanian Deadlift']);
   });
 
+  it('finds exercises by their Portuguese (pt-PT) name, muscles and equipment', () => {
+    expect(names('agachamento')).toEqual(expect.arrayContaining(['Squat', 'Bulgarian Squat']));
+    expect(names('agachamento búlgaro')[0]).toBe('Bulgarian Squat');
+    expect(names('supino')[0]).toBe('Bench Press');
+    expect(names('flexões')).toEqual(['Push Up']);
+    expect(names('puxada')).toEqual(['Lat Pulldown']);
+    expect(names('peso morto romeno')).toEqual(['Romanian Deadlift']);
+    expect(names('peito halteres')).toEqual(['Dumbbell Bench Press']);
+  });
+
   it('ignores accents and case', () => {
     expect(names('SENTADILLA BÚLGARA')[0]).toBe('Bulgarian Squat');
     expect(names('jalón')).toEqual(['Lat Pulldown']);

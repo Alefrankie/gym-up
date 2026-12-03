@@ -4,9 +4,14 @@ import { routineForDate, weekdayOf } from './weekday-routine';
 const r = (name: string, n = 1) => ({ name, exercises: Array.from({ length: n }) });
 
 describe('weekday routines', () => {
-  it('reads the weekday at the start of a name, in English or Spanish', () => {
+  it('reads the weekday at the start of a name, in English, Spanish or Portuguese', () => {
     expect(weekdayOf('Friday')).toBe(5);
     expect(weekdayOf('Miércoles, espalda')).toBe(3);
+    expect(weekdayOf('Segunda-feira, peito')).toBe(1);
+    expect(weekdayOf('Terça, costas')).toBe(2);
+    expect(weekdayOf('Quarta-feira')).toBe(3);
+    expect(weekdayOf('Quinta, pernas')).toBe(4);
+    expect(weekdayOf('Sexta-feira')).toBe(5);
     expect(weekdayOf('Día 1')).toBeNull();
   });
 

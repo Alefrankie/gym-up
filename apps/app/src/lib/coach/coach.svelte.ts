@@ -1,4 +1,4 @@
-import { exerciseNameEs } from '@gym-up/contracts';
+import { exerciseNameFor } from '@gym-up/contracts';
 import { i18n } from '#lib/i18n';
 import { nudge } from '#lib/nudge.svelte';
 import { session } from '#lib/session';
@@ -39,10 +39,10 @@ export function coachLine(event: CoachEvent, vars: CoachVars = {}): PickedLine |
   // Lines added or edited in the voice studio join the catalog as soon as they arrive (cached for offline).
   void coachCatalog.load();
   const tone = session.user?.coachTone ?? 'normal';
-  const locale = tone === 'gymrat' ? 'es' : i18n.locale;
+  const locale = tone === 'gymrat' && i18n.locale === 'en' ? 'es' : i18n.locale;
   const first = session.user?.displayName.split(' ')[0];
   const filled: CoachVars = { ...(first ? { name: first } : {}), ...vars };
-  if (typeof vars.exercise === 'string') filled.exercise = (locale === 'es' && exerciseNameEs(vars.exercise)) || vars.exercise;
+  if (typeof vars.exercise === 'string') filled.exercise = exerciseNameFor(vars.exercise, locale);
   const line = pickLine(event, {
     tone,
     addressForm: session.user?.addressForm ?? 'm',

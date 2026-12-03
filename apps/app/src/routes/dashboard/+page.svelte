@@ -46,7 +46,7 @@
   import type { PickedLine } from '#lib/coach/pick';
   import { localDay } from '#lib/dates';
   import { routineForDate } from '#lib/weekday-routine';
-  import { dateLocale, t, tn } from '#lib/i18n';
+  import { dateLocale, i18n, t, tn } from '#lib/i18n';
 
   let today = $state<TodayWorkoutResponse | null>(null);
   // The day picked on the week strip to log a workout for.
@@ -87,7 +87,7 @@
 
   function answerVoice(on: boolean) {
     coachVoice.set(on);
-    if (on) coachVoice.prewarm();
+    if (on) coachVoice.prewarm(i18n.locale);
     // Only on the tap: a sample so the user hears what they turned on.
     if (on) speakSample(quote);
   }
@@ -287,7 +287,7 @@
   function nextLine(next: { name: string; weekday: number }, key: 'home.nextOn' | 'home.doneNext', sameKey: 'home.nextOnSame' | 'home.doneNextSame') {
     const day = weekdayName(next.weekday);
     // Routines are often named after a weekday in either language ("Monday" with the app in Spanish).
-    const names = ['en-US', 'es-ES'].map((l) => new Date(Date.UTC(2024, 0, 1 + ((next.weekday + 6) % 7))).toLocaleDateString(l, { weekday: 'long', timeZone: 'UTC' }).toLowerCase());
+    const names = ['en-US', 'es-ES', 'pt-PT'].flatMap((l) => { const n = new Date(Date.UTC(2024, 0, 1 + ((next.weekday + 6) % 7))).toLocaleDateString(l, { weekday: 'long', timeZone: 'UTC' }).toLowerCase(); return n.endsWith('-feira') ? [n, n.replace(/-feira$/, '')] : [n]; });
     const same = [day.toLowerCase(), ...names].includes(next.name.trim().toLowerCase());
     return same ? t(sameKey, { day }) : t(key, { name: next.name, day });
   }

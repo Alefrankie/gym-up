@@ -7,7 +7,7 @@ export type CoachVars = Partial<Record<'exercise' | 'weight' | 'reps' | 'prevWei
 export interface PickOptions {
   tone: CoachTone;
   addressForm: AddressForm;
-  /** App language. `gymrat` always speaks Spanish. */
+  /** App language. `gymrat` speaks Spanish and Portuguese (in English it falls back to Spanish). */
   locale: CoachLocale;
   vars?: CoachVars;
   now?: Date;
@@ -59,11 +59,11 @@ function eligible(l: Line, vars: CoachVars, time: TimeOfDay): boolean {
 
 /**
  * Where to look for a line, in order: the chosen tone in the app language, then `normal`, then Spanish.
- * `gymrat` only exists in Spanish, so it never falls back to English.
+ * `gymrat` exists in Spanish and European Portuguese, so English falls back to Spanish.
  */
 export function lookupChain(tone: CoachTone, locale: CoachLocale): [CoachTone, CoachLocale][] {
   const chain: [CoachTone, CoachLocale][] =
-    tone === 'gymrat' ? [['gymrat', 'es']] : [[tone, locale]];
+    tone === 'gymrat' ? [['gymrat', locale === 'en' ? 'es' : locale]] : [[tone, locale]];
   chain.push(['normal', locale], ['normal', 'es']);
   return chain;
 }

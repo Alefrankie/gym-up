@@ -6,10 +6,16 @@ import { pickLine, setCatalogExtras } from './pick';
 describe('studio lines', () => {
   const lines = studioLines();
 
-  it('lists every line without values, Spanish first, with gender words already chosen', () => {
-    expect(lines.length).toBeGreaterThan(1000);
+  it('lists every line without values, Spanish then Portuguese then English, with gender words already chosen', () => {
+    expect(lines.length).toBeGreaterThan(1500);
+    const firstPt = lines.findIndex((l) => l.locale === 'pt');
     const firstEn = lines.findIndex((l) => l.locale === 'en');
+    expect(firstPt).toBeGreaterThan(0);
+    expect(firstEn).toBeGreaterThan(firstPt);
+    expect(lines.slice(0, firstPt).every((l) => l.locale === 'es')).toBe(true);
+    expect(lines.slice(firstPt, firstEn).every((l) => l.locale === 'pt')).toBe(true);
     expect(lines.slice(firstEn).every((l) => l.locale === 'en')).toBe(true);
+    expect(lines.some((l) => l.locale === 'pt' && l.tone === 'gymrat')).toBe(true);
     for (const l of lines) expect(/[{}|]/.test(l.text), l.text).toBe(false);
   });
 

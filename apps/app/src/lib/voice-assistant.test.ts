@@ -31,6 +31,28 @@ describe('spelled-out numbers (Vosk output)', () => {
     });
   });
 
+  it('reads Portuguese (pt-PT) spelled-out numbers, decimals and halves', () => {
+    expect(parseWorkoutVoiceCommand('fiz dez repetições com oitenta quilos')).toEqual({
+      type: 'log-set',
+      reps: 10,
+      weight: 80,
+      weightUnit: 'kg',
+    });
+    expect(parseWorkoutVoiceCommand('série dois fiz oito reps com trinta e dois vírgula cinco quilos')).toEqual({
+      type: 'log-set',
+      setNumber: 2,
+      reps: 8,
+      weight: 32.5,
+      weightUnit: 'kg',
+    });
+    expect(parseWorkoutVoiceCommand('fiz doze repetições com cento e vinte e meio quilos')).toEqual({
+      type: 'log-set',
+      reps: 12,
+      weight: 120.5,
+      weightUnit: 'kg',
+    });
+  });
+
   it('accepts the mishearings recorded on the phone ("se dio", "y si", "como")', () => {
     expect(parseWorkoutVoiceCommand('se dio una y se ocho repeticiones con 32.5 kilos')).toEqual({
       type: 'log-set',
@@ -91,6 +113,8 @@ describe('parseWorkoutVoiceCommand', () => {
     expect(parseWorkoutVoiceCommand('Terminé este ejercicio')).toEqual({ type: 'next-exercise' });
     expect(parseWorkoutVoiceCommand('Siguiente ejercicio')).toEqual({ type: 'next-exercise' });
     expect(parseWorkoutVoiceCommand('Ya terminé este ejercicio, vamos con el siguiente')).toEqual({ type: 'next-exercise' });
+    expect(parseWorkoutVoiceCommand('Próximo exercício')).toEqual({ type: 'next-exercise' });
+    expect(parseWorkoutVoiceCommand('Terminei este exercício, passa para o seguinte')).toEqual({ type: 'next-exercise' });
   });
 
   it('captures a supplement name without making an unsafe guess', () => {
@@ -102,12 +126,17 @@ describe('parseWorkoutVoiceCommand', () => {
       type: 'mark-supplement',
       query: '',
     });
+    expect(parseWorkoutVoiceCommand('Já tomei a creatina de hoje')).toEqual({
+      type: 'mark-supplement',
+      query: 'creatina',
+    });
   });
 
   it('does not infer an action from unrelated or incomplete speech', () => {
     expect(parseWorkoutVoiceCommand('sube el peso la próxima vez')).toBeNull();
     expect(parseWorkoutVoiceCommand('hice unas cuantas')).toBeNull();
     expect(parseWorkoutVoiceCommand('una serie mas')).toBeNull();
+    expect(parseWorkoutVoiceCommand('uma série mais')).toBeNull();
   });
 });
 
@@ -133,6 +162,8 @@ describe('exercise names by voice', () => {
     expect(parseWorkoutVoiceCommand('cambia a la sentadilla búlgara')).toEqual({ type: 'go-to-exercise', query: 'sentadilla bulgara' });
     expect(parseWorkoutVoiceCommand('Ahora toca jalón al pecho.')).toEqual({ type: 'go-to-exercise', query: 'jalon al pecho' });
     expect(parseWorkoutVoiceCommand('vamos con el siguiente')).toEqual({ type: 'next-exercise' });
+    expect(parseWorkoutVoiceCommand('Ir para o supino')).toEqual({ type: 'go-to-exercise', query: 'supino' });
+    expect(parseWorkoutVoiceCommand('Muda para o agachamento búlgaro')).toEqual({ type: 'go-to-exercise', query: 'agachamento bulgaro' });
   });
 
   it('parses the exercise named with a set', () => {
@@ -143,11 +174,18 @@ describe('exercise names by voice', () => {
       weightUnit: 'kg',
       exercise: 'press de banca',
     });
+    expect(parseWorkoutVoiceCommand('Fiz 10 repetições de supino com 60 quilos')).toEqual({
+      type: 'log-set',
+      reps: 10,
+      weight: 60,
+      weightUnit: 'kg',
+      exercise: 'supino',
+    });
     expect(parseWorkoutVoiceCommand('doce reps en sentadilla')).toEqual({ type: 'log-set', reps: 12, exercise: 'sentadilla' });
     expect(parseWorkoutVoiceCommand('Hice 10 repeticiones con 80 kilos')).not.toHaveProperty('exercise');
   });
 
-  it('matches Spanish names, aliases and English names', () => {
+  it('matches Spanish, Portuguese and English names and aliases', () => {
     expect(pick('press de banca')).toBe('Bench Press');
     expect(pick('press militar')).toBe('Shoulder Press');
     expect(pick('jalón al pecho')).toBe('Lat Pulldown');
@@ -156,6 +194,10 @@ describe('exercise names by voice', () => {
     expect(pick('hip thrust')).toBe('Hip Thrust');
     expect(pick('bench press')).toBe('Bench Press');
     expect(pick('my custom thing')).toBe('My Custom Thing');
+    expect(pick('supino')).toBe('Bench Press');
+    expect(pick('agachamento búlgaro')).toBe('Bulgarian Squat');
+    expect(pick('peso morto romeno')).toBe('Romanian Deadlift');
+    expect(pick('puxada alta')).toBe('Lat Pulldown');
   });
 
   it('tolerates speech-to-text slips', () => {

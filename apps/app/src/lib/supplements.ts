@@ -3,6 +3,7 @@ import { cachedGet, updateCached } from '#lib/offline/cache';
 import { sync } from '#lib/offline/sync.svelte';
 import { cancelCreatineReminder, scheduleCreatineReminder } from '#lib/notify';
 import { localDay } from '#lib/dates';
+import { i18n } from '#lib/i18n';
 import { writable } from 'svelte/store';
 import type { Command } from '#lib/offline/outbox';
 
@@ -11,7 +12,7 @@ export { localDay } from '#lib/dates';
 export const supplementsPath = (day: string) => `/supplements?day=${day}`;
 export const CREATINE_REMINDER_KEY = 'gym-up:creatine-reminder';
 export const creatineReminderError = writable(false);
-/** Day and taken-today flag of the last successful schedule; cleared whenever the reminder is turned off. */
+/** Day, taken-today flag, and locale of the last successful schedule; cleared whenever the reminder is turned off. */
 export const REMINDER_SIGNATURE_KEY = 'gym-up:creatine-reminder-signature';
 type SupplementMark = Extract<Command, { type: 'mark-supplement' }>;
 const activeLoads = new Set<Map<string, SupplementMark>>();
@@ -33,9 +34,9 @@ async function refreshCreatineReminder(response: SupplementListResponse): Promis
     return;
   }
   // Rescheduling cancels and recreates hundreds of alarms over the native bridge, which stalls the screen.
-  // The schedule only depends on the day and whether today's dose is in, so skip it when neither changed.
+  // The schedule depends on the day, whether today's dose is in, and the UI language, so skip when none changed.
   const takenToday = creatine.days.includes(localDay());
-  const signature = `${localDay()}:${takenToday}`;
+  const signature = `${localDay()}:${takenToday}:${i18n.locale}`;
   if (localStorage.getItem(REMINDER_SIGNATURE_KEY) === signature) return;
   const scheduled = await scheduleCreatineReminder(takenToday);
   if (scheduled) localStorage.setItem(REMINDER_SIGNATURE_KEY, signature);

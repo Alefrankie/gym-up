@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_OPTIONS, chooseBackend, parseVoiceId, toDownload } from './voice.svelte';
+import { CLOUD_OPTIONS, SAMPLE_LINES, chooseBackend, coachVoice, parseVoiceId, toDownload } from './voice.svelte';
 
 describe('chooseBackend', () => {
   it('uses Android TextToSpeech in the app, where the WebView has no speechSynthesis', () => {
@@ -49,5 +49,16 @@ describe('parseVoiceId', () => {
 
   it('offers the four male cloud voices to compare', () => {
     expect(CLOUD_OPTIONS.map((o) => o.name)).toEqual(['sirio', 'javier', 'nestor', 'alvaro']);
+  });
+});
+
+describe('Portuguese voice options', () => {
+  it('has a pt-PT sample line and omits cloud voices when locale is pt', async () => {
+    expect(SAMPLE_LINES.pt).toMatch(/descanso/i);
+    const esOptions = await coachVoice.options('es');
+    const ptOptions = await coachVoice.options('pt');
+    expect(esOptions.some((o) => o.kind === 'cloud')).toBe(true);
+    expect(ptOptions.some((o) => o.kind === 'cloud')).toBe(false);
+    expect(ptOptions.some((o) => o.kind === 'auto')).toBe(true);
   });
 });

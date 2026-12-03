@@ -53,7 +53,7 @@ export const studioCustomLineSchema = z.object({
   groupId: z.string(),
   form: z.enum(['m', 'f']).nullable(),
   tone: z.enum(['flower', 'normal', 'gymrat']),
-  locale: z.enum(['es', 'en']),
+  locale: z.enum(['es', 'en', 'pt']),
   event: z.enum(COACH_EVENT_NAMES),
   text: z.string(),
   status: z.enum(['approved', 'pending']),
@@ -99,12 +99,15 @@ const lineText = z.string().trim().min(1).max(COACH_LINE_MAX_CHARS);
 export const studioCustomLineRequestSchema = z
   .object({
     tone: z.enum(['flower', 'normal', 'gymrat']),
-    locale: z.enum(['es', 'en']),
+    locale: z.enum(['es', 'en', 'pt']),
     event: z.enum(COACH_EVENT_NAMES),
     textM: lineText,
     textF: lineText.nullable().optional(),
   })
-  .refine((v) => v.tone !== 'gymrat' || v.locale === 'es', { message: 'gymrat only speaks Spanish', path: ['locale'] });
+  .refine((v) => v.tone !== 'gymrat' || v.locale === 'es' || v.locale === 'pt', {
+    message: 'gymrat only speaks Spanish or Portuguese',
+    path: ['locale'],
+  });
 export type StudioCustomLineRequest = z.infer<typeof studioCustomLineRequestSchema>;
 
 /** New text for a line. For a built-in line, its original rendering and where it belongs. */
@@ -112,7 +115,7 @@ export const studioLineTextRequestSchema = z.object({
   text: lineText,
   originalText: z.string().trim().min(1).max(400).optional(),
   tone: z.enum(['flower', 'normal', 'gymrat']).optional(),
-  locale: z.enum(['es', 'en']).optional(),
+  locale: z.enum(['es', 'en', 'pt']).optional(),
   event: z.enum(COACH_EVENT_NAMES).optional(),
   form: z.enum(['m', 'f']).nullable().optional(),
 });

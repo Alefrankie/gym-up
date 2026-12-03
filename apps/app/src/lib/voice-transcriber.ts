@@ -1,3 +1,5 @@
+import { i18n, type Locale } from '#lib/i18n';
+
 type ProgressInfo = { status: string; file?: string; progress?: number };
 
 type ProgressListener = (info: ProgressInfo) => void;
@@ -14,7 +16,6 @@ async function getRecognizer(onProgress?: ProgressListener) {
     const listener: { current?: ProgressListener } = {};
     const stt = new SpeechToText({
       model: 'onnx-community/whisper-base',
-      language: 'es',
       device: 'auto',
       onProgress: (info: ProgressInfo) => listener.current?.(info),
     });
@@ -25,11 +26,16 @@ async function getRecognizer(onProgress?: ProgressListener) {
 }
 
 /** Loads RunOnWeb only after the user requests dictation; audio inference stays on device. */
-export async function transcribeWorkoutAudio(blob: Blob, onProgress?: ProgressListener, signal?: AbortSignal): Promise<string> {
+export async function transcribeWorkoutAudio(
+  blob: Blob,
+  onProgress?: ProgressListener,
+  signal?: AbortSignal,
+  language: Locale = i18n.locale,
+): Promise<string> {
   const recognizer = await getRecognizer(onProgress);
   if (signal?.aborted) throw new DOMException('Prueba cancelada.', 'AbortError');
   try {
-    const result = await recognizer.stt.transcribe(blob, { task: 'transcribe', language: 'es' });
+    const result = await recognizer.stt.transcribe(blob, { task: 'transcribe', language });
     if (signal?.aborted) throw new DOMException('Prueba cancelada.', 'AbortError');
     return result.text.trim();
   } catch (error) {

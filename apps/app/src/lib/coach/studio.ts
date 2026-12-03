@@ -21,13 +21,13 @@ const GENDER = /\{[^{}|]*\|[^{}|]*\}/;
 
 /**
  * Every line the Coach can say without filling in a name, weight or exercise, rendered once per address form when
- * the form changes the words. Spanish first, then by tone and event. Lines with values are left to the phone or cloud
- * voice: they cannot be recorded ahead.
+ * the form changes the words. Spanish first, then Portuguese and English, by tone and event. Lines with values are
+ * left to the phone or cloud voice: they cannot be recorded ahead.
  */
 export function studioLines(): StudioLine[] {
   const out: StudioLine[] = [];
   const seen = new Set<string>();
-  for (const locale of ['es', 'en'] as const) {
+  for (const locale of ['es', 'pt', 'en'] as const) {
     for (const tone of TONES) {
       for (const event of COACH_EVENTS) {
         for (const l of LINES[tone][locale]?.[event] ?? []) {

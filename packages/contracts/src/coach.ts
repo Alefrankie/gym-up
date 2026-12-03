@@ -21,7 +21,7 @@ export const coachRecordingIdSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
 export const coachRecordingMetaSchema = z.object({
   tone: z.enum(['flower', 'normal', 'gymrat']),
-  locale: z.enum(['es', 'en']),
+  locale: z.enum(['es', 'en', 'pt']),
   event: z.string().min(1).max(40),
   /** The address form this rendering is for, or null when the line reads the same for everyone. */
   form: z.enum(['m', 'f']).nullable(),

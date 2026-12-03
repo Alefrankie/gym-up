@@ -92,9 +92,12 @@ describe('added lines', () => {
     expect((await add({ textM: 'Estás gordo, muévete' })).status).toBe(400);
     expect((await add({ textM: '¡Coño, a entrenar!' })).status).toBe(400);
     expect((await add({ tone: 'gymrat', textM: '¡Coño, a entrenar!' })).status).toBe(201);
+    expect((await add({ tone: 'normal', locale: 'pt', textM: 'Bora lá, caralho!' })).status).toBe(400);
+    expect((await add({ tone: 'gymrat', locale: 'pt', textM: 'Bora lá, caralho!' })).status).toBe(201);
     expect((await add({ tone: 'gymrat', locale: 'en', textM: 'Lift it!' })).status).toBe(400);
     expect((await add({ textM: 'Hola {name}' })).status).toBe(400);
     expect((await add({ textM: 'Sigue aunque duela' })).status).toBe(400);
+    expect((await add({ locale: 'pt', textM: 'Continua mesmo que doa' })).status).toBe(400);
     expect((await add({ event: 'nope', textM: 'Hola' })).status).toBe(400);
   });
 

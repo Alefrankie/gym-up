@@ -57,8 +57,14 @@ export interface VoiceOption {
 /** Cloud voices by name, in the order the user compares them. */
 export const CLOUD_OPTIONS: VoiceOption[] = COACH_CLOUD_VOICES.map((id) => ({ id, kind: 'cloud', name: id.slice(id.indexOf(':') + 1) }));
 
-/** The same line for every option, so they can be compared by ear. */
-export const SAMPLE_LINE = '¡Épale! Se acabó el descanso. Dale que vamos, una serie más.';
+/** The same line per language for every option, so they can be compared by ear. */
+export const SAMPLE_LINES: Record<CoachLocale, string> = {
+  es: '¡Épale! Se acabó el descanso. Dale que vamos, una serie más.',
+  en: 'Rest is over. Let us go, one more set.',
+  pt: 'Acabou o descanso. Bora lá, mais uma série.',
+};
+
+export const SAMPLE_LINE = SAMPLE_LINES.es;
 
 export interface SpeakResult {
   ok: boolean;
@@ -162,6 +168,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 type Tts = InstanceType<typeof import('runonweb/tts')['TextToSpeech']>;
+type DeviceTtsSize = 'small' | 'multi';
 
 /** The Coach's voice, on this device only. Always a man's voice; never talks over the voice assistant. */
 class CoachVoice {
@@ -182,7 +189,7 @@ class CoachVoice {
   trying = $state<CoachVoiceId | null>(null);
   tried = $state<Record<string, { latencyMs: number | null; error?: string }>>({});
   #audio: HTMLAudioElement | undefined;
-  #tts: Promise<Tts> | undefined;
+  #tts: Partial<Record<DeviceTtsSize, Promise<Tts>>> = {};
 
   get enabled(): boolean {
     return this.pref === 'on';
@@ -210,26 +217,27 @@ class CoachVoice {
     }
   }
 
-  /** What the picker offers on this device: the phone's male voices (in the app) and the cloud ones. */
-  async options(): Promise<VoiceOption[]> {
+  /** What the picker offers on this device: the phone's male voices (in the app) and the cloud ones (where supported). */
+  async options(locale: CoachLocale = 'es'): Promise<VoiceOption[]> {
     const phone: VoiceOption[] = [{ id: 'auto', kind: 'auto', name: 'auto' }];
     if (this.inApp) {
       try {
-        const status = await withTimeout(invoke<NativeStatus>('status', { lang: 'es' }), 5000);
+        const status = await withTimeout(invoke<NativeStatus>('status', { lang: locale }), 5000);
         for (const v of status.voices.filter((v) => v.male)) phone.push({ id: `native:${v.name}`, kind: 'native', name: v.name, locale: v.locale });
       } catch {
         /* no engine: only the automatic choice, which reports the problem */
       }
     }
-    return [...phone, ...CLOUD_OPTIONS];
+    // Deepgram Aura-2 has no Portuguese model yet; Portuguese uses studio recordings and phone TTS.
+    return locale === 'pt' ? phone : [...phone, ...CLOUD_OPTIONS];
   }
 
   /** Plays the sample with one option (even if the voice is off) and records how long it took to sound. */
-  async tryOption(id: CoachVoiceId): Promise<void> {
+  async tryOption(id: CoachVoiceId, locale: CoachLocale = 'es'): Promise<void> {
     if (this.trying) return;
     this.trying = id;
     try {
-      const r = await this.#say(SAMPLE_LINE, 'es', id);
+      const r = await this.#say(SAMPLE_LINES[locale], locale, id);
       const error = r.ok ? undefined : this.problem?.kind === 'failed' ? this.problem.message : 'sin voz';
       this.tried = { ...this.tried, [id]: { latencyMs: r.latencyMs, ...(error ? { error } : {}) } };
     } finally {
@@ -257,10 +265,11 @@ class CoachVoice {
   }
 
   /** After the user turns the voice on in a browser that will need the download: start it right away. */
-  prewarm() {
-    if (this.inApp || this.#tts || typeof window === 'undefined') return;
+  prewarm(locale: CoachLocale = 'es') {
+    const size: DeviceTtsSize = locale === 'pt' ? 'multi' : 'small';
+    if (this.inApp || this.#tts[size] || typeof window === 'undefined') return;
     void systemVoices().then((voices) => {
-      if (!pickMaleVoice(voices, 'es') && this.enabled) this.#deviceTts().catch(() => {});
+      if (!pickMaleVoice(voices, locale) && this.enabled) this.#deviceTts(size).catch(() => {});
     });
   }
 
@@ -304,7 +313,8 @@ class CoachVoice {
     try {
       // A line recorded in the voice studio beats any synthetic voice.
       const recording = await coachRecordings.find(text).catch(() => undefined);
-      const source = chooseSource({ recorded: !!recording, cloudChosen: isCloudVoice(id), cloudAvailable: !cloudPaused() });
+      const cloudSupported = locale !== 'pt';
+      const source = chooseSource({ recorded: !!recording, cloudChosen: cloudSupported && isCloudVoice(id), cloudAvailable: cloudSupported && !cloudPaused() });
       if (source === 'recording' && recording) {
         try {
           const started = performance.now();
@@ -318,6 +328,10 @@ class CoachVoice {
         }
       }
       if (isCloudVoice(id)) {
+        if (!cloudSupported) {
+          // Deepgram Aura-2 has no Portuguese model: fall back seamlessly to the device voice.
+          return await this.#speakPhone(text, locale, 'auto');
+        }
         try {
           return await this.#speakCloud(text, locale, id);
         } catch (e) {
@@ -357,7 +371,7 @@ class CoachVoice {
    * A natural cloud voice. Each line is fetched once from the API and kept in Cache Storage, so it plays at once
    * (and offline) the next time.
    */
-  async #speakCloud(text: string, locale: CoachLocale, voice: CoachCloudVoice): Promise<SpeakResult> {
+  async #speakCloud(text: string, locale: 'es' | 'en', voice: CoachCloudVoice): Promise<SpeakResult> {
     const started = performance.now();
     const url = `${API_URL}/coach/voice?${new URLSearchParams({ voice, lang: locale, text })}`;
     let cache: Cache | undefined;
@@ -412,15 +426,16 @@ class CoachVoice {
     }
   }
 
-  /** Loads RunOnWeb's male voice once (shared by every caller), reporting the download in `download`. */
-  #deviceTts(): Promise<Tts> {
-    this.#tts ??= (async () => {
+  /** Loads RunOnWeb's male voice once per model size, reporting the download in `download`. */
+  #deviceTts(size: DeviceTtsSize): Promise<Tts> {
+    this.#tts[size] ??= (async () => {
       const { TextToSpeech } = await import('runonweb/tts');
       let hasTotal = false;
       this.download = { phase: 'download', loadedMb: null, totalMb: null, percent: null };
       const tts = new TextToSpeech({
-        size: 'small',
-        voice: 'em_alex',
+        size,
+        voice: size === 'multi' ? 'st_m1' : 'em_alex',
+        ...(size === 'multi' ? { language: 'pt' } : {}),
         onProgress: (info) => {
           hasTotal ||= info.status === 'progress_total';
           const next = toDownload(info, hasTotal);
@@ -431,16 +446,20 @@ class CoachVoice {
       this.download = { phase: 'ready' };
       return tts;
     })().catch((e: unknown) => {
-      this.#tts = undefined;
+      delete this.#tts[size];
       this.download = null;
       throw e;
     });
-    return this.#tts;
+    return this.#tts[size]!;
   }
 
   async #speakOnDevice(text: string, locale: CoachLocale, started: number): Promise<SpeakResult> {
-    const tts = await this.#deviceTts();
-    const blob = await tts.speakToBlob(text, { voice: locale === 'es' ? 'em_alex' : 'am_michael' });
+    const size: DeviceTtsSize = locale === 'pt' ? 'multi' : 'small';
+    const tts = await this.#deviceTts(size);
+    const blob =
+      locale === 'pt'
+        ? await tts.speakToBlob(text, { voice: 'st_m1', language: 'pt' })
+        : await tts.speakToBlob(text, { voice: locale === 'es' ? 'em_alex' : 'am_michael' });
     if (this.micBusy) return { ok: false, latencyMs: null };
     const latencyMs = await this.#play(blob, started);
     this.problem = null;

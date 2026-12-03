@@ -1,14 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const bridge = vi.hoisted(() => ({ invoke: vi.fn() }));
+const bridge = vi.hoisted(() => ({ invoke: vi.fn(), locale: 'es' as 'es' | 'en' | 'pt' }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: bridge.invoke }));
-vi.mock('#lib/i18n', () => ({ t: (key: string) => key }));
+vi.mock('#lib/i18n', () => ({
+  t: (key: string) => key,
+  i18n: {
+    get locale() {
+      return bridge.locale;
+    },
+  },
+}));
 
 import { cancelCreatineReminder, scheduleCreatineReminder } from './notify';
 
 type NativeNotification = {
   id: number;
   channelId: string;
+  title?: string;
   body: string;
   schedule: { at: { date: Date; repeating: boolean; allowWhileIdle: boolean } };
   sourceJson: string;
@@ -21,6 +29,7 @@ const batches = () => bridge.invoke.mock.calls
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 3, 8, 30));
+  bridge.locale = 'es';
   bridge.invoke.mockReset();
   bridge.invoke.mockResolvedValue(undefined);
   // The public sendNotification API is fire-and-forget, not a native acknowledgement.
@@ -58,6 +67,14 @@ describe('native creatine reminders', () => {
     expect(bridge.invoke.mock.calls.find(([command]) => command === 'plugin:notification|create_channel')?.[1]).toEqual({
       id: notifications[0]!.channelId, name: 'supplements.reminderChannel', importance: 3, vibration: true,
     });
+  });
+
+  it('uses Portuguese (pt-PT) reminder copy when locale is pt', async () => {
+    bridge.locale = 'pt';
+    expect(await scheduleCreatineReminder(false)).toBe(true);
+    const notifications = batches()[0]!;
+    expect(notifications[0]!.title).toBe('Creatina');
+    expect(notifications[0]!.body).toBe('Já tomaste a tua creatina hoje?');
   });
 
   it('does not report success before Android accepts the alarms', async () => {

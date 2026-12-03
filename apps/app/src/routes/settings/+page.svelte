@@ -46,10 +46,17 @@
   });
 
   /** Coach settings save as soon as they change; gymrat asks first because it swears. */
-  // Voices to compare: the phone's male voices (filled in once the app asks Android) and the cloud ones.
-  let voiceOptions = $state<VoiceOption[]>([{ id: 'auto', kind: 'auto', name: 'auto' }, ...CLOUD_OPTIONS]);
-  onMount(() => {
-    void coachVoice.options().then((o) => (voiceOptions = o));
+  // Voices to compare: the phone's male voices (filled in once the app asks Android) and the cloud ones (where supported).
+  let voiceOptions = $state<VoiceOption[]>([{ id: 'auto', kind: 'auto', name: 'auto' }, ...(i18n.locale === 'pt' ? [] : CLOUD_OPTIONS)]);
+  $effect(() => {
+    const locale = i18n.locale;
+    let active = true;
+    void coachVoice.options(locale).then((o) => {
+      if (active) voiceOptions = o;
+    });
+    return () => {
+      active = false;
+    };
   });
   const phoneVoices = $derived(voiceOptions.filter((o) => o.kind === 'native'));
   function voiceLabel(o: VoiceOption): string {
@@ -76,7 +83,7 @@
   function setVoice(on: boolean) {
     coachVoice.set(on);
     voiceSaid = false;
-    if (on) coachVoice.prewarm();
+    if (on) coachVoice.prewarm(i18n.locale);
   }
 
   async function saveCoach(patch: Pick<UpdateProfileRequest, 'coachTone' | 'addressForm'>) {
@@ -237,6 +244,9 @@
             <p class="ok" role="status">{t('coach.voiceReady')}</p>
           {/if}
           <p class="field pick-title">{t('coach.voicePick')}</p>
+          {#if i18n.locale === 'pt'}
+            <p class="muted hint">{t('coach.voiceCloudUnavailable')}</p>
+          {/if}
           <div class="voices" role="radiogroup" aria-label={t('coach.voicePick')}>
             {#each voiceOptions as o (o.id)}
               {@const tried = coachVoice.tried[o.id]}
@@ -246,7 +256,7 @@
                   <span class="muted">{voiceHint(o)}</span>
                 </button>
                 <div class="try-row">
-                  <button type="button" class="try" disabled={coachVoice.trying !== null} onclick={() => coachVoice.tryOption(o.id)}>
+                  <button type="button" class="try" disabled={coachVoice.trying !== null} onclick={() => coachVoice.tryOption(o.id, i18n.locale)}>
                     {coachVoice.trying === o.id ? t('coach.voiceTrying') : t('coach.voiceTry')}
                   </button>
                   {#if tried}
@@ -271,7 +281,7 @@
   <section class="card">
     <SectionHeader title={t('language.title')} />
     <div class="lang" role="radiogroup" aria-label={t('language.title')}>
-      {#each [['system', t('language.system')], ['es', t('language.es')], ['en', t('language.en')]] as [value, text] (value)}
+      {#each [['system', t('language.system')], ['es', t('language.es')], ['en', t('language.en')], ['pt', t('language.pt')]] as [value, text] (value)}
         <button type="button" role="radio" aria-checked={i18n.preference === value} class:on={i18n.preference === value} onclick={() => i18n.set(value as LocalePreference)}>
           {text}
         </button>
@@ -344,7 +354,7 @@
   }
   .lang {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem;
     padding: 0.25rem;
     border-radius: var(--radius);
@@ -352,8 +362,8 @@
     box-shadow: 0 0 0 1px var(--line) inset;
   }
   .lang button {
-    min-height: 42px;
-    padding: 0 0.4rem;
+    min-height: 44px;
+    padding: 0 0.5rem;
     background: none;
     box-shadow: none;
     color: var(--muted);

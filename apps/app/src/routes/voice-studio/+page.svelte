@@ -27,15 +27,17 @@
   const PAGE = 40;
 
   type Row = StudioRow;
-  type Lang = 'es' | 'en';
+  type Lang = 'es' | 'pt' | 'en';
   const LANG_KEY = 'gymup.studio.lang';
   const readLang = (): Lang => {
     try {
-      return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'es';
+      const stored = localStorage.getItem(LANG_KEY);
+      return stored === 'en' || stored === 'pt' ? stored : 'es';
     } catch {
       return 'es';
     }
   };
+  const langLabel = (l: Lang) => t(`language.${l}` as MessageKey);
   type Status = 'all' | 'none' | 'withTakes' | 'active' | 'noActive' | 'notMine';
 
   let allowed = $state<boolean | null>(null);
@@ -45,7 +47,7 @@
   let custom = $state<StudioCustomLineDto[]>([]);
   let overrides = $state<StudioOverrideDto[]>([]);
   const rows = $derived(studioRows(builtIn, custom, overrides));
-  // Spanish and English are separate workspaces (progress and filters count one language at a time).
+  // Spanish, Portuguese and English are separate workspaces (progress and filters count one language at a time).
   let lang = $state<Lang>(readLang());
   let gender = $state<'all' | 'm' | 'f' | 'same'>('all');
   let person = $state<string>('all');
@@ -309,7 +311,7 @@
       const textF = newLine.textF.trim();
       const problem = problemText(textM, newLine.tone) ?? (textF ? problemText(textF, newLine.tone) : null);
       if (problem) throw new Error(problem);
-      if (newLine.tone === 'gymrat' && lang !== 'es') throw new Error(t('studio.gymratSpanish'));
+      if (newLine.tone === 'gymrat' && lang === 'en') throw new Error(t('studio.gymratSpanish'));
       await studioApi.addLine({ tone: newLine.tone, locale: lang, event: newLine.event, textM, textF: textF || null });
       newLine = { ...newLine, textM: '', textF: '' };
       addMessage = admin ? t('studio.lineAdded') : t('studio.lineProposed');
@@ -374,7 +376,7 @@
     <p class="muted lead">{t('studio.lead')}</p>
 
     <div class="lang" role="radiogroup" aria-label={t('studio.language')}>
-      {#each [['es', t('language.es')], ['en', t('language.en')]] as [value, text] (value)}
+      {#each [['es', t('language.es')], ['pt', t('language.pt')], ['en', t('language.en')]] as [value, text] (value)}
         <button type="button" role="radio" aria-checked={lang === value} class:on={lang === value} onclick={() => setLang(value as Lang)}>{text}</button>
       {/each}
     </div>
@@ -384,7 +386,7 @@
       <progress max={total || 1} value={withActive}></progress>
       <span class="muted small">{t('studio.progressTakes', { n: withTakes, takes: takes.filter((tk) => tk.locale === lang).length })}</span>
       {#if person !== 'all'}
-        <span class="person-progress">{t('studio.personProgress', { name: personName, done: personDone, total, language: lang === 'es' ? t('language.es') : t('language.en') })}</span>
+        <span class="person-progress">{t('studio.personProgress', { name: personName, done: personDone, total, language: langLabel(lang) })}</span>
       {/if}
       {#if perPerson.length}
         <ul class="people">
@@ -445,7 +447,7 @@
       </button>
       {#if addOpen}
         <form class="add-line" onsubmit={(e) => { e.preventDefault(); void addLine(); }}>
-          <p class="muted small">{admin ? t('studio.addLineHintAdmin') : t('studio.addLineHint')} {lang === 'es' ? t('language.es') : t('language.en')}.</p>
+          <p class="muted small">{admin ? t('studio.addLineHintAdmin') : t('studio.addLineHint')} {langLabel(lang)}.</p>
           <Select bind:value={newLine.tone} options={newToneOptions} />
           <Select bind:value={newLine.event} options={newEventOptions} />
           <label>{t('studio.textM')}<input maxlength="200" bind:value={newLine.textM} required /></label>
@@ -495,7 +497,7 @@
           </p>
           <p class="meta">
             <span aria-hidden="true">{active ? '✅' : ts.length ? '🎙️' : '⏺'}</span>
-            {t(`studio.tone.${row.tone}`)} · {t(`studio.event.${row.event}` as MessageKey)}{row.form ? ` · ${t(`studio.form.${row.form}`)}` : ''}{row.locale === 'en' ? ' · EN' : ''}
+            {t(`studio.tone.${row.tone}`)} · {t(`studio.event.${row.event}` as MessageKey)}{row.form ? ` · ${t(`studio.form.${row.form}`)}` : ''}{row.locale !== 'es' ? ` · ${row.locale.toUpperCase()}` : ''}
             · {t('studio.counts', { takes: ts.length, votes: ts.reduce((n, tk) => n + tk.votes, 0) })}
           </p>
           <div class="actions">
@@ -766,7 +768,7 @@
   }
   .lang {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.25rem;
     padding: 0.25rem;
     margin: 0 0 1rem;

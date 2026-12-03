@@ -11,7 +11,6 @@ const all = (): { tone: CoachTone; locale: CoachLocale; text: string }[] =>
       Object.values(events).flatMap((lines) => lines.map((l) => ({ tone, locale, text: lineText(l) }))),
     ),
   );
-const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^\p{L}]+/u).filter(Boolean);
 const noon = new Date(2026, 9, 30, 13, 0);
 
 describe('coach tones', () => {
@@ -31,18 +30,29 @@ describe('coach catalog', () => {
     }
   });
 
-  it('has English lines for every tone and event except gymrat, which is Spanish only', () => {
+  it('has English lines for every tone and event except gymrat, which falls back to Spanish', () => {
     expect(LINES.gymrat.en).toBeUndefined();
     for (const tone of TONES.filter((t) => t !== 'gymrat')) {
       for (const event of COACH_EVENTS) expect(LINES[tone].en?.[event].length ?? 0, `${tone}/${event}`).toBeGreaterThanOrEqual(10);
     }
   });
 
-  it('always has more than ten lines that need no value, so the anti-repeat never runs dry', () => {
+  it('has Portuguese (pt-PT) lines for every tone and event, including gymrat', () => {
     for (const tone of TONES) {
       for (const event of COACH_EVENTS) {
-        const plain = (LINES[tone].es?.[event] ?? []).filter((l) => typeof l === 'string' && !lineVars(l).length);
-        expect(plain.length, `${tone}/${event}`).toBeGreaterThan(10);
+        const n = LINES[tone].pt?.[event].length ?? 0;
+        expect(n, `${tone}/pt/${event}`).toBeGreaterThanOrEqual(tone === 'gymrat' ? 25 : 12);
+      }
+    }
+  });
+
+  it('always has more than ten lines that need no value, so the anti-repeat never runs dry', () => {
+    for (const tone of TONES) {
+      for (const locale of ['es', 'pt'] as const) {
+        for (const event of COACH_EVENTS) {
+          const plain = (LINES[tone][locale]?.[event] ?? []).filter((l) => typeof l === 'string' && !lineVars(l).length);
+          expect(plain.length, `${tone}/${locale}/${event}`).toBeGreaterThan(10);
+        }
       }
     }
   });
@@ -81,18 +91,26 @@ describe('coach catalog', () => {
     expect(coachTextProblems('Eres un gordo', 'gymrat')).toContainEqual({ kind: 'blocked', word: 'gordo' });
     expect(coachTextProblems('Sigue aunque duela', 'gymrat')).toContainEqual({ kind: 'blocked', word: 'aunque duela' });
     expect(coachTextProblems('Estás lesionado, sigue', 'normal')).toContainEqual({ kind: 'blocked', word: 'lesion' });
+    expect(coachTextProblems('Continua mesmo que doa', 'gymrat')).toContainEqual({ kind: 'blocked', word: 'mesmo que doa' });
+    expect(coachTextProblems('Tens lesão, continua', 'normal')).toContainEqual({ kind: 'blocked', word: 'lesao' });
     expect(coachTextProblems('Eres marico', 'gymrat')).toContainEqual({ kind: 'blocked', word: 'eres marico' });
     expect(coachTextProblems('¡Dale, marico!', 'gymrat')).toEqual([]);
     expect(coachTextProblems('Dale 💪', 'normal')).toContainEqual({ kind: 'emoji' });
     expect(coachTextProblems('Hola {name}', 'normal')).toContainEqual({ kind: 'tokens' });
   });
 
-  it('keeps gymrat street: most of its lines swear or use Venezuelan slang', () => {
-    const street = /(coño|carajo|verga|vergación|mierda|bolas|pendej\w*|marico|marica|mamagüevo|mariquera\w*|güevón|güevona|pajúo|pajúa|ladilla|vaina|chamo|chama|pana|épale|na’ guará|becerr[oa]|mojón|jod\w+|flojo|floja|flojera)/iu;
+  it('keeps gymrat street: most of its lines swear or use street slang (ES and PT-PT)', () => {
+    const streetEs = /(coño|carajo|verga|vergación|mierda|bolas|pendej\w*|marico|marica|mamagüevo|mariquera\w*|güevón|güevona|pajúo|pajúa|ladilla|vaina|chamo|chama|pana|épale|na’ guará|becerr[oa]|mojón|jod\w+|flojo|floja|flojera)/iu;
     for (const event of COACH_EVENTS) {
       const lines = LINES.gymrat.es![event].map(lineText);
-      const share = lines.filter((l) => street.test(l)).length / lines.length;
-      expect(share, event).toBeGreaterThan(0.6);
+      const share = lines.filter((l) => streetEs.test(l)).length / lines.length;
+      expect(share, `es/${event}`).toBeGreaterThan(0.6);
+    }
+    const streetPt = /(caralho|foda-se|porra|merda|raios|malta|pá|gajo|gaja|bora|fixe|fogo|seca|treta|rasca|brutal|bicho|monstro|máquina|besta|palhaçada|espetáculo|arrebent\w+|partir|despach\w+|põe-te|mete|mex[ea]|mexe-te|tás|tas|larga|acorda|puxa|vergonha|brincar)/iu;
+    for (const event of COACH_EVENTS) {
+      const lines = LINES.gymrat.pt![event].map(lineText);
+      const share = lines.filter((l) => streetPt.test(l)).length / lines.length;
+      expect(share, `pt/${event}`).toBeGreaterThan(0.6);
     }
   });
 
@@ -102,6 +120,8 @@ describe('coach catalog', () => {
     }
     expect(coachTextProblems('¡Coño, dale!', 'normal')).toContainEqual({ kind: 'swearing', word: 'coño' });
     expect(coachTextProblems('¡Coño, dale!', 'gymrat')).toEqual([]);
+    expect(coachTextProblems('Bora lá, caralho!', 'normal')).toContainEqual({ kind: 'swearing', word: 'caralho' });
+    expect(coachTextProblems('Bora lá, caralho!', 'gymrat')).toEqual([]);
   });
 });
 
@@ -112,7 +132,7 @@ describe('rendering the whole catalog', () => {
       for (const form of ['m', 'f'] as const) {
         const out = render(text, form, vars);
         expect(/[{}|]/.test(out), `${tone}/${locale}/${form}: ${out}`).toBe(false);
-        expect(/neutral/i.test(out), `${tone}/${locale}/${form}: ${out}`).toBe(false);
+        expect(/\bneutral\b/i.test(out), `${tone}/${locale}/${form}: ${out}`).toBe(false);
       }
     }
   });
@@ -186,6 +206,15 @@ describe('pickLine', () => {
     expect(line.tone).toBe('gymrat');
   });
 
+  it('uses Portuguese (pt-PT) for every tone when the app is in Portuguese, including gymrat', () => {
+    for (const tone of TONES) {
+      const line = pickLine('home', { ...base, tone, locale: 'pt' })!;
+      expect(line.locale, tone).toBe('pt');
+      expect(line.tone, tone).toBe(tone);
+      expect(LINES[tone].pt!.home.map(lineText)).toContain(line.template);
+    }
+  });
+
   it('uses English for the other tones when the app is in English', () => {
     for (const tone of TONES.filter((t) => t !== 'gymrat')) expect(pickLine('home', { ...base, tone, locale: 'en' })!.locale).toBe('en');
   });
@@ -193,6 +222,7 @@ describe('pickLine', () => {
   it('falls back to normal, then Spanish', () => {
     expect(lookupChain('flower', 'en')).toEqual([['flower', 'en'], ['normal', 'en'], ['normal', 'es']]);
     expect(lookupChain('gymrat', 'en')).toEqual([['gymrat', 'es'], ['normal', 'en'], ['normal', 'es']]);
+    expect(lookupChain('gymrat', 'pt')).toEqual([['gymrat', 'pt'], ['normal', 'pt'], ['normal', 'es']]);
   });
 });
 
@@ -205,8 +235,19 @@ describe('pickMaleVoice', () => {
     expect(pickMaleVoice([v('Microsoft Helena', 'es-ES'), v('Microsoft Pablo', 'es-ES')], 'es')?.name).toBe('Microsoft Pablo');
   });
 
+  it('prefers a European Portuguese (pt-PT) male voice over pt-BR and ignores female voices', () => {
+    const voices = [
+      v('Microsoft Raquel - Portuguese (Portugal)', 'pt-PT'),
+      v('Microsoft Antonio - Portuguese (Brazil)', 'pt-BR'),
+      v('Microsoft Duarte - Portuguese (Portugal)', 'pt-PT'),
+    ];
+    expect(pickMaleVoice(voices, 'pt')?.name).toBe('Microsoft Duarte - Portuguese (Portugal)');
+    expect(pickMaleVoice([v('Google português mulher', 'pt-PT'), v('pt-pt-x-jmn-local', 'pt-PT')], 'pt')?.name).toBe('pt-pt-x-jmn-local');
+  });
+
   it('returns nothing when only female voices exist (the on-device male voice takes over)', () => {
     expect(pickMaleVoice([v('Paulina', 'es-MX'), v('Google español female', 'es-ES')], 'es')).toBeUndefined();
+    expect(pickMaleVoice([v('Microsoft Raquel', 'pt-PT'), v('Google português feminino', 'pt-PT')], 'pt')).toBeUndefined();
   });
 
   it('knows Android male voices by id', () => {

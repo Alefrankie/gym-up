@@ -1,4 +1,4 @@
-import { EXERCISE_NAMES_ES, type LibraryExerciseDto } from '@gym-up/contracts';
+import { EXERCISE_NAMES_ES, EXERCISE_NAMES_PT, type LibraryExerciseDto } from '@gym-up/contracts';
 
 /** The muscle groups people actually think in; the full taxonomy still applies to each exercise. */
 export const FILTER_MUSCLES = [
@@ -32,38 +32,38 @@ export interface ExerciseFilter {
 
 export const emptyFilter = (): ExerciseFilter => ({ q: '', muscle: '', equipment: '', style: '' });
 
-/** Words people type for each muscle slug, in Spanish and English, so "pecho" or "piernas" find exercises. */
+/** Words people type for each muscle slug, in Spanish, Portuguese, and English, so "peito" or "pernas" find exercises. */
 const MUSCLE_WORDS: Record<string, string> = {
-  abdominals: 'abdominales abdomen abs core oblicuos abdominals',
-  abductors: 'abductores abductors cadera',
-  adductors: 'aductores adductors entrepierna',
-  biceps: 'biceps brazo brazos arms',
-  calves: 'gemelos pantorrillas chamorros calves',
+  abdominals: 'abdominales abdominais abdomen abs core oblicuos obliquos abdominals',
+  abductors: 'abductores abdutores abductors cadera anca',
+  adductors: 'aductores adutores adductors entrepierna',
+  biceps: 'biceps brazo brazos braco bracos arms',
+  calves: 'gemelos gemeos pantorrillas panturrilhas chamorros calves',
   cardio: 'cardio aerobico resistencia',
-  chest: 'pecho pectoral pectorales chest pecs',
-  forearms: 'antebrazos antebrazo agarre forearms grip',
-  full_body: 'cuerpo completo full body',
-  glutes: 'gluteos gluteo pompas cola glutes',
-  hamstrings: 'femorales isquiotibiales isquios pierna piernas hamstrings legs',
-  lats: 'dorsales dorsal espalda back lats',
-  lower_back: 'lumbares lumbar espalda baja lower back',
-  neck: 'cuello neck',
-  quadriceps: 'cuadriceps cuads pierna piernas quads legs',
-  shoulders: 'hombros hombro deltoides delts shoulders',
-  traps: 'trapecio trapecios traps',
-  triceps: 'triceps brazo brazos arms',
-  upper_back: 'espalda espalda alta romboides back',
+  chest: 'pecho peito pectoral pectorales peitoral chest pecs',
+  forearms: 'antebrazos antebrazo antebracos antebraco agarre pega forearms grip',
+  full_body: 'cuerpo completo corpo inteiro full body',
+  glutes: 'gluteos gluteo pompas cola rabiosque glutes',
+  hamstrings: 'femorales isquiotibiales isquiotibiais isquios posteriores pierna piernas perna pernas hamstrings legs',
+  lats: 'dorsales dorsais dorsal espalda costas back lats',
+  lower_back: 'lumbares lumbar lombares lombar espalda baja costas baixas lower back',
+  neck: 'cuello pescoco neck',
+  quadriceps: 'cuadriceps quadriceps cuads quads pierna piernas perna pernas legs',
+  shoulders: 'hombros hombro ombros ombro deltoides deltoide delts shoulders',
+  traps: 'trapecio trapecios trapezio trapezios traps',
+  triceps: 'triceps brazo brazos braco bracos arms',
+  upper_back: 'espalda espalda alta costas costas altas romboides back',
 };
 
 const EQUIPMENT_WORDS: Record<string, string> = {
   barbell: 'barra barbell',
-  dumbbell: 'mancuerna mancuernas dumbbell',
+  dumbbell: 'mancuerna mancuernas halter halteres dumbbell',
   machine: 'maquina machine',
-  cable: 'polea poleas cable',
-  bodyweight: 'peso corporal sin peso bodyweight',
-  pull_up_bar: 'barra dominadas barra fija pull up bar colgarse',
+  cable: 'polea poleas polia polias cabo cabos cable',
+  bodyweight: 'peso corporal sin peso sem peso sem carga bodyweight',
+  pull_up_bar: 'barra dominadas barra fixa barra fija pull up bar colgarse',
   kettlebell: 'kettlebell pesa rusa',
-  band: 'banda liga elastico band',
+  band: 'banda banda elastica liga elastico band',
 };
 
 /** Words that find a style collection; "calistenia" now reaches the tagged exercises, not every bodyweight one. */
@@ -72,7 +72,11 @@ const STYLE_WORDS: Record<string, string> = {
 };
 
 /** Words that carry no meaning in a search ("press de banca con barra" → press, banca, barra). */
-const STOP = new Set(['de', 'del', 'con', 'en', 'la', 'el', 'los', 'las', 'a', 'al', 'y', 'para', 'the', 'with', 'on', 'and']);
+const STOP = new Set([
+  'de', 'del', 'do', 'da', 'dos', 'das', 'con', 'com', 'en', 'em', 'no', 'na', 'nos', 'nas',
+  'la', 'el', 'los', 'las', 'o', 'a', 'os', 'as', 'al', 'ao', 'aos', 'y', 'e', 'ou', 'para',
+  'the', 'with', 'on', 'and',
+]);
 
 const norm = (s: string) =>
   s
@@ -128,7 +132,7 @@ interface Indexed {
   names: string[];
   /** Muscle and equipment words: a match here counts less. */
   tags: string[];
-  /** Each whole name (English, Spanish, aliases), normalized. */
+  /** Each whole name (English, Spanish, Portuguese, aliases), normalized. */
   full: string[];
 }
 
@@ -138,9 +142,10 @@ function indexed(e: LibraryExerciseDto): Indexed {
   let ix = cache.get(e);
   if (!ix) {
     const es = EXERCISE_NAMES_ES[e.name] ?? [];
-    const text = [e.name, ...es].join(' ');
+    const pt = EXERCISE_NAMES_PT[e.name] ?? [];
+    const all = [e.name, ...es, ...pt];
     ix = {
-      names: words(text),
+      names: words(all.join(' ')),
       tags: words(
         [
           MUSCLE_WORDS[e.primaryMuscle] ?? e.primaryMuscle,
@@ -149,7 +154,7 @@ function indexed(e: LibraryExerciseDto): Indexed {
           ...(e.styles ?? []).map((s) => STYLE_WORDS[s] ?? s),
         ].join(' '),
       ),
-      full: [e.name, ...es].map(norm),
+      full: all.map(norm),
     };
     cache.set(e, ix);
   }
@@ -178,11 +183,14 @@ export function searchScore(e: LibraryExerciseDto, query: string): number {
   return total - ix.full[0]!.length * 0.01;
 }
 
-/** Words a spoken command wraps around the exercise name ("ahora toca el ejercicio de sentadilla"). */
-const SPOKEN_FILLER = new Set(['ejercicio', 'ejercicios', 'ahora', 'toca', 'hacer', 'hago', 'vamos', 'voy', 'por', 'favor', 'un', 'una', 'lo', 'le', 'que']);
+/** Words a spoken command wraps around the exercise name ("ahora toca el ejercicio de sentadilla", "agora fazer supino"). */
+const SPOKEN_FILLER = new Set([
+  'ejercicio', 'ejercicios', 'exercicio', 'exercicios', 'ahora', 'agora', 'toca', 'hacer', 'fazer', 'hago', 'faco',
+  'vamos', 'voy', 'vou', 'por', 'favor', 'un', 'una', 'um', 'uma', 'lo', 'le', 'que',
+]);
 
 /**
- * Folds Spanish spelling and the way Spanish speakers say English names, so speech-to-text slips still meet:
+ * Folds Spanish/Portuguese spelling and the way speakers say English names, so speech-to-text slips still meet:
  * "banca/vanca", "jalón/halón", "sentadilla/sentadiya", "squat/escuat", "press/pres", "hip thrust/jip trust".
  */
 function sound(w: string): string {
@@ -202,11 +210,13 @@ function sound(w: string): string {
 
 const spokenCache = new Map<string, string[][]>();
 
-/** Each name of an exercise (English, Spanish, aliases) as folded words. */
+/** Each name of an exercise (English, Spanish, Portuguese, aliases) as folded words. */
 function spokenNames(name: string): string[][] {
   let names = spokenCache.get(name);
   if (!names) {
-    names = [name, ...(EXERCISE_NAMES_ES[name] ?? [])].map((n) => words(n).map(sound)).filter((n) => n.length);
+    names = [name, ...(EXERCISE_NAMES_ES[name] ?? []), ...(EXERCISE_NAMES_PT[name] ?? [])]
+      .map((n) => words(n).map(sound))
+      .filter((n) => n.length);
     spokenCache.set(name, names);
   }
   return names;
@@ -249,8 +259,8 @@ export function spokenNameScore(name: string, spoken: string): number {
 
 /**
  * The catalog is a few hundred items, so search runs on the phone: instant, and it works offline. Matches are
- * accent and typo tolerant, understand Spanish and English names and aliases, and come best first; with no query
- * they come in alphabetical order of `name(e)`, the name shown on screen.
+ * accent and typo tolerant, understand Spanish, Portuguese, and English names and aliases, and come best first;
+ * with no query they come in alphabetical order of `name(e)`, the name shown on screen.
  */
 export function filterExercises(
   items: readonly LibraryExerciseDto[],

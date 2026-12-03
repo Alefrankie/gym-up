@@ -12,6 +12,7 @@ export * from './groups';
 export * from './supplements';
 export * from './feedback';
 export * from './exercise-names';
+export * from './exercise-names-pt';
 export * from './coach';
 export * from './studio';
 export * from './coach-content';

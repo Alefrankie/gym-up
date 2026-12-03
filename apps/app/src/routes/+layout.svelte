@@ -4,7 +4,7 @@
   import { navigating, page } from '$app/state';
   import { afterNavigate, onNavigate } from '$app/navigation';
   import { sync } from '#lib/offline/sync.svelte';
-  import { i18n, t } from '#lib/i18n';
+  import { htmlLang, i18n, t } from '#lib/i18n';
   import NudgeToast from '#lib/components/NudgeToast.svelte';
   import UpdateBanner from '#lib/components/UpdateBanner.svelte';
   import ConfirmHost from '#lib/components/ConfirmHost.svelte';
@@ -59,7 +59,7 @@
 
   // Screen readers and the keyboard use the page language; keep it in step with the chosen one.
   $effect(() => {
-    document.documentElement.lang = i18n.locale;
+    document.documentElement.lang = htmlLang(i18n.locale);
   });
 
 </script>

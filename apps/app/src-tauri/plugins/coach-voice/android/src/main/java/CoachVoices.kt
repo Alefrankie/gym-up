@@ -19,14 +19,15 @@ object CoachVoices {
   private const val TAG = "CoachVoice"
 
   private val MALE = Regex(
-    "(?<!fe)male|hombre|masculin|es-us-x-es[df]|es-es-x-ee[df]|en-us-x-io[lm]|en-us-x-tpd|en-gb-x-gbd|en-gb-x-rjs|smtm\\d",
+    "(?<!fe)male|hombre|homem|masculin|duarte|cristiano|joaquim|es-us-x-es[df]|es-es-x-ee[df]|en-us-x-io[lm]|en-us-x-tpd|en-gb-x-gbd|en-gb-x-rjs|pt-pt-x-jmn|pt-pt-x-pmj|pt-br-x-pte|smtm\\d",
     RegexOption.IGNORE_CASE,
   )
-  private val FEMALE = Regex("female|mujer|femenin|smtl\\d|smtf\\d", RegexOption.IGNORE_CASE)
+  private val FEMALE = Regex("female|mujer|mulher|fem[ei]nin|smtl\\d|smtf\\d", RegexOption.IGNORE_CASE)
 
   private val COUNTRIES = mapOf(
     "es" to listOf("VE", "419", "US", "MX", "CO", "AR", "ES"),
     "en" to listOf("US", "GB", "AU"),
+    "pt" to listOf("PT", "BR"),
   )
 
   fun voicesFor(engine: TextToSpeech, lang: String): List<Voice> =
@@ -54,7 +55,7 @@ object CoachVoices {
     return MALE.containsMatchIn(label) && !FEMALE.containsMatchIn(label)
   }
 
-  /** Male first, then Venezuelan / Latin American, then local voices (no network round trip), then quality. */
+  /** Male first, then preferred country (VE/LatAm for es, PT before BR for pt), then local voices, then quality. */
   fun pick(engine: TextToSpeech, lang: String): Voice? {
     val countries = COUNTRIES[lang] ?: emptyList()
     fun countryRank(v: Voice): Int {

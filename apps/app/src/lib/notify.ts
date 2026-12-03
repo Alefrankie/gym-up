@@ -1,4 +1,4 @@
-import { t } from '#lib/i18n';
+import { i18n, t, type Locale } from '#lib/i18n';
 import { invoke } from '@tauri-apps/api/core';
 import type { Options } from '@tauri-apps/plugin-notification';
 
@@ -17,20 +17,57 @@ const NOTIFICATION_ICON = 'ic_stat_gymup';
 const CREATINE_REMINDER_DAYS = 30;
 const CREATINE_REMINDER_START_HOUR = 9;
 const CREATINE_REMINDER_END_HOUR = 22;
-const CREATINE_REMINDER_MESSAGES = [
-  '¿Ya tomaste tu creatina de hoy?',
-  'Un recordatorio rápido: tu creatina sigue pendiente.',
-  'Si todavía no la tomaste, este es un buen momento.',
-  'Tu dosis diaria de creatina te está esperando.',
-  '¿Marcamos la creatina de hoy como lista?',
-  'Pausa de un segundo: ¿ya tomaste la creatina?',
-  'Aún queda pendiente la creatina de hoy.',
-  'Cuando puedas, acuérdate de tomar tu creatina.',
-  'La creatina de hoy sigue en tu lista.',
-  '¿Listo para completar tu rutina de suplementos?',
-  'Otro aviso amable: no olvides tu creatina.',
-  'Tu recordatorio diario: comprueba si tomaste la creatina.',
-];
+
+const CREATINE_REMINDER_TITLE: Record<Locale, string> = {
+  es: 'Creatina',
+  en: 'Creatine',
+  pt: 'Creatina',
+};
+
+const CREATINE_REMINDER_MESSAGES: Record<Locale, readonly string[]> = {
+  es: [
+    '¿Ya tomaste tu creatina de hoy?',
+    'Un recordatorio rápido: tu creatina sigue pendiente.',
+    'Si todavía no la tomaste, este es un buen momento.',
+    'Tu dosis diaria de creatina te está esperando.',
+    '¿Marcamos la creatina de hoy como lista?',
+    'Pausa de un segundo: ¿ya tomaste la creatina?',
+    'Aún queda pendiente la creatina de hoy.',
+    'Cuando puedas, acuérdate de tomar tu creatina.',
+    'La creatina de hoy sigue en tu lista.',
+    '¿Listo para completar tu rutina de suplementos?',
+    'Otro aviso amable: no olvides tu creatina.',
+    'Tu recordatorio diario: comprueba si tomaste la creatina.',
+  ],
+  en: [
+    'Have you taken your creatine today?',
+    'Quick reminder: your creatine is still pending.',
+    'If you haven’t taken it yet, now is a good moment.',
+    'Your daily dose of creatine is waiting for you.',
+    'Ready to tick off today’s creatine?',
+    'Quick check: did you take your creatine?',
+    'Today’s creatine is still unchecked.',
+    'Whenever you can, remember to take your creatine.',
+    'Today’s creatine is still on your list.',
+    'Ready to wrap up your supplement routine?',
+    'Another friendly nudge: don’t forget your creatine.',
+    'Daily reminder: check if you took your creatine.',
+  ],
+  pt: [
+    'Já tomaste a tua creatina hoje?',
+    'Lembrete rápido: a tua creatina ainda está pendente.',
+    'Se ainda não a tomaste, esta é uma boa altura.',
+    'A tua dose diária de creatina está à tua espera.',
+    'Marcamos a creatina de hoje como tomada?',
+    'Pausa de um segundo: já tomaste a creatina?',
+    'Ainda falta marcar a creatina de hoje.',
+    'Quando puderes, lembra-te de tomar a tua creatina.',
+    'A creatina de hoje continua na tua lista.',
+    'Pronto para completar a tua rotina de suplementos?',
+    'Mais um aviso simpático: não te esqueças da creatina.',
+    'O teu lembrete diário: confirma se já tomaste a creatina.',
+  ],
+};
 
 const inTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 let workoutNotificationStartedAt: number | null = null;
@@ -190,6 +227,9 @@ async function replaceCreatineReminders(takenToday: boolean): Promise<boolean> {
     });
     await cancel(creatineReminderIds());
 
+    const locale: Locale = i18n?.locale ?? 'es';
+    const title = CREATINE_REMINDER_TITLE[locale];
+    const messages = CREATINE_REMINDER_MESSAGES[locale];
     const now = new Date();
     const notifications: (Options & { sourceJson: string })[] = [];
     for (let dayOffset = takenToday ? 1 : 0; dayOffset < CREATINE_REMINDER_DAYS; dayOffset++) {
@@ -198,11 +238,11 @@ async function replaceCreatineReminders(takenToday: boolean): Promise<boolean> {
         at.setDate(now.getDate() + dayOffset);
         at.setHours(hour, 0, 0, 0);
         if (at.getTime() <= now.getTime()) continue;
-        const message = CREATINE_REMINDER_MESSAGES[notifications.length % CREATINE_REMINDER_MESSAGES.length];
+        const message = messages[notifications.length % messages.length];
         const notification: Options = {
           id: CREATINE_REMINDER_FIRST_ID + notifications.length,
           channelId: CREATINE_REMINDER_CHANNEL_ID,
-          title: 'Creatina',
+          title,
           body: message,
           icon: NOTIFICATION_ICON,
           schedule: Schedule.at(at, false, true),

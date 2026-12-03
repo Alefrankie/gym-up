@@ -1,5 +1,6 @@
 <script lang="ts">
   import BackLink from '#lib/components/BackLink.svelte';
+  import { dateLocale } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { transcribeWorkoutAudio } from '#lib/voice-transcriber';
   import { transcribeWithVosk, VOSK_MODEL_DOWNLOAD_URL } from '#lib/voice-benchmark';
@@ -56,7 +57,7 @@
   let mounted = false;
 
   const selectedPrompt = $derived(prompts[promptIndex] ?? prompts[0]!);
-  const modelBytesFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+  const modelBytesFormat = $derived(new Intl.NumberFormat(dateLocale(), { maximumFractionDigits: 1 }));
 
   function formatBytes(bytes: number | undefined): string {
     if (bytes === undefined) return 'No disponible';

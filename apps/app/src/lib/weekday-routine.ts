@@ -1,16 +1,16 @@
 /**
  * Programs whose routines have a planned weekday are followed by the calendar: on Friday you train Friday's
  * routine. The weekday is set when the program is built; older routines named after a weekday ("Monday",
- * "Lunes, pecho"…) count too. Programs without days keep the rotation.
+ * "Lunes, pecho", "Segunda, peito"…) count too. Programs without days keep the rotation.
  */
 
 const NAMES: Record<string, number> = {
   sunday: 0, domingo: 0,
-  monday: 1, lunes: 1,
-  tuesday: 2, martes: 2,
-  wednesday: 3, miercoles: 3,
-  thursday: 4, jueves: 4,
-  friday: 5, viernes: 5,
+  monday: 1, lunes: 1, segunda: 1,
+  tuesday: 2, martes: 2, terca: 2,
+  wednesday: 3, miercoles: 3, quarta: 3,
+  thursday: 4, jueves: 4, quinta: 4,
+  friday: 5, viernes: 5, sexta: 5,
   saturday: 6, sabado: 6,
 };
 
