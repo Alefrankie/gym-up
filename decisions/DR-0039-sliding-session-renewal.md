@@ -98,3 +98,5 @@ because they always have under 30 days left.
 - **2026-12-07** — proposed after the incident above and accepted by @alefrank in the same session, with
   instructions to implement with tests and ship via `pnpm release`. API unit suite: 49 files, 377 tests
   passing, including three new renewal tests.
+- **2026-12-07** — implemented in commit `810462f` and shipped in release `v0.48.1` (Worker version
+  `c028557d-132d-4afb-b86a-be636900e48e`). Server-only change: no new APK. No migrations pending.
