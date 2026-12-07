@@ -251,6 +251,7 @@ export class LocalAuthService implements AuthService {
     }
 
     const user = userResult[0];
+    await this.renewIfAging(sessionId, session.expiresAt);
     return {
       id: user.id,
       email: user.email,
@@ -263,5 +264,21 @@ export class LocalAuthService implements AuthService {
       addressFormChosen: user.addressFormChosen,
       createdAt: user.createdAt,
     };
+  }
+
+  /**
+   * Sliding renewal (DR-0039): once less than half the session lifetime is left,
+   * push the expiry to a full lifetime from now. The token stays the same, so
+   * clients need no change. At most one write per half-lifetime per session.
+   * A failed write must not fail the request: the session is still valid.
+   */
+  private async renewIfAging(sessionId: string, expiresAt: Date): Promise<void> {
+    const now = Date.now();
+    if (expiresAt.getTime() - now >= this.sessionDurationMs / 2) return;
+    try {
+      await this.sessionRepository.extend(sessionId, new Date(now + this.sessionDurationMs));
+    } catch {
+      /* best effort: retry happens on the next authenticated request */
+    }
   }
 }

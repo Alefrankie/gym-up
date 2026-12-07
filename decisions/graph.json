@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-28",
+  "generated": "2026-12-07",
   "nodes": [
     {
       "id": "DR-0001",
@@ -288,6 +288,30 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0037",
+      "title": "Adopt Outfit type, an icon-only floating dock and organic muscle figures across the app",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0038",
+      "title": "Add European Portuguese (pt-PT) locale support across UI, exercises, Coach (including gymrat), TTS, and voice dictation",
+      "status": "implemented",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0039",
+      "title": "Sliding session renewal with a 60-day lifetime",
+      "status": "implemented",
+      "tier": 2,
+      "scope": "system",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -404,6 +428,16 @@
     {
       "from": "DR-0036",
       "to": "DR-0035",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0037",
+      "to": "DR-0036",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0039",
+      "to": "DR-0027",
       "type": "depends_on"
     }
   ]

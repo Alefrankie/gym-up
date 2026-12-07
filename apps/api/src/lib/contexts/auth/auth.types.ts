@@ -103,6 +103,11 @@ export interface SessionRepository {
   findById(sessionId: string): Promise<{ userId: string; expiresAt: Date } | undefined>;
 
   /**
+   * Move an existing session's expiry to a new date (sliding renewal, DR-0039).
+   */
+  extend(sessionId: string, expiresAt: Date): Promise<void>;
+
+  /**
    * Delete a session by ID.
    */
   delete(sessionId: string): Promise<void>;

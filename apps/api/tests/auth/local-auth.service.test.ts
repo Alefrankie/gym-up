@@ -46,6 +46,7 @@ function createTestDb() {
 const mockSessionRepository: SessionRepository = {
   create: async () => {},
   findById: async () => undefined,
+  extend: async () => {},
   delete: async () => {},
   deleteByUserId: async () => {},
 };
@@ -155,6 +156,54 @@ describe('LocalAuthService', () => {
     it('should return null for invalid session', async () => {
       const user = await authService.getCurrentUser('invalid-session-id');
       expect(user).toBeNull();
+    });
+  });
+
+  // DR-0039: sliding session renewal.
+  describe('getCurrentUser session renewal', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const DURATION = 60 * DAY;
+
+    async function setup(expiresInMs: number, extendImpl?: () => Promise<void>) {
+      const extended: Array<{ sessionId: string; expiresAt: Date }> = [];
+      const repo: SessionRepository = {
+        ...mockSessionRepository,
+        findById: async () => ({ userId, expiresAt: new Date(Date.now() + expiresInMs) }),
+        extend: extendImpl ?? (async (sessionId, expiresAt) => { extended.push({ sessionId, expiresAt }); }),
+      };
+      const registrar = new LocalAuthService(mockSessionRepository, mockPasswordHasher, DURATION, testDb.db);
+      const { user } = await registrar.register({
+        email: `renew${Date.now()}${Math.random()}@example.com`,
+        password: 'password123',
+        displayName: 'Renew',
+        routineType: 'hombre',
+        weightUnit: 'kg',
+      });
+      const userId = user.id;
+      const service = new LocalAuthService(repo, mockPasswordHasher, DURATION, testDb.db);
+      return { service, extended, userId };
+    }
+
+    it('extends the session to a full lifetime once less than half is left', async () => {
+      const { service, extended, userId } = await setup(10 * DAY);
+      const before = Date.now();
+      const user = await service.getCurrentUser('sid-1');
+      expect(user?.id).toBe(userId);
+      expect(extended).toHaveLength(1);
+      expect(extended[0].sessionId).toBe('sid-1');
+      expect(extended[0].expiresAt.getTime()).toBeGreaterThanOrEqual(before + DURATION);
+      expect(extended[0].expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + DURATION);
+    });
+
+    it('does not write while more than half the lifetime is left', async () => {
+      const { service, extended } = await setup(45 * DAY);
+      expect(await service.getCurrentUser('sid-2')).not.toBeNull();
+      expect(extended).toHaveLength(0);
+    });
+
+    it('still authenticates when the renewal write fails', async () => {
+      const { service } = await setup(DAY, async () => { throw new Error('D1 unavailable'); });
+      expect(await service.getCurrentUser('sid-3')).not.toBeNull();
     });
   });
 });

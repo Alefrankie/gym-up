@@ -10,7 +10,8 @@ import { AuthGuard } from '../common/auth.guard';
 import { AUTH_SERVICE, DB, PASSWORD_HASHER } from '../tokens';
 import { AuthController } from './auth.controller';
 
-const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+// DR-0039: 60 days, renewed on use once half of it has passed.
+const SESSION_DURATION_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** Global so feature modules can use AuthGuard without importing this module. */
 @Global()

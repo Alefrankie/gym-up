@@ -50,6 +50,13 @@ export class SqliteSessionRepository implements SessionRepository {
   }
 
   /**
+   * Move a session's expiry forward (sliding renewal, DR-0039).
+   */
+  async extend(sessionId: string, expiresAt: Date): Promise<void> {
+    await this.db.update(sessions).set({ expiresAt }).where(eq(sessions.id, sessionId));
+  }
+
+  /**
    * Delete a session by ID.
    */
   async delete(sessionId: string): Promise<void> {
