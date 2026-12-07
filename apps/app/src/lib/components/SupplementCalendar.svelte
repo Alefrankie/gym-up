@@ -4,8 +4,8 @@
   import Icon from './Icon.svelte';
 
   /**
-   * A month of supplements: each day shows one coloured dot per supplement taken, so a missed creatine
-   * day stands out at a glance. Months go back as far as the history the API sends (about two).
+   * A month of supplements as a heat map: a day's tone deepens with the share of supplements taken,
+   * so a missed day stands out at a glance. Months go back as far as the history the API sends (about two).
    */
   let {
     items,
@@ -13,9 +13,6 @@
     selected = null,
     onpick,
   }: { items: SupplementDto[]; today: string; selected?: string | null; onpick?: (day: string) => void } = $props();
-
-  const COLORS = ['var(--accent)', 'var(--info)', 'var(--ok)', 'var(--ember)', '#c792ea', '#f07178'];
-  const colorOf = (i: number) => COLORS[i % COLORS.length]!;
 
   let offset = $state(0); // 0 = this month, -1 = last month
   const month = $derived.by(() => {
@@ -38,13 +35,17 @@
     return out;
   });
 
-  /** Days each supplement was taken out of all days in the shown month (taken daily, training or not). */
-  const adherence = $derived.by(() => {
-    const total = cells.filter((c) => c).length;
-    return items.map((s, i) => {
-      const n = cells.filter((c) => c?.taken.includes(i)).length;
-      return { name: s.name, color: colorOf(i), n, total, pct: total ? Math.round((n / total) * 100) : 0 };
-    });
+  /** Heat level 0–3 from the share of supplements taken that day; 3 only when every one is in. */
+  const level = (taken: number) => {
+    if (!items.length || taken === 0) return 0;
+    if (taken >= items.length) return 3;
+    return taken / items.length < 0.5 ? 1 : 2;
+  };
+
+  /** Doses taken against doses due, counting only days that have already started. */
+  const doses = $derived.by(() => {
+    const due = cells.filter((c) => c && !c.future);
+    return { n: due.reduce((sum, c) => sum + c!.taken.length, 0), total: due.length * items.length };
   });
 </script>
 
@@ -64,30 +65,22 @@
           class:today={c.key === today}
           class:future={c.future}
           class:picked={c.key === selected}
-          class:full={c.taken.length === items.length && items.length > 0}
+          data-level={level(c.taken.length)}
           disabled={c.future || !onpick}
           aria-pressed={c.key === selected}
-          aria-label={t('supplements.pickDay', { day: c.num })}
+          aria-label={`${t('supplements.pickDay', { day: c.num })}, ${t('supplements.monthTotal', { n: c.taken.length, total: items.length })}`}
           onclick={() => onpick?.(c.key)}
-        >
-          <span class="num">{c.num}</span>
-          <span class="dots">{#each c.taken as ti (ti)}<i style:background={colorOf(ti)}></i>{/each}</span>
-        </button>
+        >{c.num}</button>
       {:else}
         <span></span>
       {/if}
     {/each}
   </div>
-  <ul class="legend">
-    {#each adherence as a (a.name)}
-      <li>
-        <i style:background={a.color}></i>
-        <span class="name">{a.name}</span>
-        <span class="track"><span style:width={`${a.pct}%`} style:background={a.color}></span></span>
-        <span class="pct">{t('supplements.daysOf', { n: a.n, total: a.total })}</span>
-      </li>
-    {/each}
-  </ul>
+  <footer>
+    <span class="scale" aria-hidden="true">0<i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i>{t('supplements.heatAll')}</span>
+    <span class="total">{t('supplements.monthTotal', { n: doses.n, total: doses.total })}</span>
+  </footer>
+  <p class="hint">{t('supplements.calendarHint')}</p>
 </section>
 
 <style>
@@ -120,89 +113,85 @@
   }
   .day {
     display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 3px;
+    place-items: center;
     aspect-ratio: 1;
     min-height: 0;
     padding: 0;
     border: 0;
     border-radius: var(--radius);
     background: var(--surface-hi);
-    color: inherit;
+    color: var(--faint);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .day:disabled {
     cursor: default;
     opacity: 1;
   }
+  .day:not(.future) {
+    color: var(--muted);
+  }
+  .day[data-level='1'],
+  .scale [data-level='1'] {
+    background: color-mix(in oklab, var(--accent) 28%, var(--surface));
+    color: var(--text);
+  }
+  .day[data-level='2'],
+  .scale [data-level='2'] {
+    background: color-mix(in oklab, var(--accent) 58%, var(--surface));
+    color: var(--text);
+  }
+  .day[data-level='3'],
+  .scale [data-level='3'] {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .day.today {
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+  }
   .day.picked {
     box-shadow: 0 0 0 2px var(--text) inset;
   }
-  .day.full {
-    box-shadow: 0 0 0 1.5px var(--accent) inset;
-  }
-  .day.today .num {
-    color: var(--accent-hi);
+  .day.today.picked {
+    box-shadow: 0 0 0 2px var(--text) inset, 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
   }
   .day.future {
     background: none;
+    box-shadow: 0 0 0 1px var(--line) inset;
   }
-  .day.future .num {
-    color: var(--faint);
-  }
-  .num {
-    font-size: var(--t-xs);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .dots {
+  footer {
     display: flex;
-    gap: 2px;
-    min-height: 5px;
-  }
-  .dots i {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-  }
-  .legend {
-    list-style: none;
-    margin: 1rem 0 0;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-  }
-  .legend li {
-    display: grid;
-    grid-template-columns: 10px minmax(0, 6.5rem) 1fr auto;
     align-items: center;
-    gap: 0.5rem;
-    font-size: var(--t-sm);
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    font-size: var(--t-xs);
+    color: var(--muted);
   }
-  .legend i {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
+  .scale {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
-  .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .track {
-    height: 6px;
+  .scale i {
+    width: 12px;
+    height: 12px;
     border-radius: 3px;
     background: var(--surface-hi);
-    overflow: hidden;
   }
-  .track span {
-    display: block;
-    height: 100%;
-    border-radius: 3px;
+  .scale i:first-of-type {
+    margin-left: 2px;
   }
-  .pct {
-    text-align: right;
-    color: var(--muted);
+  .scale i:last-of-type {
+    margin-right: 2px;
+  }
+  .total {
     font-variant-numeric: tabular-nums;
+  }
+  .hint {
+    margin: 0.5rem 0 0;
+    font-size: var(--t-xs);
+    color: var(--faint);
   }
 </style>

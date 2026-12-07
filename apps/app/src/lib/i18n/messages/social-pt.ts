@@ -365,7 +365,7 @@ export const pt: Record<keyof typeof es, string> = {
   'more.qrCaption': 'Lê o código para abrir a Gym Up',
   'more.qrError': 'Não foi possível gerar o código QR. Tenta novamente.',
 
-  'supplements.stripLabel': '{label}: {total} de {count} dias este mês',
+  'supplements.stripLabel': '{label}: {total} dos últimos {count} dias',
   'supplements.prevMonth': 'Mês anterior',
   'supplements.nextMonth': 'Mês seguinte',
   'supplements.monthLabel': 'Suplementos de {month}',
@@ -404,6 +404,13 @@ export const pt: Record<keyof typeof es, string> = {
   'supplements.customLabel': 'Outro suplemento',
   'supplements.addButton': 'Adicionar suplemento',
   'supplements.removeTitle': 'Remover suplemento',
+  'supplements.tally': 'tomados hoje',
+  'supplements.tallyLabel': '{n} de {total} tomados hoje',
+  'supplements.rowTaken': 'Tomado',
+  'supplements.rowMark': 'Marcar',
+  'supplements.reminderPaused': 'Creatina tomada: avisos em pausa até amanhã às 9:00',
+  'supplements.monthTotal': '{n} de {total} tomas',
+  'supplements.heatAll': 'Todos',
 
   'auth.hidePassword': 'Ocultar palavra-passe',
   'auth.showPassword': 'Mostrar palavra-passe',

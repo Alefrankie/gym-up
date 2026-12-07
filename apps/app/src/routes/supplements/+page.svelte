@@ -1,5 +1,4 @@
 <script lang="ts">
-  import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
@@ -9,7 +8,7 @@
   import { invalidateCache } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import { longDate, relativeDay } from '#lib/dates';
-  import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, initial, loadSupplements, localDay, persistMark, withMark } from '#lib/supplements';
+  import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, loadSupplements, localDay, persistMark, withMark } from '#lib/supplements';
   import { cancelCreatineReminder, scheduleCreatineReminder } from '#lib/notify';
   import DayStrip from '#lib/components/DayStrip.svelte';
   import SupplementCalendar from '#lib/components/SupplementCalendar.svelte';
@@ -118,43 +117,54 @@
 
 <main>
   <BackLink href="/dashboard" label={t('nav.home')} />
-  <h1>{t('supplements.title')}</h1>
-  <p class="muted lead">{t('supplements.lead', { date: longDate() })}</p>
-  {#if creatine(list)}
-    <button type="button" class="reminder" role="switch" aria-checked={creatineReminderEnabled} aria-labelledby="reminder-label" aria-describedby="reminder-detail" aria-busy={reminderBusy} disabled={reminderBusy} onclick={toggleCreatineReminder}>
-      <span class="reminder-copy">
-        <strong id="reminder-label">{t('supplements.reminderChannel')}</strong>
-        <span id="reminder-detail">{t('supplements.reminderSchedule')}</span>
-        <span class="reminder-status" class:warn={$creatineReminderError && !reminderBusy} aria-live="polite">{reminderBusy ? '' : $creatineReminderError ? t('supplements.reminderNeedsAttention') : ''}</span>
-      </span>
-      <span class="reminder-track" class:on={creatineReminderEnabled} aria-hidden="true"><span class="reminder-thumb"></span></span>
-    </button>
-  {/if}
+  <header class="head">
+    <div>
+      <h1>{t('supplements.title')}</h1>
+      <p class="muted lead">{t('supplements.lead', { date: longDate() })}</p>
+    </div>
+    {#if list?.items.length}
+      {@const done = list.items.filter((s) => s.taken).length}
+      <p class="tally" aria-label={t('supplements.tallyLabel', { n: done, total: list.items.length })}>
+        <strong aria-hidden="true">{done}/{list.items.length}</strong>
+        <span aria-hidden="true">{t('supplements.tally')}</span>
+      </p>
+    {/if}
+  </header>
   {#if error || $creatineReminderError}<p class="error" role="alert">{error ?? t('supplements.reminderError')}</p>{/if}
 
   {#if list}
     <ul class="items">
       {#each list.items as s (s.id)}
-        <li>
-          <div class="row">
-            <button type="button" class="tick" class:on={s.taken} aria-pressed={s.taken} aria-label={`${s.name}: ${s.taken ? t('supplements.takenToday') : t('supplements.markTaken')}`} onclick={() => toggle(s.id, !s.taken)}>
-              {#if s.taken}<Icon name="check" size={18} />{:else}<span aria-hidden="true">{initial(s.name)}</span>{/if}
-            </button>
+        <li class="row" class:on={s.taken}>
+          <button type="button" class="mark" aria-pressed={s.taken} aria-label={`${s.name}: ${s.taken ? t('supplements.takenToday') : t('supplements.markTaken')}`} onclick={() => toggle(s.id, !s.taken)}>
+            <span class="tick" aria-hidden="true">{#if s.taken}<Icon name="check" size={20} />{/if}</span>
             <span class="grow">
               <strong>{s.name}</strong>
-              <span class="muted">
-                {tn('supplements.daysThisMonth', s.days.filter((d) => d.startsWith(list!.day.slice(0, 7))).length)}{#if s.streak > 1} · <span class="streak">{t('supplements.streak', { n: s.streak })}</span>{/if}
+              <span class="meta">
+                {#if s.streak > 1}<span class="streak">{t('supplements.streak', { n: s.streak })}</span>{:else}{tn('supplements.daysThisMonth', s.days.filter((d) => d.startsWith(list!.day.slice(0, 7))).length)}{/if}
               </span>
+              <DayStrip days={s.days} today={list.day} label={s.name} />
             </span>
-            <button type="button" class="ghost del" aria-label={t('supplements.removeLabel', { name: s.name })} onclick={() => (removing = { id: s.id, name: s.name })}><Icon name="trash" size={18} /></button>
-          </div>
-          <DayStrip days={s.days} today={list.day} label={s.name} />
+            <span class="state" aria-hidden="true">{s.taken ? t('supplements.rowTaken') : t('supplements.rowMark')}</span>
+          </button>
+          <button type="button" class="ghost del" aria-label={t('supplements.removeLabel', { name: s.name })} onclick={() => (removing = { id: s.id, name: s.name })}><Icon name="trash" size={18} /></button>
         </li>
       {/each}
     </ul>
     <button type="button" class="add" onclick={() => (adding = true)}><Icon name="plus" size={18} /> {t('supplements.addButton')}</button>
 
-    <SectionHeader title={t('supplements.calendar')} />
+    {#if creatine(list)}
+      {@const paused = creatineReminderEnabled && creatine(list)!.taken}
+      <button type="button" class="reminder" role="switch" aria-checked={creatineReminderEnabled} aria-labelledby="reminder-label" aria-describedby="reminder-detail" aria-busy={reminderBusy} disabled={reminderBusy} onclick={toggleCreatineReminder}>
+        <span class="reminder-copy">
+          <strong id="reminder-label">{t('supplements.reminderChannel')}</strong>
+          <span id="reminder-detail" aria-live="polite">{paused ? t('supplements.reminderPaused') : t('supplements.reminderSchedule')}</span>
+          <span class="reminder-status" class:warn={$creatineReminderError && !reminderBusy} aria-live="polite">{reminderBusy ? '' : $creatineReminderError ? t('supplements.reminderNeedsAttention') : ''}</span>
+        </span>
+        <span class="reminder-track" class:on={creatineReminderEnabled} aria-hidden="true"><span class="reminder-thumb"></span></span>
+      </button>
+    {/if}
+
     <SupplementCalendar items={list.items} today={list.day} selected={picked} onpick={(d) => (picked = picked === d ? null : d)} />
     {#if picked}
       {@const day = picked}
@@ -192,9 +202,31 @@
 {/if}
 
 <style>
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
   .lead {
     margin-top: -0.5rem;
     font-size: var(--t-sm);
+  }
+  .tally {
+    margin: 0 0 1rem;
+    display: grid;
+    justify-items: end;
+    flex: none;
+  }
+  .tally strong {
+    font-size: var(--t-num);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .tally span {
+    color: var(--muted);
+    font-size: var(--t-xs);
   }
   .reminder {
     display: flex;
@@ -203,7 +235,7 @@
     gap: 1rem;
     width: 100%;
     padding: 0.875rem 1rem;
-    margin: 0.25rem 0 1.25rem;
+    margin: 0 0 1.5rem;
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line) inset;
@@ -247,19 +279,48 @@
   }
   .items {
     list-style: none;
-    margin: 1rem 0;
+    margin: 1.25rem 0 0.75rem;
     padding: 0;
     display: grid;
-    gap: 1.25rem;
-  }
-  li {
-    display: grid;
-    gap: 0.6rem;
+    gap: 0.625rem;
   }
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line) inset;
+  }
+  .row.on {
+    background: var(--done);
+    box-shadow: 0 0 0 1px var(--done-edge) inset;
+  }
+  .mark {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 76px;
+    padding: 0.75rem 0.25rem 0.75rem 0.875rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    text-align: left;
+    font-weight: 400;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .row,
+    .tick,
+    .state {
+      transition: background-color 180ms var(--ease), box-shadow 180ms var(--ease), color 180ms var(--ease); /* dis-lint-ignore: app.css defines no motion duration tokens; matches the reminder switch */
+    }
+  }
+  .mark:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .tick {
     flex: none;
@@ -267,39 +328,45 @@
     place-items: center;
     width: 44px;
     height: 44px;
-    min-height: 44px;
-    padding: 0;
     border-radius: 50%;
-    background: var(--surface);
-    box-shadow: 0 0 0 1.5px var(--line-strong) inset;
+    box-shadow: 0 0 0 2px var(--line-strong) inset;
     color: var(--accent-ink);
   }
-  /* Untaken row tick: the supplement's initial instead of an empty dark circle. */
-  .row .tick:not(.on) {
-    background: var(--accent-soft);
-    box-shadow: none;
-    color: var(--accent-hi);
-    font-weight: 650;
-  }
+  .on .tick,
   .tick.on {
-    background: var(--done);
-    box-shadow: inset 0 0 0 1.5px var(--done-edge);
-    color: var(--done-ink);
+    background: var(--accent);
+    box-shadow: none;
   }
   .grow {
     flex: 1;
     min-width: 0;
     display: grid;
-    gap: 0.1rem;
+    gap: 0.375rem;
   }
-  .grow .muted {
+  .grow strong {
+    font-size: var(--t-md);
+    font-weight: 600;
+  }
+  .meta {
+    color: var(--muted);
     font-size: var(--t-sm);
   }
   .streak {
     color: var(--ember);
   }
+  .state {
+    flex: none;
+    font-size: var(--t-sm);
+    color: var(--muted);
+  }
+  .on .state {
+    color: var(--accent-hi);
+    font-weight: 600;
+  }
   .del {
-    width: 40px;
+    flex: none;
+    width: 48px;
+    min-height: 48px;
     padding: 0;
     color: var(--faint);
   }
@@ -310,7 +377,7 @@
     gap: 0.4rem;
     width: 100%;
     min-height: 48px;
-    margin: -0.25rem 0 1.75rem;
+    margin: 0 0 1.25rem;
     border-radius: var(--radius);
     background: none;
     box-shadow: 0 0 0 1px var(--line-strong) inset;

@@ -1,40 +1,42 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
-  /** Every day of the month containing `today` (YYYY-MM-DD), one small cell each: filled when taken, dimmed when still ahead. */
+  /** The last seven days ending on `today` (YYYY-MM-DD), one short bar each: filled when taken, today outlined. */
   let { days, today, label }: { days: string[]; today: string; label: string } = $props();
 
+  const SPAN = 7;
   const cells = $derived.by(() => {
     const on = new Set(days);
-    const [y, m] = today.split('-').map(Number) as [number, number];
-    const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const prefix = today.slice(0, 8);
-    return Array.from({ length: count }, (_, i) => {
-      const key = `${prefix}${String(i + 1).padStart(2, '0')}`;
-      return { key, on: on.has(key), future: key > today };
+    const end = new Date(`${today}T00:00:00Z`);
+    return Array.from({ length: SPAN }, (_, i) => {
+      const d = new Date(end);
+      d.setUTCDate(end.getUTCDate() - (SPAN - 1 - i));
+      const key = d.toISOString().slice(0, 10);
+      return { key, on: on.has(key), today: key === today };
     });
   });
   const total = $derived(cells.filter((c) => c.on).length);
 </script>
 
-<div class="strip" role="img" aria-label={t('supplements.stripLabel', { label, total, count: cells.length })}>
-  {#each cells as c (c.key)}<span class:on={c.on} class:future={c.future} title={c.key}></span>{/each}
-</div>
+<span class="strip" role="img" aria-label={t('supplements.stripLabel', { label, total, count: SPAN })}>
+  {#each cells as c (c.key)}<span class:on={c.on} class:today={c.today}></span>{/each}
+</span>
 
 <style>
   .strip {
     display: flex;
-    gap: 3px;
+    gap: 4px;
   }
-  span {
-    flex: 1;
-    height: 18px;
+  span span {
+    width: 14px;
+    height: 6px;
     border-radius: 3px;
-    background: var(--surface-hi);
+    background: var(--raised);
   }
-  span.on {
+  span span.on {
     background: var(--accent);
   }
-  span.future {
-    opacity: 0.4;
+  span span.today {
+    outline: 1px solid var(--muted);
+    outline-offset: 1px;
   }
 </style>
