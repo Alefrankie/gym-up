@@ -37,7 +37,13 @@ export type PatternId =
   | 'incline_press'
   | 'goblet_squat'
   | 'front_squat'
-  | 'air_squat';
+  | 'air_squat'
+  | 'single_leg_press'
+  | 'lying_leg_curl'
+  | 'glute_bridge'
+  | 'barbell_glute_bridge'
+  | 'decline_push_up'
+  | 'seated_calf_raise';
 
 type P = [number, number];
 type Arm = { ua: number; fa: number };
@@ -402,6 +408,74 @@ export const PATTERNS: Record<PatternId, Pattern> = {
     box: [20, 15, 175, 175],
     thumb: [40, 20, 150, 165],
   },
+  // ---- fourth batch: the variants that kept the bust ----
+  single_leg_press: {
+    ground: 185,
+    kneeBend: 'up',
+    extras: ['platform'],
+    pads: [[[72, 156], [24, 116], 8], [[60, 160], [102, 160], 7]],
+    props: [[76, 163, 6, 22, 'post']],
+    // The working leg pushes the sled; the other rests bent on the seat.
+    A: { anchor: 'ik', at: [78, 142], legs: { near: [140, 92], far: [104, 166] }, torso: -50, near: { ua: 150, fa: 110 } },
+    B: { anchor: 'ik', at: [78, 142], legs: { near: [116, 116], far: [104, 166] }, torso: -50, near: { ua: 150, fa: 110 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: -1, off: 2.2, w: 10.5 }],
+    box: [10, 40, 170, 170],
+    thumb: [20, 60, 150, 150],
+  },
+  lying_leg_curl: {
+    ground: 185,
+    liftFirst: true,
+    extras: ['roller'],
+    bench: [20, 130, 140, 9],
+    // Face down, head to the right: the torso points right so the chest faces the bench.
+    A: { anchor: 'hip', at: [88, 118], th: 270, sh: 270, torso: 90, near: { ua: 180, fa: 160 }, toe: [-2, 9] },
+    B: { anchor: 'hip', at: [88, 118], th: 270, sh: 20, torso: 90, near: { ua: 180, fa: 160 }, toe: [-10, -3] },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: 1, off: 2.2, w: 10.5 }],
+    box: [5, 30, 170, 170],
+    thumb: [15, 50, 150, 150],
+  },
+  glute_bridge: {
+    ground: 184,
+    liftFirst: true,
+    elbowBend: 'up',
+    A: { anchor: 'ik', at: [98, 170], legs: { near: [136, 178], far: [136, 178] }, torso: -90, near: { ua: 0, fa: 0 }, hands: [74, 180] },
+    B: { anchor: 'ik', at: [100, 140], legs: { near: [136, 178], far: [136, 178] }, torso: -125, near: { ua: 0, fa: 0 }, hands: [74, 180] },
+    hot: [{ seg: 'torso', a: -0.08, b: 0.2, side: -1, off: 5.5, w: 12 }],
+    box: [15, 60, 150, 150],
+    thumb: [25, 80, 140, 140],
+  },
+  barbell_glute_bridge: {
+    ground: 184,
+    liftFirst: true,
+    elbowBend: 'up',
+    A: { anchor: 'ik', at: [98, 170], legs: { near: [136, 178], far: [136, 178] }, torso: -90, near: { ua: 0, fa: 0 }, hands: [98, 164] },
+    B: { anchor: 'ik', at: [100, 140], legs: { near: [136, 178], far: [136, 178] }, torso: -125, near: { ua: 0, fa: 0 }, hands: [100, 134] },
+    hot: [{ seg: 'torso', a: -0.08, b: 0.2, side: -1, off: 5.5, w: 12 }],
+    box: [15, 60, 150, 150],
+    thumb: [25, 80, 140, 140],
+  },
+  decline_push_up: {
+    ground: 185,
+    elbowBend: 'up',
+    bench: [8, 120, 44, 9],
+    A: { anchor: 'feet', at: [30, 112], sh: 96.4, th: 96.4, torso: 96.4, near: { ua: 0, fa: 0 }, hands: [152, 180], toe: [3, 8] },
+    B: { anchor: 'feet', at: [30, 112], sh: 112, th: 112, torso: 112, near: { ua: 0, fa: 0 }, hands: [152, 180], toe: [3, 8] },
+    hot: [{ seg: 'torso', a: 0.58, b: 0.95, side: 1, off: 6, w: 12 }],
+    box: [5, 40, 175, 175],
+    thumb: [15, 60, 160, 160],
+  },
+  seated_calf_raise: {
+    ground: 185,
+    liftFirst: true,
+    kneeBend: 'up',
+    elbowBend: 'down',
+    props: [[46, 136, 52, 8, 'pad'], [68, 144, 6, 41, 'post']],
+    A: { anchor: 'ik', at: [80, 128], legs: { near: [118, 179], far: [118, 179] }, torso: 6, near: { ua: 0, fa: 0 }, hands: [112, 118], toe: [12, 2.5] },
+    B: { anchor: 'ik', at: [80, 128], legs: { near: [118, 171], far: [118, 171] }, torso: 6, near: { ua: 0, fa: 0 }, hands: [112, 110], toe: [10, 9] },
+    hot: [{ seg: 'shin', a: 0.1, b: 0.6, side: 1, off: 1.5, w: 8 }],
+    box: [25, 40, 160, 160],
+    thumb: [45, 60, 130, 130],
+  },
 };
 
 export type Movement = { pattern: PatternId; implement: Implement };
@@ -453,6 +527,12 @@ map('incline_press', 'dumbbell', ['Incline Press', 'Incline Dumbbell Press']);
 map('goblet_squat', 'dumbbell', ['Goblet Squat', 'Sumo Squat']);
 map('front_squat', 'barbell', ['Front Squat', 'Smith Machine Front Squat']);
 map('air_squat', 'none', ['Bodyweight Squat']);
+map('single_leg_press', 'none', ['Single Leg Press']);
+map('lying_leg_curl', 'none', ['Lying Leg Curl']);
+map('glute_bridge', 'none', ['Glute Bridge']);
+map('barbell_glute_bridge', 'barbell', ['Barbell Glute Bridge']);
+map('decline_push_up', 'none', ['Decline Push Up']);
+map('seated_calf_raise', 'none', ['Seated Calf Raise']);
 
 /** Every mapped catalog name, for tests. */
 export const MAPPED_NAMES = Object.keys(MOVEMENTS);
