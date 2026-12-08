@@ -3,6 +3,8 @@
   import { t } from '#lib/i18n';
   import { TYPE_LABELS, equipment, muscle, style } from '#lib/labels';
   import Icon from './Icon.svelte';
+  import { movementFor } from '#lib/movement';
+  import MovementFigure from './MovementFigure.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import TechniqueSheet from './TechniqueSheet.svelte';
 
@@ -14,6 +16,7 @@
   let {
     exercise,
     exerciseId,
+    catalogName,
     name,
     primary,
     secondary = [],
@@ -27,6 +30,8 @@
     inset?: boolean;
     exercise?: {
       id: string;
+      /** Catalog (English) name: picks the movement figure. */
+      name?: string;
       primaryMuscle: string;
       secondaryMuscles: string[];
       equipment?: string;
@@ -34,6 +39,9 @@
       styles?: string[];
     };
     exerciseId?: string;
+    /** Catalog (English) name when `exercise` is not given: picks the movement figure. */
+    catalogName?: string;
+    /** Display name, already localized. */
     name: string;
     primary?: string;
     secondary?: string[];
@@ -47,6 +55,7 @@
   const resolvedId = $derived(exercise?.id ?? exerciseId ?? '');
   const resolvedPrimary = $derived(exercise?.primaryMuscle ?? primary ?? '');
   const resolvedSecondary = $derived(exercise?.secondaryMuscles ?? secondary);
+  const movement = $derived(movementFor(exercise?.name ?? catalogName));
   const resolvedTop = $derived(
     top ?? (exercise ? [muscle(exercise.primaryMuscle), exercise.equipment ? equipment(exercise.equipment) : null].filter(Boolean).join(' · ') : undefined),
   );
@@ -65,8 +74,14 @@
   let techOpen = $state(false);
 </script>
 
-<section class="hero" class:inset aria-label={name}>
-  <span class="hfig" aria-hidden="true"><MuscleFigure primary={resolvedPrimary} secondary={resolvedSecondary} size={120} /></span>
+<section class="hero" class:inset class:moving={!!movement} aria-label={name}>
+  <span class="hfig" class:moving={!!movement} aria-hidden="true">
+    {#if movement}
+      <MovementFigure {movement} size={150} animate />
+    {:else}
+      <MuscleFigure primary={resolvedPrimary} secondary={resolvedSecondary} size={120} />
+    {/if}
+  </span>
   {#if step}<span class="step">{step}</span>{/if}
   <div class="htext">
     {#if resolvedTop}<span class="hmeta">{resolvedTop}</span>{/if}
@@ -104,6 +119,16 @@
     position: absolute;
     right: -6px;
     top: calc(env(safe-area-inset-top) + 0.25rem);
+  }
+  /* A whole body needs more height than the bust: the feet stay clear above "Technique". */
+  .hero.moving {
+    min-height: 212px;
+  }
+  .hfig.moving {
+    right: 0;
+  }
+  .inset .hfig.moving {
+    top: 0.25rem;
   }
   .step {
     position: absolute;

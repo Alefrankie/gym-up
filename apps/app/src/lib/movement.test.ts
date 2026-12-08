@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { EXERCISE_NAMES_ES } from '@gym-up/contracts';
+import { MAPPED_NAMES, PATTERNS, TEMPO, ik, movementFor, progressAt, scene, solve, type PatternId } from './movement';
+
+const ids = Object.keys(PATTERNS) as PatternId[];
+const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+describe('movementFor', () => {
+  it('maps catalog names and leaves the rest to the muscle bust', () => {
+    expect(movementFor('Squat')).toEqual({ pattern: 'squat', implement: 'barbell' });
+    expect(movementFor('Dumbbell Row')).toEqual({ pattern: 'one_arm_row', implement: 'dumbbell' });
+    expect(movementFor('Plank')).toBeNull();
+    expect(movementFor(undefined)).toBeNull();
+  });
+
+  it('only maps names that exist in the catalog', () => {
+    for (const name of MAPPED_NAMES) expect(EXERCISE_NAMES_ES[name], name).toBeDefined();
+  });
+
+  it('uses every pattern', () => {
+    const used = new Set(MAPPED_NAMES.map((n) => movementFor(n)!.pattern));
+    expect([...used].sort()).toEqual([...ids].sort());
+  });
+});
+
+describe('kinematics', () => {
+  it('keeps bone lengths through the whole rep', () => {
+    for (const id of ids) {
+      const p = PATTERNS[id];
+      if (p.view === 'front') continue;
+      for (const pose of [p.A, p.B]) {
+        const j = solve(pose, p);
+        expect(dist(j.hip, j.knee)).toBeCloseTo(38);
+        expect(dist(j.knee, j.ankle)).toBeCloseTo(36);
+        expect(dist(j.hip, j.shoulder)).toBeCloseTo(52);
+        expect(dist(j.near.elbow, j.near.hand)).toBeCloseTo(26);
+      }
+    }
+  });
+
+  it('keeps planted feet still', () => {
+    for (const id of ['squat', 'hinge', 'curl', 'triceps_pushdown'] as const) {
+      const p = PATTERNS[id];
+      if (p.view === 'front') continue;
+      expect(solve(p.A, p).ankle).toEqual(solve(p.B, p).ankle);
+    }
+  });
+
+  it('IK plants the lunge feet on their targets at both ends', () => {
+    const p = PATTERNS.lunge;
+    if (p.view === 'front') throw new Error('lunge is a side pattern');
+    for (const pose of [p.A, p.B]) {
+      const { knee, ankle } = ik(pose.at, pose.legs!.near);
+      expect(dist(ankle, pose.legs!.near)).toBeLessThan(0.5);
+      expect(dist(pose.at, knee)).toBeCloseTo(38);
+      // The knee bends forward.
+      expect(knee[0]).toBeGreaterThan(Math.min(pose.at[0], ankle[0]));
+    }
+  });
+
+  it('stays inside the drawing box', () => {
+    for (const id of ids) {
+      for (const t of [0, 0.5, 1]) {
+        for (const s of scene(id, 'barbell', t)) {
+          if (s.k === 'circle') {
+            // Inside the pattern's own frame.
+            const [x, y, w, h] = PATTERNS[id].box;
+            expect(s.cx).toBeGreaterThan(x);
+            expect(s.cx).toBeLessThan(x + w);
+            expect(s.cy).toBeGreaterThan(y);
+            expect(s.cy).toBeLessThan(y + h);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('progressAt', () => {
+  it('runs A -> B -> hold -> A -> rest on the shared tempo', () => {
+    const total = TEMPO.lower + TEMPO.hold + TEMPO.lift + TEMPO.rest;
+    expect(progressAt('squat', 0)).toBe(0);
+    expect(progressAt('squat', TEMPO.lower + 0.1)).toBe(1);
+    expect(progressAt('squat', total - 0.1)).toBe(0);
+    expect(progressAt('squat', total)).toBe(0);
+    // Curls lift first, so B is reached after the shorter lift phase.
+    expect(progressAt('curl', TEMPO.lift + 0.05)).toBe(1);
+  });
+});

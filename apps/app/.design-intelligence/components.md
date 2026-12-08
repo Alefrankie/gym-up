@@ -42,7 +42,8 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Carga | `Skeleton` | Con la forma del contenido final. |
 | Avatar | `Avatar` | |
 | Menú de perfil | `ProfileMenu` | Sobre `ActionSheet` con `header` de identidad. |
-| Figura muscular | `MuscleFigure` | Busto orgánico. |
+| Figura muscular | `MuscleFigure` | Busto orgánico. Fallback cuando el ejercicio no tiene patrón de movimiento. |
+| Figura en movimiento | `MovementFigure` | Perfil orgánico que hace el ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)). `animate` en cabecera y Técnica; pose fija (`thumb`) en listas. Patrones y mapeo en `src/lib/movement.ts`; colores `--figure-*`. |
 | Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. |
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |
 | Ficha de ejercicio | `ExerciseInfo`, `ExerciseScreen` | |
