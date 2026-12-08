@@ -136,3 +136,7 @@ DR-0017 §4 and `PRODUCT.md` exclude hosted video. This record keeps that: no ho
     pieces.
   - 27 patterns now cover 97 catalog exercises (previously 42). Every pose was checked start and end in a
     render of the real `scene()`; the owner did not review this batch on a canvas first.
+  - Shipped in PR #24 (`v0.50.0`) and PR #25 (`v0.51.0`, migrations 0030–0033 applied by the release).
+- **2026-12-08** — fourth batch on branch `feat/more-figure-variants`: Single Leg Press (the free leg rests on the
+  seat), Lying Leg Curl (face down with roller), Glute Bridge and Barbell Glute Bridge, Decline Push Up (feet on
+  a bench) and Seated Calf Raise. 33 patterns cover 103 exercises.
