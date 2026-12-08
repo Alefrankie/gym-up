@@ -37,6 +37,8 @@
   import Icon from '#lib/components/Icon.svelte';
   import SupplementsCard from '#lib/components/SupplementsCard.svelte';
   import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
+  import ProgressRing from '#lib/components/ProgressRing.svelte';
+  import { formatCompactDuration, isMeaningfulDuration } from '#lib/history-month';
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
   import { coachLine, speakSample } from '#lib/coach/coach.svelte';
@@ -135,7 +137,9 @@
   // Weekday programs: Home shows the routine named after today, not the next one in the rotation.
   let planned = $state<Extract<TodayWorkoutResponse, { kind: 'workout_day' }>[]>([]);
   // The routine coming up after today's (shown on rest days and once today's is done).
-  let nextUp = $state<{ name: string; weekday: number } | null>(null);
+  let nextUp = $state<{ id: string; name: string; weekday: number } | null>(null);
+  // The plan of the routine coming up: once today's is done, its card shows what comes next.
+  let nextPlan = $state<Extract<TodayWorkoutResponse, { kind: 'workout_day' }> | null>(null);
   let restDay = $state(false);
   let byWeekday = $state(false);
   // Until the program's weekdays are known, the rotation's suggestion may be the wrong day (e.g. Friday on a Saturday rest day).
@@ -161,7 +165,15 @@
       const pick = routineForDate(program.routines, new Date());
       if (!pick) return;
       byWeekday = true;
-      nextUp = pick.next && pick.nextWeekday !== null ? { name: pick.next.name, weekday: pick.nextWeekday } : null;
+      nextUp = pick.next && pick.nextWeekday !== null ? { id: pick.next.id, name: pick.next.name, weekday: pick.nextWeekday } : null;
+      if (nextUp) {
+        const nextId = nextUp.id;
+        const keep = (d: TodayWorkoutResponse) => (nextPlan = d.kind === 'workout_day' ? d : null);
+        // Extra detail only: without it the card still names the next routine.
+        void cachedGet(`/workouts/routine/${nextId}`, todayWorkoutResponseSchema, { onCached: (c) => keep(c.data) })
+          .then((r) => keep(r.data))
+          .catch(() => {});
+      }
       if (pick.matches.length === 0) {
         restDay = true;
         return;
@@ -283,14 +295,65 @@
     return { now: sum(weekDays[0]!, end), prev: sum(prevStart, weekDays[0]!) };
   });
   /** "Next up: Monday, on Monday." says the day twice when the routine is named after it. */
-  function nextLine(next: { name: string; weekday: number }, key: 'home.nextOn' | 'home.doneNext', sameKey: 'home.nextOnSame' | 'home.doneNextSame') {
+  function nextLine(next: { name: string; weekday: number }) {
     const day = weekdayName(next.weekday);
     // Routines are often named after a weekday in either language ("Monday" with the app in Spanish).
     const names = ['en-US', 'es-ES', 'pt-PT'].flatMap((l) => { const n = new Date(Date.UTC(2024, 0, 1 + ((next.weekday + 6) % 7))).toLocaleDateString(l, { weekday: 'long', timeZone: 'UTC' }).toLowerCase(); return n.endsWith('-feira') ? [n, n.replace(/-feira$/, '')] : [n]; });
     const same = [day.toLowerCase(), ...names].includes(next.name.trim().toLowerCase());
-    return same ? t(sameKey, { day }) : t(key, { name: next.name, day });
+    return same ? t('home.nextOnSame', { day }) : t('home.nextOn', { name: next.name, day });
   }
+  /** Today's finished workout from the history page already loaded, for the done card's figures. */
+  const historyItem = (id: string | null | undefined) => (id ? (historyItems.find((h) => h.id === id) ?? null) : null);
+  /** Volume in tonnes with one decimal, as the week tile shows it. */
+  const tonnes = (kg: number) => (Math.round(kg / 100) / 10).toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
 </script>
+
+<!-- Today's routine already done (DR-0037, variant D): a full ring and the session's figures lead to its summary;
+     below, what comes next, or the week's close when nothing is scheduled. -->
+{#snippet doneCard(href: string, name: string, item: WorkoutHistoryItemDto | null)}
+  <a class="done-card" {href} aria-label={t('home.doneAria', { name })}>
+    <span class="dc-row">
+      <ProgressRing value={1} size={56} stroke={5.5}><span class="dc-check"><Icon name="check" size={22} /></span></ProgressRing>
+      <span class="dc-head">
+        <span class="dc-label">{t('home.doneToday')}</span>
+        <strong>{name}</strong>
+      </span>
+      <span class="dc-chev"><Icon name="right" size={20} /></span>
+    </span>
+    {#if item}
+      <span class="dc-facts">
+        {#if isMeaningfulDuration(item.durationSeconds)}
+          <span class="fact"><span class="k">{t('finish.duration')}</span><span class="v">{formatCompactDuration(item.durationSeconds)}</span></span>
+        {/if}
+        {#if item.totalVolume > 0}
+          <span class="fact"><span class="k">{t('summary.volume')}</span><span class="v ember">{tonnes(item.totalVolume)}<small>t</small></span></span>
+        {/if}
+        <span class="fact"><span class="k">{t('workout.exercises')}</span><span class="v">{item.exerciseCount}</span></span>
+      </span>
+    {/if}
+  </a>
+  {#if nextUp}
+    {@const href = editHref(nextUp.id)}
+    <svelte:element this={href ? 'a' : 'div'} class="next-up" {href}>
+      <span class="nu-top">
+        <span class="nu-head">
+          <span class="nu-eyebrow">{t('home.nextUpOn', { day: weekdayName(nextUp.weekday) })}</span>
+          <strong>{nextUp.name}</strong>
+        </span>
+        {#if href}<span class="dc-chev"><Icon name="right" size={20} /></span>{/if}
+      </span>
+      {#if nextPlan && nextPlan.routineDay.id === nextUp.id}
+        <span class="meta">{nextPlan.routineDay.focus ? `${nextPlan.routineDay.focus} · ` : ''}{sessionSummary(nextPlan.exercises)}</span>
+        <MuscleCoverage muscles={muscleLoad(nextPlan.exercises)} compact />
+      {/if}
+    </svelte:element>
+  {:else if weekDone >= weekTarget}
+    <div class="next-up">
+      <span class="nu-eyebrow">{t('home.weekComplete')}</span>
+      <strong>{t('home.weekCount', { done: weekDone, target: weekTarget })}</strong>
+    </div>
+  {/if}
+{/snippet}
 
 <main>
   <header class="top">
@@ -377,24 +440,19 @@
             </li>
           {/each}
         </ul>
-        {#if nextUp}<span class="muted">{nextLine(nextUp, 'home.nextOn', 'home.nextOnSame')}</span>{/if}
+        {#if nextUp}<span class="muted">{nextLine(nextUp)}</span>{/if}
       </section>
     {:else if (byWeekday && restDay) || today?.kind === 'rest_day'}
       {@const doneRest = recent.find((r) => localDay(new Date(r.workoutDate)) === localDay() && r.status === 'completed')}
       {#if doneRest}
         <!-- Trained on a rest day: the card reports it like any finished day instead of offering to train again. -->
-        <a class="today done" href={`/workout/${doneRest.id}`}>
-          <span class="label ok"><Icon name="check" size={14} /> {t('home.doneToday')}</span>
-          <strong>{doneRest.routineDayName}</strong>
-          <span class="muted">{t('home.seeSummary')}</span>
-          {#if nextUp}<span class="muted">{nextLine(nextUp, 'home.doneNext', 'home.doneNextSame')}</span>{/if}
-        </a>
+        {@render doneCard(`/workout/${doneRest.id}`, doneRest.routineDayName, doneRest)}
       {:else if byWeekday && restDay}
       <!-- A planned rest day never blocks training: plans change, the gym is still open. -->
       <section class="today">
         <span class="label">{t('common.today')}</span>
         <strong>{t('home.restDay')}</strong>
-        {#if nextUp}<span class="muted">{nextLine(nextUp, 'home.nextOn', 'home.nextOnSame')}</span>{/if}
+        {#if nextUp}<span class="muted">{nextLine(nextUp)}</span>{/if}
         <div class="actions">
           <span></span>
           <button type="button" class="go secondary" onclick={() => (logDay = localDay())}><Icon name="bolt" size={16} /> {t('home.trainAnyway')}</button>
@@ -416,12 +474,7 @@
     {:else if (planned[0] ?? today)?.kind === 'workout_day'}
       {@const w = (planned[0] ?? today) as Extract<TodayWorkoutResponse, { kind: 'workout_day' }>}
       {#if w.workoutStatus === 'completed'}
-        <a class="today done" href={w.existingWorkoutId ? `/workout/${w.existingWorkoutId}` : '/history'}>
-          <span class="label ok"><Icon name="check" size={14} /> {t('home.doneToday')}</span>
-          <strong>{w.routineDay.dayName}</strong>
-          <span class="muted">{t('home.seeSummary')}</span>
-          {#if byWeekday && nextUp}<span class="muted">{nextLine(nextUp, 'home.doneNext', 'home.doneNextSame')}</span>{/if}
-        </a>
+        {@render doneCard(w.existingWorkoutId ? `/workout/${w.existingWorkoutId}` : '/history', w.routineDay.dayName, historyItem(w.existingWorkoutId))}
       {:else}
         <section class="today">
           <a class="edit" href={editHref(w.routineDay.id)}>
@@ -657,6 +710,116 @@
   .today-tile:empty {
     display: none;
   }
+  /* The reserved height is for the routine card while it loads; a finished day is only as tall as its content. */
+  .today-tile:has(.done-card) {
+    min-height: 0;
+  }
+  .done-card {
+    display: grid;
+    gap: 0.75rem;
+    border-radius: var(--radius-md);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .dc-row {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+  .dc-check {
+    display: grid;
+    color: var(--accent-hi);
+  }
+  .dc-head,
+  .nu-head {
+    display: grid;
+    gap: 0.2rem;
+    flex: 1;
+    min-width: 0;
+  }
+  .dc-label {
+    color: var(--done-ink);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .dc-head strong {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: 1.75rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  .dc-chev {
+    display: grid;
+    flex: none;
+    color: var(--muted);
+  }
+  .dc-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+  }
+  .fact {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .fact .k {
+    color: var(--muted);
+    font-size: var(--t-xs);
+  }
+  .fact .v {
+    font-size: var(--t-lg);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .fact .v small {
+    margin-left: 0.2rem;
+    color: var(--muted);
+    font-size: var(--t-xs);
+    font-weight: 500;
+  }
+  .fact .v.ember {
+    color: var(--ember);
+  }
+  .next-up {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--line);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .nu-top {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .nu-eyebrow {
+    color: var(--muted);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .next-up strong {
+    font-size: var(--t-lg);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .done-card:focus-visible,
+  .next-up:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
   .today-tile .today {
     margin: 0;
     padding: 0;
@@ -787,9 +950,6 @@
     color: var(--accent-hi);
     font-size: var(--t-sm);
     font-weight: 600;
-  }
-  .label.ok {
-    color: var(--ok);
   }
   .today .edit {
     display: grid;
