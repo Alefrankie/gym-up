@@ -30,6 +30,7 @@ export class SqliteProgressRepository implements ProgressRepository {
       .select({
         workoutDate: workouts.workoutDate,
         reps: workoutEntries.reps,
+        repsRight: workoutEntries.repsRight,
         weight: workoutEntries.weight,
       })
       .from(workoutEntries)

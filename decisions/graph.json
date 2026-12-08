@@ -316,7 +316,7 @@
     {
       "id": "DR-0040",
       "title": "Unilateral exercises with per-side set logging",
-      "status": "proposed",
+      "status": "accepted",
       "tier": 3,
       "scope": "system",
       "owner": "@alefrank"
@@ -324,7 +324,7 @@
     {
       "id": "DR-0041",
       "title": "Animated movement figures, catalog expansion and grouped exercise list",
-      "status": "proposed",
+      "status": "accepted",
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"

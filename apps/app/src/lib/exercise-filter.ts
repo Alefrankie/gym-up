@@ -279,3 +279,32 @@ export function filterExercises(
   scored.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
   return scored.map((s) => s.e);
 }
+
+/** Whether any filter is set: with none, the picker leads with favourites and recents (DR-0041). */
+export const hasFilter = (f: ExerciseFilter): boolean => !!(f.q.trim() || f.muscle || f.equipment || f.style);
+
+/**
+ * Exercises grouped by primary muscle, in the order of the muscle chips; muscles outside them (neck, full body,
+ * other) come last. The order inside each group is kept, so a filtered list stays alphabetical.
+ */
+export function groupByMuscle<T extends { primaryMuscle: string }>(items: readonly T[]): { muscle: string; items: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const e of items) {
+    const list = groups.get(e.primaryMuscle);
+    if (list) list.push(e);
+    else groups.set(e.primaryMuscle, [e]);
+  }
+  const order = (m: string) => {
+    const i = (FILTER_MUSCLES as readonly string[]).indexOf(m);
+    return i < 0 ? FILTER_MUSCLES.length : i;
+  };
+  return [...groups.entries()].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)).map(([muscle, list]) => ({ muscle, items: list }));
+}
+
+/** The exercises last logged, most recent first (DR-0041). */
+export function recentExercises<T extends { lastUsedAt?: string | null }>(items: readonly T[], limit = 10): T[] {
+  return items
+    .filter((e) => e.lastUsedAt)
+    .sort((a, b) => Date.parse(b.lastUsedAt!) - Date.parse(a.lastUsedAt!))
+    .slice(0, limit);
+}

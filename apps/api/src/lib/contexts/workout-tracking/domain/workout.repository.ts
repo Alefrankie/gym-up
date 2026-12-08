@@ -49,8 +49,13 @@ export interface WorkoutDetailEntry {
   muscleGroup: string;
   /** `weight_reps` | `bodyweight_reps` | `duration` | `distance_duration` (exercises.exercise_type). */
   exerciseType: string;
+  /** Worked one side at a time (DR-0040). */
+  isUnilateral: boolean;
   setNumber: number;
+  /** Reps; for a unilateral exercise, the left side. */
   reps: number;
+  /** Right-side reps of a unilateral set; null for bilateral sets and older rows. */
+  repsRight: number | null;
   weight: number; // kg — external load (added weight)
   completed: boolean;
   notes: string | null;
@@ -211,6 +216,9 @@ export abstract class WorkoutRepository {
    * lifter's own mass is not part of the load.
    */
   abstract getExerciseType(exerciseId: string): Promise<string | undefined>;
+
+  /** Whether the exercise is worked one side at a time (DR-0040); `false` for an unknown id. */
+  abstract isUnilateral(exerciseId: string): Promise<boolean>;
 }
 
 /**
@@ -221,7 +229,7 @@ export abstract class WorkoutRepository {
 export type WorkoutEntryPatch = Partial<
   Pick<
     WorkoutEntry,
-    'reps' | 'weight' | 'completed' | 'notes' | 'setType' | 'bodyWeightKgAtSet'
+    'reps' | 'repsRight' | 'weight' | 'completed' | 'notes' | 'setType' | 'bodyWeightKgAtSet'
   >
 >;
 

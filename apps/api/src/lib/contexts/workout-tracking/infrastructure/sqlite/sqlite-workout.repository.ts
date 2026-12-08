@@ -255,7 +255,8 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         completedAt: workouts.completedAt,
         routineDayName: routineDays.dayName,
         exerciseCount: sql<number>`COUNT(DISTINCT ${workoutEntries.exerciseId})`,
-        totalVolume: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN ${workoutEntries.reps} * ${workoutEntries.weight} ELSE 0 END), 0)`,
+        // A unilateral set counts both sides (DR-0040); bilateral and older rows keep reps × weight.
+        totalVolume: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN (${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight} ELSE 0 END), 0)`,
         warmupSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'warmup' THEN 1 ELSE 0 END), 0)`,
         dropSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'drop' AND ${workoutEntries.dropIndex} = 0 THEN 1 ELSE 0 END), 0)`,
         failureSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'failure' THEN 1 ELSE 0 END), 0)`,
@@ -307,8 +308,10 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         exerciseName: exercises.name,
         muscleGroup: exercises.muscleGroup,
         exerciseType: exercises.exerciseType,
+        isUnilateral: exercises.isUnilateral,
         setNumber: workoutEntries.setNumber,
         reps: workoutEntries.reps,
+        repsRight: workoutEntries.repsRight,
         weight: workoutEntries.weight,
         completed: workoutEntries.completed,
         notes: workoutEntries.notes,
@@ -331,8 +334,10 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       exerciseName: row.exerciseName,
       muscleGroup: row.muscleGroup,
       exerciseType: row.exerciseType,
+      isUnilateral: row.isUnilateral,
       setNumber: row.setNumber,
       reps: row.reps,
+      repsRight: row.repsRight ?? null,
       weight: row.weight,
       completed: row.completed,
       notes: row.notes,
@@ -349,5 +354,14 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       .where(eq(exercises.id, exerciseId))
       .limit(1);
     return rows[0]?.exerciseType;
+  }
+
+  async isUnilateral(exerciseId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ isUnilateral: exercises.isUnilateral })
+      .from(exercises)
+      .where(eq(exercises.id, exerciseId))
+      .limit(1);
+    return rows[0]?.isUnilateral ?? false;
   }
 }

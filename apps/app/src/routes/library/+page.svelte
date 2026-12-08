@@ -14,8 +14,9 @@
   import Icon from '#lib/components/Icon.svelte';
   import IconButton from '#lib/components/IconButton.svelte';
   import ExerciseFilters from '#lib/components/ExerciseFilters.svelte';
-  import { emptyFilter, filterExercises } from '#lib/exercise-filter';
-  import MuscleFigure from '#lib/components/MuscleFigure.svelte';
+  import { emptyFilter, filterExercises, groupByMuscle } from '#lib/exercise-filter';
+  import ExerciseThumb from '#lib/components/ExerciseThumb.svelte';
+  import SectionHeader from '#lib/components/SectionHeader.svelte';
 
   let items = $state<LibraryExerciseDto[]>([]);
   let loaded = $state(false);
@@ -45,6 +46,8 @@
   const visible = $derived(
     filterExercises(items, filter, (e) => exerciseName(e.name)).filter((e) => !mineOnly || (e.isCustom && e.ownerId === session.user?.id)),
   );
+  // Grouped by primary muscle (DR-0041); a search keeps one list ranked by relevance.
+  const groups = $derived(filter.q.trim() ? [{ muscle: '', items: visible }] : groupByMuscle(visible));
 </script>
 
 <main>
@@ -67,20 +70,25 @@
       <a href="/library/new">{t('library.createOwn')}</a>
     </section>
   {:else}
-    <ul class="list">
-      {#each visible as e (e.id)}
-        <li>
-          <a href={`/library/${e.id}`}>
-            <MuscleFigure primary={e.primaryMuscle} secondary={e.secondaryMuscles} size={22} />
-            <span class="grow">
-              <strong>{exerciseName(e.name)}{#if e.isCustom} <span class="badge">{t('library.custom')}</span>{/if}</strong>
-              <span class="muted">{muscleLabel(e.primaryMuscle)} · {eqLabel(e.equipment)}</span>
-            </span>
-            <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
-          </a>
-        </li>
-      {/each}
-    </ul>
+    {#each groups as g (g.muscle)}
+      <section class="group" aria-label={g.muscle ? muscleLabel(g.muscle) : undefined}>
+        {#if g.muscle}<div class="group-head"><SectionHeader title={muscleLabel(g.muscle)} subtitle={tn('workout.exerciseCount', g.items.length)} /></div>{/if}
+        <ul class="list">
+          {#each g.items as e (e.id)}
+            <li>
+              <a href={`/library/${e.id}`}>
+                <ExerciseThumb name={e.name} primary={e.primaryMuscle} secondary={e.secondaryMuscles} size={48} />
+                <span class="grow">
+                  <strong>{exerciseName(e.name)}{#if e.isFavorite} <Icon name="star" size={14} />{/if}{#if e.isCustom} <span class="badge">{t('library.custom')}</span>{/if}</strong>
+                  <span class="muted">{eqLabel(e.equipment)}{#if e.isUnilateral} · {t('library.unilateral')}{/if}</span>
+                </span>
+                <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
   {/if}
 </main>
 
@@ -106,6 +114,20 @@
   .count {
     margin: 1rem 0 0;
     font-size: var(--t-xs);
+  }
+  /* Each muscle's title stays in view while its rows scroll; off-screen groups skip layout and paint. */
+  .group {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+  .group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+  }
+  .group-head :global(.section-header) {
+    margin-bottom: 0.375rem;
   }
   .list a > :global(svg:last-child) {
     flex: none;

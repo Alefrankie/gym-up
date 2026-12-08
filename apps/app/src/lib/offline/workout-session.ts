@@ -11,7 +11,13 @@ export interface SetRow {
   awaitingHistory?: boolean;
   /** Client-generated id; the same id is sent on every retry (idempotent upsert). */
   id: string;
+  /** Reps; on a unilateral exercise, the left side (DR-0040). */
   reps: number;
+  /**
+   * Right-side reps of a unilateral set when the sides differ. Null or absent means both sides did
+   * `reps`; the set is still sent with `repsRight` so the server counts both sides.
+   */
+  repsRight?: number | null;
   /** External load (added weight) in `WorkoutSnapshot.unit`, as typed by the user. */
   weight: number;
   /**

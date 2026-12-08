@@ -20,6 +20,8 @@ export interface NewCustomExercise {
   equipment: string;
   exerciseType: string;
   styles: string[];
+  /** Worked one side at a time (DR-0040). */
+  isUnilateral: boolean;
   instructions: string | null;
   videoUrl: string | null;
 }
@@ -53,4 +55,10 @@ export abstract class ExerciseLibraryRepository {
   abstract findByName(name: string): Promise<Exercise | undefined>;
   abstract create(input: NewCustomExercise): Promise<Exercise>;
   abstract update(id: string, patch: ExercisePatch): Promise<Exercise>;
+  /** Ids of the exercises the profile starred. */
+  abstract favorites(userId: string): Promise<Set<string>>;
+  /** Star or unstar; idempotent. */
+  abstract setFavorite(userId: string, exerciseId: string, favorite: boolean): Promise<void>;
+  /** Day each exercise was last logged by the profile (completed sets of any workout), by exercise id. */
+  abstract lastUsed(userId: string): Promise<Map<string, Date>>;
 }

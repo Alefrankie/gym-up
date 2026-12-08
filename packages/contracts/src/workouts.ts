@@ -39,7 +39,10 @@ export const workoutEntrySchema = z.object({
   workoutId: idSchema,
   exerciseId: z.string(),
   setNumber: z.number().int().min(1),
+  /** Reps; for a unilateral exercise, the left side (DR-0040). */
   reps: z.number().int().min(1).max(100),
+  /** Right-side reps of a unilateral set; null for bilateral sets and older rows. */
+  repsRight: z.number().int().min(0).max(100).nullish(),
   /** External load (added weight) in kg (ADR-006). Not the lifter's own body weight. */
   weight: z.number().min(0).max(500),
   completed: z.boolean(),
@@ -58,7 +61,14 @@ export const upsertSetRequestSchema = z.object({
   id: idSchema,
   exerciseId: z.string().min(1),
   setNumber: z.number().int().min(1).max(10),
+  /** Reps; for a unilateral exercise, the left side (DR-0040). */
   reps: z.number().int().min(1).max(100),
+  /**
+   * Right-side reps of a unilateral set (DR-0040). The API keeps it only when the exercise is unilateral.
+   * Absent (an older client) leaves whatever the entry already had; a new unilateral set without it
+   * counts both sides equal.
+   */
+  repsRight: z.number().int().min(0).max(100).nullish(),
   /** External load (added weight) as typed by the user, in `weightUnit`; the API converts to kg. */
   weight: z.number().min(0),
   weightUnit: weightUnitSchema,
@@ -84,8 +94,13 @@ export const workoutDetailEntrySchema = z.object({
   muscleGroup: z.string(),
   /** How the exercise is measured, so a session rebuilt from the detail still knows a bodyweight one. */
   exerciseType: z.string().default('weight_reps'),
+  /** Worked one side at a time: sets carry `repsRight` (DR-0040). Absent in older caches. */
+  isUnilateral: z.boolean().default(false),
   setNumber: z.number().int().min(1),
+  /** Reps; for a unilateral exercise, the left side. */
   reps: z.number().int(),
+  /** Right-side reps of a unilateral set; null for bilateral sets and older rows. */
+  repsRight: z.number().int().nullish(),
   /** External load (added weight) in kg (ADR-006). */
   weight: z.number(),
   completed: z.boolean(),
@@ -153,6 +168,8 @@ export const routineExerciseSchema = z.object({
   equipment: z.string().optional(),
   /** How the exercise is measured; `bodyweight_reps` is what makes the workout screen capture body weight. */
   type: z.string().optional(),
+  /** Worked one side at a time: the workout screen logs reps per side (DR-0040). */
+  isUnilateral: z.boolean().optional(),
   targetSets: z.number().int(),
   targetReps: z.number().int(),
   exerciseOrder: z.number().int(),

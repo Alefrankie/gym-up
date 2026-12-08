@@ -62,6 +62,7 @@
         type: r.type,
         mark: setTypeOf(r.type).short || view.displaySetNumber(ex, n),
         reps: r.reps,
+        repsRight: r.repsRight ?? undefined,
         weight: r.weight,
         done: r.completed,
         active: active === n,
@@ -72,6 +73,31 @@
   // Bodyweight exercises load the body, not the bar: the number in the box is the added weight only.
   const bodyweight = $derived(!!ex && view.isBodyweight(ex));
   const bodyWeight = $derived(ex ? view.bodyWeight(ex) : null);
+  // Unilateral exercises (DR-0040): one reps box per side only when asked, or when a set already differs.
+  const unilateral = $derived(!!ex && view.isUnilateral(ex.exerciseId));
+  const anySplit = $derived(setRows.some((r) => r.repsRight !== undefined));
+  let splitAsked = $state(false);
+  const split = $derived(unilateral && (splitAsked || anySplit));
+  const weightHead = $derived(bodyweight ? `${t('workout.addedWeight')} (${view.unit})` : `${t('workout.weightCol')} (${view.unit})`);
+  const heads = $derived<[string, string, string] | undefined>(
+    unilateral
+      ? [t('workout.set'), split ? t('workout.repsLeftRight') : t('workout.repsPerSide'), weightHead]
+      : bodyweight
+        ? [t('workout.set'), t('workout.reps'), weightHead]
+        : undefined,
+  );
+  /** Same rules for either side's box: 1..100 on the left (the set itself), 0..100 on the right (a side may fail). */
+  function sideReps(n: number, side: 'left' | 'right', input: HTMLInputElement, phase: 'input' | 'blur' | 'change') {
+    const r = ex ? view.row(ex.exerciseId, n) : undefined;
+    if (!ex || !r) return;
+    const current = side === 'left' ? r.reps : (r.repsRight ?? r.reps);
+    const value = Number(input.value);
+    const valid = Number.isInteger(value) && value >= (side === 'left' ? 1 : 0) && value <= 100;
+    if (phase === 'input') r.awaitingHistory = false;
+    else if (phase === 'blur') {
+      if (!valid) input.value = String(current);
+    } else if (valid && value !== current) void view.setSideReps(ex.exerciseId, n, side, value);
+  }
 
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -122,6 +148,15 @@
 
   <SectionHeader title={t('workout.sets')}>
     {#snippet action()}
+      {#if unilateral && !view.isCompleted}
+        <button
+          type="button"
+          class="text-action"
+          aria-pressed={split}
+          disabled={anySplit}
+          title={anySplit ? t('workout.splitSidesLocked') : undefined}
+          onclick={() => (splitAsked = !splitAsked)}>{t('workout.splitSides')}</button>
+      {/if}
       {#if !view.isCompleted}
         <button bind:this={addButton} type="button" class="text-action" aria-haspopup="listbox" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
         {#if adding && addButton}
@@ -136,9 +171,11 @@
     mode="log"
     rows={setRows}
     unit={view.unit}
-    heads={bodyweight ? [t('workout.set'), t('workout.reps'), `${t('workout.addedWeight')} (${view.unit})`] : undefined}
+    {heads}
     disabled={view.isCompleted}
     {bodyweight}
+    {split}
+    onrepsright={({ n }, input, phase) => sideReps(n, 'right', input, phase)}
     restAfter={!finalDone && view.setNumbers(ex).some((m) => !view.row(ex.exerciseId, m)?.completed) ? lastDone : null}
     maxDrops={MAX_DROPS}
     onactivate={({ n }) => {
@@ -149,6 +186,7 @@
     }}
     onretype={({ n }, type) => void retype(n, type)}
     onreps={({ n }, input, phase) => {
+      if (split) return sideReps(n, 'left', input, phase);
       const r = view.row(ex.exerciseId, n);
       if (!r) return;
       const value = Number(input.value);

@@ -60,6 +60,7 @@ export function toWorkoutEntryDto(e: WorkoutEntry): WorkoutEntryDto {
     exerciseId: e.exerciseId,
     setNumber: e.setNumber,
     reps: e.reps,
+    repsRight: e.repsRight ?? null,
     weight: e.weight,
     completed: e.completed,
     notes: e.notes,

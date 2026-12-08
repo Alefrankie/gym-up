@@ -14,6 +14,10 @@ import { t } from '#lib/i18n';
 
 const KG_TO_LBS = 2.20462;
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
+
+/** A server set's right side, kept locally only when it differs from the left (DR-0040). */
+const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
+  e.repsRight != null && e.repsRight !== e.reps ? e.repsRight : null;
 export const toDisplay = (kg: number, u: 'kg' | 'lbs') => (u === 'lbs' ? Math.round(kg * KG_TO_LBS * 10) / 10 : kg);
 
 /** Drops a drop set may have after its first weight; the API accepts the same (DR-0033). */
@@ -54,6 +58,27 @@ export class WorkoutView {
   /** Exercises measured in reps of your own body: the ones where `weight` means added weight. */
   isBodyweight(ex: Pick<RoutineExerciseDto, 'type'>): boolean {
     return ex.type === 'bodyweight_reps';
+  }
+
+  /** Exercises worked one side at a time: their sets carry reps per side (DR-0040). */
+  isUnilateral(exerciseId: string): boolean {
+    return this.snap?.exercises.find((e) => e.exerciseId === exerciseId)?.isUnilateral === true;
+  }
+
+  /** Right-side reps to send: both sides for a unilateral set (equal unless split), nothing otherwise. */
+  #repsRight(exerciseId: string, r: { reps: number; repsRight?: number | null }): number | undefined {
+    return this.isUnilateral(exerciseId) ? (r.repsRight ?? r.reps) : undefined;
+  }
+
+  /** Sets one side's reps of a unilateral set; the row stays "equal" while both sides match. */
+  async setSideReps(exerciseId: string, n: number, side: 'left' | 'right', value: number) {
+    const r = this.row(exerciseId, n);
+    if (!r) return;
+    const right = r.repsRight ?? r.reps;
+    if (side === 'left') r.reps = value;
+    const nextRight = side === 'right' ? value : right;
+    r.repsRight = nextRight === r.reps ? null : nextRight;
+    await this.edited(exerciseId, n);
   }
 
   /**
@@ -113,6 +138,24 @@ export class WorkoutView {
     return this.snap?.rows[rowKey(exerciseId, n)];
   }
 
+  /**
+   * Volume of the completed working sets, in the display unit: reps × weight, both sides of a unilateral
+   * set (DR-0040). Warm-ups do not count; drops count with their own reps and weight.
+   */
+  get volume(): number {
+    const snap = this.snap;
+    if (!snap) return 0;
+    let total = 0;
+    for (const [key, r] of Object.entries(snap.rows)) {
+      if (!r.completed || r.type === 'warmup') continue;
+      const exerciseId = key.slice(0, key.lastIndexOf(':'));
+      const right = this.isUnilateral(exerciseId) ? (r.repsRight ?? r.reps) : 0;
+      total += (r.reps + right) * r.weight;
+      for (const d of r.drops ?? []) if (d.completed) total += d.reps * d.weight;
+    }
+    return Math.round(total);
+  }
+
   /** Completed / total sets of one exercise. */
   progress(ex: RoutineExerciseDto): { done: number; total: number } {
     const nums = this.setNumbers(ex);
@@ -120,7 +163,8 @@ export class WorkoutView {
   }
 
   /** Completed sets of one exercise, in order, for summaries (history, finished workout). */
-  doneSets(ex: RoutineExerciseDto): { n: number; reps: number; weight: number; body: number | null; type: SetType; drops: { reps: number; weight: number }[]; record?: boolean }[] {
+  doneSets(ex: RoutineExerciseDto): { n: number; reps: number; repsRight: number | null; weight: number; body: number | null; type: SetType; drops: { reps: number; weight: number }[]; record?: boolean }[] {
+    const uni = this.isUnilateral(ex.exerciseId);
     const sets = this.setNumbers(ex)
       .map((n) => ({ n, r: this.row(ex.exerciseId, n) }))
       .filter((x) => x.r?.completed)
@@ -130,6 +174,8 @@ export class WorkoutView {
       .map(({ n, r }) => ({
         n,
         reps: r!.reps,
+        // Both sides of a unilateral set (equal unless split); null on bilateral exercises.
+        repsRight: uni ? (r!.repsRight ?? r!.reps) : null,
         weight: r!.weight,
         body: this.isBodyweight(ex) && r!.bodyWeightKg ? toDisplay(r!.bodyWeightKg, this.unit) : null,
         type: r!.type ?? ('normal' as SetType),
@@ -145,12 +191,14 @@ export class WorkoutView {
    * The set that beat the all-time best known when the session started (heavier, or as heavy with more reps);
    * when several did, the best of them. Null with no record to compare with.
    */
-  #recordSet<S extends { reps: number; weight: number; type: SetType }>(ex: RoutineExerciseDto, sets: S[]): S | null {
+  #recordSet<S extends { reps: number; repsRight?: number | null; weight: number; type: SetType }>(ex: RoutineExerciseDto, sets: S[]): S | null {
     const rec = ex.last?.record;
     if (!rec || !this.snap) return null;
     const bestKg = toDisplay(rec.weight, this.unit);
-    const beats = (s: S) => s.type !== 'warmup' && (s.weight > bestKg || (s.weight === bestKg && s.reps > rec.reps));
-    return sets.filter(beats).reduce<S | null>((top, s) => (!top || s.weight > top.weight || (s.weight === top.weight && s.reps > top.reps) ? s : top), null);
+    // A unilateral set is as strong as its weaker side (DR-0040), like the server's record.
+    const reps = (s: S) => (s.repsRight == null ? s.reps : Math.min(s.reps, s.repsRight));
+    const beats = (s: S) => s.type !== 'warmup' && (s.weight > bestKg || (s.weight === bestKg && reps(s) > rec.reps));
+    return sets.filter(beats).reduce<S | null>((top, s) => (!top || s.weight > top.weight || (s.weight === top.weight && reps(s) > reps(top)) ? s : top), null);
   }
 
   /** The first set not done yet: the one to highlight. */
@@ -271,6 +319,7 @@ export class WorkoutView {
               exerciseName: e.exerciseName,
               muscleGroup: e.muscleGroup,
               type: e.exerciseType,
+              isUnilateral: e.isUnilateral,
               targetSets: 0,
               targetReps: 10,
               exerciseOrder: seen.size + 1,
@@ -299,6 +348,7 @@ export class WorkoutView {
         built.rows[rowKey(e.exerciseId, e.setNumber)] = {
           id: e.id,
           reps: e.reps,
+          repsRight: splitRight(e),
           weight: toDisplay(e.weight, u),
           bodyWeightKg: e.bodyWeightKgAtSet,
           completed: e.completed,
@@ -334,6 +384,7 @@ export class WorkoutView {
         snap.rows[k] = {
           id: e.id,
           reps: e.reps,
+          repsRight: splitRight(e),
           weight: toDisplay(e.weight, snap.unit),
           // What the server kept wins over a local guess; a set it has no capture for keeps ours.
           bodyWeightKg: e.bodyWeightKgAtSet ?? mine?.bodyWeightKg ?? null,
@@ -370,6 +421,7 @@ export class WorkoutView {
         setNumber,
         dropIndex: 0,
         reps: r.reps,
+        repsRight: this.#repsRight(exerciseId, r),
         weight: r.weight,
         weightUnit: snap.unit,
         completed,
@@ -559,7 +611,7 @@ export class WorkoutView {
   }
 
   /** Adds an exercise to this session only (3 sets of 10 to start). */
-  async addExercise(ex: { id: string; name: string; primaryMuscle: string; secondaryMuscles: string[] }) {
+  async addExercise(ex: { id: string; name: string; primaryMuscle: string; secondaryMuscles: string[]; isUnilateral?: boolean }) {
     const snap = this.snap;
     if (!snap || snap.exercises.some((e) => e.exerciseId === ex.id)) return;
     const added: RoutineExerciseDto = {
@@ -568,6 +620,7 @@ export class WorkoutView {
       exerciseName: ex.name,
       muscleGroup: ex.primaryMuscle,
       secondaryMuscles: ex.secondaryMuscles,
+      isUnilateral: ex.isUnilateral,
       targetSets: 3,
       targetReps: 10,
       exerciseOrder: snap.exercises.length + 1,
@@ -577,12 +630,12 @@ export class WorkoutView {
   }
 
   /** Swaps an exercise for another in this session; sets already logged for the old one stay in the history. */
-  async replaceExercise(oldExerciseId: string, ex: { id: string; name: string; primaryMuscle: string; secondaryMuscles: string[] }) {
+  async replaceExercise(oldExerciseId: string, ex: { id: string; name: string; primaryMuscle: string; secondaryMuscles: string[]; isUnilateral?: boolean }) {
     const snap = this.snap;
     if (!snap || snap.exercises.some((e) => e.exerciseId === ex.id)) return;
     snap.exercises = snap.exercises.map((e) =>
       e.exerciseId === oldExerciseId
-        ? { ...e, id: crypto.randomUUID(), exerciseId: ex.id, exerciseName: ex.name, muscleGroup: ex.primaryMuscle, secondaryMuscles: ex.secondaryMuscles, last: null, sets: null }
+        ? { ...e, id: crypto.randomUUID(), exerciseId: ex.id, exerciseName: ex.name, muscleGroup: ex.primaryMuscle, secondaryMuscles: ex.secondaryMuscles, isUnilateral: ex.isUnilateral, last: null, sets: null }
         : e,
     );
     await this.#prepareAddedExercise(snap, ex.id);
@@ -734,6 +787,7 @@ export class WorkoutView {
         setNumber,
         dropIndex: 0,
         reps: r.reps,
+        repsRight: this.#repsRight(exerciseId, r),
         weight: r.weight,
         weightUnit: this.snap!.unit,
         completed,

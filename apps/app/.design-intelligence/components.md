@@ -29,7 +29,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Avisos | `FloatingNotice` (+ `NudgeToast`, `UndoToast`, `SyncBanner`, `UpdateBanner`) | Isla arriba; `ms` dibuja el tiempo restante. |
 | Acción principal fija | `ActionBar` / `SaveBar` | Ancho completo, reserva espacio, `dock` sobre AppNav. |
 | Cabecera de sección | `SectionHeader` | Título, subtítulo y acción. |
-| Botón redondo («+») | `IconButton` | `label` obligatorio. |
+| Botón redondo («+») | `IconButton` | `label` obligatorio. `pressed` para conmutadores (estrella de favorito): `aria-pressed` e icono relleno. |
 | Selector segmentado | `Segmented` | Botones, pestañas o radios. |
 | Lista desplegable | `Dropdown` | La única lista flotante (desplegables A): anclada a su disparador, en la capa superior (`popover`), abre abajo si cabe y si no arriba, se ajusta al viewport (8px + safe area) con scroll interno; filas de 48px, la elegida en `--surface-hi` con texto de acento y check, `sub`/`badge` o `lead` opcionales; flechas/Home/End/Enter/Escape y vuelta del foco. La usan `Select`, `SetTypeCell` (tipo de serie) y "Añadir serie" del ejercicio en curso. Nunca un popover propio. |
 | Desplegable de formulario | `Select` | Campo con aspecto de input que abre `Dropdown`. Nunca `<select>` nativo. |
@@ -43,6 +43,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Avatar | `Avatar` | |
 | Menú de perfil | `ProfileMenu` | Sobre `ActionSheet` con `header` de identidad. |
 | Figura muscular | `MuscleFigure` | Busto orgánico. Fallback cuando el ejercicio no tiene patrón de movimiento. |
+| Miniatura de ejercicio | `ExerciseThumb` | Pose fija de `MovementFigure` sobre `--figure-stage`, o busto si no hay patrón. Filas de biblioteca (48) y selector (44). |
 | Figura en movimiento | `MovementFigure` | Perfil orgánico que hace el ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)). `animate` en cabecera y Técnica; pose fija (`thumb`) en listas. Patrones y mapeo en `src/lib/movement.ts`; colores `--figure-*`. |
 | Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. |
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |
@@ -50,7 +51,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Filas de series | `SetRows` | `mode="log"` (check) o `"plan"` (quitar); mismo aspecto. `SetPlanEditor` lo envuelve para rutinas. |
 | Últimas sesiones | `RecentSessions` | Única vista del historial reciente; enlaza al progreso. |
 | Progreso por sesión | `SessionBars` | Solo en la pantalla de progreso. |
-| Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. |
+| Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. Series unilaterales: `I 10 / D 8 × 20 kg`, o `· por lado` si los lados coinciden. |
 | Fila de historial | `WorkoutHistoryRow` | |
 | Músculos objetivo | `MuscleCoverage` | |
 | Lista ordenable | `SortableRows` | `grouped` para el aspecto `.list`. |

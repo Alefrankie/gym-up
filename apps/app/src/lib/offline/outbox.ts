@@ -20,7 +20,8 @@ export type Command =
   | { type: 'remove-set'; workoutId: string; exerciseId: string; setNumber: number; drop?: number }
   | { type: 'finish-workout'; workoutId: string; durationSeconds?: number }
   | { type: 'discard-workout'; workoutId: string }
-  | { type: 'mark-supplement'; supplementId: string; day: string; taken: boolean };
+  | { type: 'mark-supplement'; supplementId: string; day: string; taken: boolean }
+  | { type: 'favorite-exercise'; exerciseId: string; favorite: boolean };
 
 export interface OutboxItem {
   seq?: number;
@@ -62,6 +63,8 @@ function commandKey(c: Command): string | null {
   if (c.type === 'upsert-set') return `${c.workoutId}:${c.set.id}:${c.set.setNumber}:${c.set.dropIndex ?? 0}`;
   // Ticking and unticking the same supplement on the same day: only the last tap matters.
   if (c.type === 'mark-supplement') return `supplement:${c.supplementId}:${c.day}`;
+  // Starring and unstarring the same exercise: only the last tap matters (DR-0041).
+  if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
   return null;
 }
 
@@ -76,6 +79,7 @@ function retargeted(c: Command, remap: Remap): Command {
     case 'discard-workout':
       return c.workoutId === remap.from ? { ...c, workoutId: remap.to } : c;
     case 'mark-supplement':
+    case 'favorite-exercise':
       return c;
   }
 }

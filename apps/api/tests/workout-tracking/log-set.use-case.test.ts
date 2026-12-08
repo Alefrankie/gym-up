@@ -350,3 +350,66 @@ describe('LogSetUseCase — drops of a drop set (DR-0033)', () => {
     ).rejects.toBeInstanceOf(LogSetValidationError);
   });
 });
+
+describe('LogSetUseCase — per-side reps (DR-0040)', () => {
+  let unilateralId: string;
+  beforeAll(async () => {
+    const [ex] = await handle.db
+      .insert(exercises)
+      .values({ name: 'Dumbbell Row', muscleGroup: 'upper_back', isUnilateral: true })
+      .returning();
+    unilateralId = ex.id;
+  });
+  const start = () => workoutRepo.create({ userId, routineDayId, workoutDate: MONDAY, status: 'in_progress' });
+
+  it('stores both sides of a unilateral set', async () => {
+    const workout = await start();
+    const r = await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 10, repsRight: 8 }));
+    expect(r.entry.reps).toBe(10);
+    expect(r.entry.repsRight).toBe(8);
+  });
+
+  it('counts both sides equal when an older client sends no right side', async () => {
+    const workout = await start();
+    const r = await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 12 }));
+    expect(r.entry.repsRight).toBe(12);
+  });
+
+  it('keeps a split on an edit without a right side, and follows reps when both sides were equal', async () => {
+    const workout = await start();
+    await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 10, repsRight: 8 }));
+    const kept = await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 11 }));
+    expect(kept.entry.repsRight).toBe(8);
+
+    await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, setNumber: 2, reps: 10 }));
+    const followed = await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, setNumber: 2, reps: 9 }));
+    expect(followed.entry.repsRight).toBe(9);
+  });
+
+  it('drops the right side of a bilateral exercise', async () => {
+    const workout = await start();
+    const r = await useCase.execute(input({ workoutId: workout.id, repsRight: 8 }));
+    expect(r.entry.repsRight).toBeNull();
+  });
+
+  it('accepts 0 on the right side and rejects out-of-range values', async () => {
+    const workout = await start();
+    const r = await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 6, repsRight: 0 }));
+    expect(r.entry.repsRight).toBe(0);
+    await expect(
+      useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, repsRight: 101 })),
+    ).rejects.toBeInstanceOf(LogSetValidationError);
+    await expect(
+      useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, repsRight: -1 })),
+    ).rejects.toBeInstanceOf(LogSetValidationError);
+  });
+
+  it('counts both sides in the history volume and leaves bilateral sets as reps × weight', async () => {
+    const workout = await start();
+    await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 10, repsRight: 8, weight: 20, completed: true }));
+    await useCase.execute(input({ workoutId: workout.id, reps: 5, weight: 100, completed: true }));
+    const history = await workoutRepo.getHistoryByUser(userId, 10, 0);
+    const row = history.find((h) => h.id === workout.id);
+    expect(row?.totalVolume).toBe((10 + 8) * 20 + 5 * 100);
+  });
+});

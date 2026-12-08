@@ -34,7 +34,14 @@ export interface LogSetInput {
   workoutId: string;
   exerciseId: string;
   setNumber: number;
+  /** Reps; for a unilateral exercise, the left side (DR-0040). */
   reps: number;
+  /**
+   * Right-side reps of a unilateral set (DR-0040). Kept only when the exercise is unilateral.
+   * Null/undefined (an older client): a new set counts both sides equal; an edit keeps a split the
+   * entry already had and otherwise follows `reps`.
+   */
+  repsRight?: number | null;
   weight: number;
   weightUnit: 'kg' | 'lbs';
   completed: boolean;
@@ -116,12 +123,20 @@ export class LogSetUseCase {
         ? input.bodyWeightKgAtSet
         : null;
 
-    // 6. Update or create.
+    // 6. Per-side reps belong only to a unilateral exercise (DR-0040); a bilateral set stores null.
+    let repsRight: number | null = null;
+    if (await this.workoutRepository.isUnilateral(input.exerciseId)) {
+      const keptSplit = existing && existing.repsRight !== null && existing.repsRight !== existing.reps;
+      repsRight = input.repsRight ?? (keptSplit ? existing.repsRight : input.reps);
+    }
+
+    // 7. Update or create.
     if (existing) {
       const updated = await this.workoutRepository.updateEntry(
         existing.id,
         {
           reps: input.reps,
+          repsRight,
           weight: weightKg,
           completed: input.completed,
           notes: input.notes,
@@ -141,6 +156,7 @@ export class LogSetUseCase {
           setNumber: input.setNumber,
           dropIndex: input.dropIndex ?? 0,
           reps: input.reps,
+          repsRight,
           weight: weightKg,
           completed: input.completed,
           notes: input.notes,
@@ -171,6 +187,11 @@ export class LogSetUseCase {
       throw new LogSetValidationError(
         `reps out of range: ${input.reps} (must be ${WorkoutEntryRules.MinReps}..${WorkoutEntryRules.MaxReps})`,
       );
+    }
+    // One side may fail completely (0), so the right side starts at 0; the left keeps the set's own minimum.
+    const right = input.repsRight;
+    if (right !== undefined && right !== null && (!Number.isInteger(right) || right < 0 || right > WorkoutEntryRules.MaxReps)) {
+      throw new LogSetValidationError(`repsRight out of range: ${right} (must be 0..${WorkoutEntryRules.MaxReps})`);
     }
     if (
       input.weight < WorkoutEntryRules.MinWeight ||

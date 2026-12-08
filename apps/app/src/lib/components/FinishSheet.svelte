@@ -20,7 +20,7 @@
 
   const seconds = $derived(Math.max(0, (Number(hours) || 0) * 3600 + (Number(minutes) || 0) * 60));
   const rows = $derived(Object.values(view.snap?.rows ?? {}).filter((r) => r.completed));
-  const volume = $derived(Math.round(rows.reduce((n, r) => n + r.reps * r.weight, 0)));
+  const volume = $derived(view.volume);
   const kcal = $derived(estimateKcal(seconds, Number(bodyKg) || 75));
   const fmt = formatDuration;
 

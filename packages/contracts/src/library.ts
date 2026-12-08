@@ -40,7 +40,7 @@ export type ExerciseType = z.infer<typeof exerciseTypeSchema>;
  * Training-style collections an exercise belongs to, independent of the equipment it needs: a pull-up is
  * calisthenics and still requires a bar. A list, so more collections can join `calisthenics` later.
  */
-export const EXERCISE_STYLES = ['calisthenics'] as const;
+export const EXERCISE_STYLES = ['calisthenics', 'mobility'] as const;
 export const exerciseStyleSchema = z.enum(EXERCISE_STYLES);
 export type ExerciseStyle = z.infer<typeof exerciseStyleSchema>;
 
@@ -59,8 +59,14 @@ export const libraryExerciseDtoSchema = z.object({
   isCustom: z.boolean(),
   ownerId: z.string().nullable(),
   isArchived: z.boolean(),
+  /** Worked one arm or one leg at a time (DR-0040). Absent in payloads cached before it existed. */
+  isUnilateral: z.boolean().default(false),
+  /** Starred by the caller (DR-0041); list responses only, absent in older caches. */
+  isFavorite: z.boolean().default(false),
+  /** Day the caller last logged it (ISO), or null; list responses only. */
+  lastUsedAt: z.string().nullish(),
 });
-export type LibraryExerciseDto = z.infer<typeof libraryExerciseDtoSchema>;
+export type LibraryExerciseDto =z.infer<typeof libraryExerciseDtoSchema>;
 
 export const libraryExerciseListResponseSchema = z.object({ items: z.array(libraryExerciseDtoSchema) });
 export type LibraryExerciseListResponse = z.infer<typeof libraryExerciseListResponseSchema>;
@@ -73,6 +79,8 @@ const exerciseFields = {
   exerciseType: exerciseTypeSchema.default('weight_reps'),
   /** Opt-in: a custom exercise joins a collection only when its owner says so. */
   styles: z.array(exerciseStyleSchema).max(EXERCISE_STYLES.length).default([]),
+  /** Worked one side at a time: its sets log reps per side (DR-0040). */
+  isUnilateral: z.boolean().default(false),
   instructions: z.string().trim().max(2000).nullish(),
   videoUrl: z.string().trim().url().max(300).nullish(),
 };
@@ -80,6 +88,10 @@ const exerciseFields = {
 /** POST /exercises: custom exercise. Idempotent by the client `id` (ADR-025). */
 export const createExerciseRequestSchema = z.object({ id: idSchema.optional(), ...exerciseFields });
 export type CreateExerciseRequest = z.infer<typeof createExerciseRequestSchema>;
+
+/** PUT /exercises/:id/favorite: star or unstar for the caller. Idempotent. */
+export const setFavoriteExerciseRequestSchema = z.object({ favorite: z.boolean() });
+export type SetFavoriteExerciseRequest = z.infer<typeof setFavoriteExerciseRequestSchema>;
 
 /** PATCH /exercises/:id: owner only; at least one field. */
 export const updateExerciseRequestSchema = z

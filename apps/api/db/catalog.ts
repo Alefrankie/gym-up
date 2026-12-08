@@ -1,6 +1,10 @@
 // Exercise catalog for the system exercises (ADR-017): Hevy muscle taxonomy, equipment, type, Spanish instructions.
 import { EXTRA_EXERCISES } from './catalog-extra';
+import { MORE_BODY } from './catalog-more-body';
+import { MORE_EQUIPMENT } from './catalog-more-equipment';
+import { EXTRA_INSTRUCTIONS_ES } from './instructions-es';
 import { STYLES_BY_NAME } from './catalog-styles';
+import { UNILATERAL } from './catalog-unilateral';
 
 export interface CatalogExercise {
   name: string;
@@ -12,6 +16,8 @@ export interface CatalogExercise {
   instructions?: string;
   /** Style collections (`['calisthenics']`), set from db/catalog-styles.ts; equipment is unaffected. */
   styles?: string[];
+  /** Worked one side at a time (DR-0040), set from db/catalog-unilateral.ts. */
+  unilateral?: true;
 }
 
 const BASE_CATALOG: CatalogExercise[] = [
@@ -1085,11 +1091,26 @@ const BASE_CATALOG: CatalogExercise[] = [
   }
 ];
 
-export const EXERCISE_CATALOG: CatalogExercise[] = [...BASE_CATALOG, ...EXTRA_EXERCISES].map((e) => {
-  const styles = STYLES_BY_NAME.get(e.name);
-  return styles ? { ...e, styles } : e;
-});
+const UNILATERAL_SET = new Set(UNILATERAL);
+
+/** Exercises added in DR-0041 phase 2: they carry their own instructions, styles and unilateral flag. */
+export const PHASE_2_EXERCISES: CatalogExercise[] = [...MORE_EQUIPMENT, ...MORE_BODY];
+
+export const EXERCISE_CATALOG: CatalogExercise[] = [
+  ...[...BASE_CATALOG, ...EXTRA_EXERCISES].map((e) => {
+    const styles = STYLES_BY_NAME.get(e.name);
+    const instructions = e.instructions ?? EXTRA_INSTRUCTIONS_ES[e.name];
+    const tagged: CatalogExercise = { ...e, ...(styles && { styles }), ...(instructions && { instructions }) };
+    return UNILATERAL_SET.has(e.name) ? { ...tagged, unilateral: true as const } : tagged;
+  }),
+  ...PHASE_2_EXERCISES,
+];
+
+const unknownInstructions = Object.keys(EXTRA_INSTRUCTIONS_ES).filter((name) => !EXTRA_EXERCISES.some((e) => e.name === name));
+if (unknownInstructions.length) throw new Error(`db/instructions-es names no extra exercise: ${unknownInstructions.join(', ')}`);
 
 // A tagged name that no longer matches any exercise would drop out silently, so say it out loud.
 const unknown = [...STYLES_BY_NAME.keys()].filter((name) => !EXERCISE_CATALOG.some((e) => e.name === name));
 if (unknown.length) throw new Error(`db/catalog-styles.ts names no exercise in the catalog: ${unknown.join(', ')}`);
+const unknownUnilateral = UNILATERAL.filter((name) => !EXERCISE_CATALOG.some((e) => e.name === name));
+if (unknownUnilateral.length) throw new Error(`db/catalog-unilateral.ts names no exercise in the catalog: ${unknownUnilateral.join(', ')}`);

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, like, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
-import { exercises, type Exercise } from '@db/schema';
+import { exercises, favoriteExercises, workoutEntries, workouts, type Exercise } from '@db/schema';
 import {
   ExerciseLibraryRepository,
   ExerciseNotFoundError,
@@ -38,6 +38,35 @@ export class SqliteExerciseLibraryRepository implements ExerciseLibraryRepositor
       .orderBy(asc(exercises.name));
   }
 
+  async favorites(userId: string): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ exerciseId: favoriteExercises.exerciseId })
+      .from(favoriteExercises)
+      .where(eq(favoriteExercises.userId, userId));
+    return new Set(rows.map((r) => r.exerciseId));
+  }
+
+  async setFavorite(userId: string, exerciseId: string, favorite: boolean): Promise<void> {
+    if (favorite) {
+      await this.db.insert(favoriteExercises).values({ userId, exerciseId, createdAt: Date.now() }).onConflictDoNothing();
+    } else {
+      await this.db
+        .delete(favoriteExercises)
+        .where(and(eq(favoriteExercises.userId, userId), eq(favoriteExercises.exerciseId, exerciseId)));
+    }
+  }
+
+  async lastUsed(userId: string): Promise<Map<string, Date>> {
+    const rows = await this.db
+      .select({ exerciseId: workoutEntries.exerciseId, last: sql<number>`max(${workouts.workoutDate})` })
+      .from(workoutEntries)
+      .innerJoin(workouts, eq(workouts.id, workoutEntries.workoutId))
+      .where(and(eq(workouts.userId, userId), eq(workoutEntries.completed, true)))
+      .groupBy(workoutEntries.exerciseId);
+    // workout_date is stored as epoch milliseconds (drizzle `timestamp_ms` mode).
+    return new Map(rows.map((r) => [r.exerciseId, new Date(Number(r.last))]));
+  }
+
   async findById(id: string): Promise<Exercise | undefined> {
     const rows = await this.db.select().from(exercises).where(eq(exercises.id, id)).limit(1);
     return rows[0];
@@ -64,6 +93,7 @@ export class SqliteExerciseLibraryRepository implements ExerciseLibraryRepositor
         equipment: input.equipment,
         exerciseType: input.exerciseType,
         styles: JSON.stringify(input.styles),
+        isUnilateral: input.isUnilateral,
         instructions: input.instructions,
         videoUrl: input.videoUrl,
         createdAt: Date.now(),
@@ -80,6 +110,7 @@ export class SqliteExerciseLibraryRepository implements ExerciseLibraryRepositor
     if (patch.equipment !== undefined) set.equipment = patch.equipment;
     if (patch.exerciseType !== undefined) set.exerciseType = patch.exerciseType;
     if (patch.styles !== undefined) set.styles = JSON.stringify(patch.styles);
+    if (patch.isUnilateral !== undefined) set.isUnilateral = patch.isUnilateral;
     if (patch.instructions !== undefined) set.instructions = patch.instructions;
     if (patch.videoUrl !== undefined) set.videoUrl = patch.videoUrl;
     if (patch.isArchived !== undefined) set.isArchived = patch.isArchived;

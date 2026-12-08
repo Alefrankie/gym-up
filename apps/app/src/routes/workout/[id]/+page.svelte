@@ -239,7 +239,7 @@
     const text = t('summary.shareText', {
       name: view.snap?.dayName ?? '',
       time: formatDuration(secs),
-      volume: Math.round(completedRows.filter((r) => r.type !== 'warmup').reduce((n, r) => n + r.reps * r.weight, 0)).toLocaleString(),
+      volume: view.volume.toLocaleString(),
       unit: view.unit,
       sets: completedRows.length,
       kcal: estimateKcal(secs),
@@ -301,7 +301,7 @@
   </section>
   <SessionStats
     sets={completedRows.length}
-    volume={Math.round(completedRows.filter((r) => r.type !== 'warmup').reduce((n, r) => n + r.reps * r.weight, 0))}
+    volume={view.volume}
     unit={view.unit}
     kcal={view.finishedSeconds ? estimateKcal(view.finishedSeconds) : null}
     records={view.records}
