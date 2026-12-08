@@ -3,6 +3,8 @@
   import { cachedGet } from '#lib/offline/cache';
   import { t } from '#lib/i18n';
   import { equipment, muscle } from '#lib/labels';
+  import { movementFor } from '#lib/movement';
+  import MovementFigure from './MovementFigure.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import Sheet from './Sheet.svelte';
 
@@ -25,7 +27,8 @@
       .map((s) => s.replace(/^\d+\.\s*/, '').trim())
       .filter(Boolean),
   );
-  const isTip = (s: string) => /^(tip|consejo)\s*:/i.test(s);
+  const movement = $derived(movementFor(exercise?.name));
+  const isTip =(s: string) => /^(tip|consejo)\s*:/i.test(s);
   const steps = $derived(lines.filter((s) => !isTip(s)));
   const tip = $derived(lines.find(isTip)?.replace(/^(tip|consejo)\s*:\s*/i, '') ?? null);
 </script>
@@ -33,7 +36,11 @@
 <Sheet title={t('exercise.howTo')} {onclose}>
   {#if exercise}
     <div class="hero">
-      <MuscleFigure primary={exercise.primaryMuscle} secondary={exercise.secondaryMuscles} size={88} />
+      {#if movement}
+        <MovementFigure {movement} size={112} animate />
+      {:else}
+        <MuscleFigure primary={exercise.primaryMuscle} secondary={exercise.secondaryMuscles} size={88} />
+      {/if}
       <div class="who">
         <strong>{name}</strong>
         <div class="tags">

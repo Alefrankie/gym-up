@@ -39,6 +39,16 @@
   --press-contrast: #ffffff; /* pressed state of the white (contrast) action */
   --freeze: #7cc4f0; /* a streak-freeze day */
   --hero-top: #1c1816; /* top of the exercise hero's fade into --bg */
+  /* Movement figure (DR-0041): side-view body, far limbs, equipment. */
+  --figure-skin-hi: #6e5e53;
+  --figure-skin-lo: #40362f;
+  --figure-far: #2f2824;
+  --figure-plate: #24201e;
+  --figure-iron: #8a817b;
+  --figure-iron-dim: #3a3532;
+  --figure-bench: #34302d;
+  --figure-floor: rgb(163 157 153 / 0.28);
+  --figure-stage: #221d1b; /* thumbnail backdrop behind the figure */
 
   --radius-md: 16px;
   --radius-lg: 18px;

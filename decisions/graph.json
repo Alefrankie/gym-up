@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-07",
+  "generated": "2026-12-08",
   "nodes": [
     {
       "id": "DR-0001",
@@ -312,6 +312,22 @@
       "tier": 2,
       "scope": "system",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0040",
+      "title": "Unilateral exercises with per-side set logging",
+      "status": "proposed",
+      "tier": 3,
+      "scope": "system",
+      "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0041",
+      "title": "Animated movement figures, catalog expansion and grouped exercise list",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -438,6 +454,31 @@
     {
       "from": "DR-0039",
       "to": "DR-0027",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0040",
+      "to": "DR-0017",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0040",
+      "to": "DR-0033",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0041",
+      "to": "DR-0017",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0041",
+      "to": "DR-0037",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0041",
+      "to": "DR-0040",
       "type": "depends_on"
     }
   ]

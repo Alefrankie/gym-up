@@ -108,6 +108,7 @@
   <!-- Variant 3 (DR-0037): the figure is the header's background; text in front, technique at hand. No back button: the system back gesture returns to the routine. -->
   <ExerciseHero
     exerciseId={ex.exerciseId}
+    catalogName={ex.exerciseName}
     name={exerciseName(ex.exerciseName)}
     primary={ex.muscleGroup}
     secondary={ex.secondaryMuscles ?? []}

@@ -22,4 +22,15 @@ Componentes validados: [components.md](components.md). Reutilizarlos siempre; no
 
 ## Sub-decisiones
 
+- Figuras de ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)): vista de perfil que ejecuta el movimiento, misma piel orgánica y músculo trabajado en acento con halo que sube en la contracción. El busto queda como fallback.
+
+## Preferencias confirmadas
+
+- Las figuras de ejercicio muestran el movimiento real, no solo el músculo (2026-12-08).
+- Estilo de figura en movimiento validado en canvas: perfil orgánico grueso, implemento simple, extremidades lejanas más oscuras (2026-12-08).
+- Las miniaturas de lista llevan la pose fija con contraste suficiente sobre un fondo propio (2026-12-08).
+- Los movimientos en el plano frontal (elevación lateral) se dibujan de frente; el resto de perfil. Las poleas son un cable recto a una polea fija, sin dibujar la máquina (2026-12-08).
+
+## Sub-decisiones (cont.)
+
 - Selector de ejercicios: lista compacta con filtros visibles, densa, legible y táctil. No ocultar los filtros principales en un panel. Detalles y estados pendientes de shape.
