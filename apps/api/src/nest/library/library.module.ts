@@ -3,8 +3,10 @@ import type { Db } from '@/lib/db/client';
 import {
   ArchiveCustomExerciseUseCase,
   CreateCustomExerciseUseCase,
+  GetExerciseUsageUseCase,
   GetExerciseUseCase,
   ListExercisesUseCase,
+  SetFavoriteExerciseUseCase,
   UpdateCustomExerciseUseCase,
 } from '@/lib/contexts/exercise-library/application/exercise-library.use-cases';
 import { ExerciseLibraryRepository } from '@/lib/contexts/exercise-library/domain/exercise-library.repository';
@@ -27,6 +29,8 @@ const useCase = <T>(Ctor: new (r: ExerciseLibraryRepository) => T) => ({
     useCase(CreateCustomExerciseUseCase),
     useCase(UpdateCustomExerciseUseCase),
     useCase(ArchiveCustomExerciseUseCase),
+    useCase(GetExerciseUsageUseCase),
+    useCase(SetFavoriteExerciseUseCase),
   ],
 })
 export class LibraryModule {}

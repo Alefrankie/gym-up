@@ -7,6 +7,8 @@
     equipment: string;
     exerciseType: string;
     styles: string[];
+    /** Worked one side at a time: its sets log reps per side (DR-0040). */
+    isUnilateral: boolean;
     instructions: string | null;
     videoUrl: string | null;
   }
@@ -37,6 +39,7 @@
   let equipment = $state<string>(initial?.equipment ?? 'dumbbell');
   let exerciseType = $state<string>(initial?.exerciseType ?? 'weight_reps');
   let styles = $state<string[]>(initial?.styles ?? []);
+  let isUnilateral = $state(initial?.isUnilateral ?? false);
   let instructions = $state(initial?.instructions ?? '');
   let videoUrl = $state(initial?.videoUrl ?? '');
 
@@ -58,6 +61,7 @@
       equipment,
       exerciseType,
       styles,
+      isUnilateral,
       instructions: instructions || null,
       videoUrl: videoUrl || null,
     });
@@ -96,6 +100,14 @@
           {STYLE_LABELS[s]}
         </button>
       {/each}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend class="muted">{t('exercise.sides')}</legend>
+    <div class="chips">
+      <button type="button" class="chip" class:on={isUnilateral} aria-pressed={isUnilateral} onclick={() => (isUnilateral = !isUnilateral)}>
+        {t('exercise.unilateral')}
+      </button>
     </div>
   </fieldset>
   <label>{t('exercise.instructions')} <textarea rows="4" maxlength="2000" bind:value={instructions}></textarea></label>

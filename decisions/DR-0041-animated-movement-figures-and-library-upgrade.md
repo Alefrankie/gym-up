@@ -106,4 +106,33 @@ DR-0017 §4 and `PRODUCT.md` exclude hosted video. This record keeps that: no ho
   lateral raise, triceps pushdown). Added to `movement.ts` with two-bone IK for planted feet, cable implements
   (bar and rope to a fixed pulley) and a front view for the lateral raise, the only frontal-plane movement.
   10 patterns now cover 42 catalog exercises (the first slice covered 20, not 22 as logged above); the rest
-  keep the bust.
+  keep the bust. Committed as `4759116` on `feat/animated-exercise-figures`.
+- **2026-12-08** — phase 2 (catalog) built on `feat/unilateral-per-side`, uncommitted:
+  - 81 new system exercises: 23 machines, 20 cable, 15 unilateral and 23 mobility drills. 37 carry the
+    unilateral flag (DR-0040).
+  - Mobility became a style collection (`mobility`) next to calisthenics, so the library filter reaches it.
+  - Spanish instructions for the 246 extras that had none: every system exercise now has numbered steps.
+  - Delivered to existing databases by generated migrations `0031_more_exercises.sql` (inserts only when the
+    catalog is already seeded) and `0032_extra_instructions.sql` (fills only NULL instructions). The
+    generator is `apps/api/scripts/gen-phase2-migrations.ts`, and tests fail if the sources and the files drift.
+  - The text was drafted by agents and checked by script for names, format and length; the biomechanics was
+    not reviewed by a person.
+- **2026-12-08** — phase 3 (list) built on the same branch, uncommitted:
+  - The library and the picker group exercises by primary muscle under sticky `SectionHeader`s; a search keeps
+    one list ranked by relevance. The picker's 80-row cap is gone. Off-screen groups use
+    `content-visibility: auto` instead of a windowed list.
+  - Favourites: migration `0033_favorite_exercises.sql`, `PUT /exercises/:id/favorite` (idempotent, sent
+    through the offline outbox), and a star `IconButton` on the exercise page.
+  - Recents come from the caller's completed sets. The list and detail responses now carry `isFavorite` and
+    `lastUsedAt`, so no extra request is needed.
+  - With no filter, the picker opens on Favourites and Recent (last 10), then the muscle groups.
+  - Rows show `ExerciseThumb`: the still pose when the exercise has a pattern, the bust otherwise, plus a
+    "unilateral" mark.
+- **2026-12-08** — third batch of patterns, on the owner's request to give more exercises a pose:
+  - 17 new patterns: leg press, leg extension, seated leg curl, hip thrust, calf raise, push-up, pull-up,
+    crunch, bent-over row, seated cable row, overhead extension, front raise, dip, incline press, goblet,
+    front and bodyweight squat. The engine gained arm IK (hands held on a bar or the floor), a selectable bend
+    direction for IK joints, a moving foot for the calf raise, slanted pads, and the roller, platform and bar
+    pieces.
+  - 27 patterns now cover 97 catalog exercises (previously 42). Every pose was checked start and end in a
+    render of the real `scene()`; the owner did not review this batch on a canvas first.

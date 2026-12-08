@@ -259,6 +259,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         exerciseId: workoutEntries.exerciseId,
         weight: workoutEntries.weight,
         reps: workoutEntries.reps,
+        repsRight: workoutEntries.repsRight,
         setNumber: workoutEntries.setNumber,
         setType: workoutEntries.setType,
         dropIndex: workoutEntries.dropIndex,
@@ -282,7 +283,9 @@ export class SqliteProgramRepository implements ProgramRepository {
     // set-by-set numbers the next session starts from.
     const sessionOf = new Map<string, string>();
     const records = new Map<string, LastPerformance['record']>();
-    for (const r of rows) {
+    // A unilateral set (DR-0040) counts as strong as its weaker side.
+    for (const raw of rows) {
+      const r = raw.repsRight === null ? raw : { ...raw, reps: Math.min(raw.reps, raw.repsRight) };
       if (r.setType === 'warmup' || r.dropIndex > 0) continue;
       const rec = records.get(r.exerciseId);
       if (!rec || r.weight > rec.weight || (r.weight === rec.weight && r.reps > rec.reps)) {

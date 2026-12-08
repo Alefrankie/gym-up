@@ -46,6 +46,25 @@ describe('kinematics', () => {
     }
   });
 
+  it('keeps held hands on their bar or floor through the rep (push-up, pull-up, dip)', () => {
+    for (const id of ['push_up', 'pull_up', 'dip'] as const) {
+      const p = PATTERNS[id];
+      if (p.view === 'front') throw new Error(`${id} is a side pattern`);
+      // The bottom of each rep bends the elbows, so the hands sit exactly on their target.
+      const bent = id === 'pull_up' ? p.B : p.B;
+      expect(dist(solve(bent, p).near.hand, bent.hands!), id).toBeLessThan(0.5);
+    }
+  });
+
+  it('bends the knees toward the chest on the leg press and the crunch', () => {
+    for (const id of ['leg_press', 'crunch'] as const) {
+      const p = PATTERNS[id];
+      if (p.view === 'front') throw new Error(`${id} is a side pattern`);
+      const j = solve(p.B, p);
+      expect(j.knee[1], id).toBeLessThan(Math.min(j.hip[1], j.ankle[1]));
+    }
+  });
+
   it('IK plants the lunge feet on their targets at both ends', () => {
     const p = PATTERNS.lunge;
     if (p.view === 'front') throw new Error('lunge is a side pattern');

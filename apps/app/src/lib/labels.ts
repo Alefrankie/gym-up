@@ -28,7 +28,7 @@ const EQUIPMENT_SLUGS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight'
 
 const TYPE_SLUGS = ['weight_reps', 'bodyweight_reps', 'duration', 'distance_duration'] as const;
 
-const STYLE_SLUGS = ['calisthenics'] as const;
+const STYLE_SLUGS = ['calisthenics', 'mobility'] as const;
 
 /** A read-only map whose values are looked up in the current language each time they are read. */
 function labelMap(slugs: readonly string[], prefix: string): Record<string, string> {

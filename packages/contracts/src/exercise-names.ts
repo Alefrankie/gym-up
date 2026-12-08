@@ -1,3 +1,6 @@
+import { MORE_BODY_NAMES_ES } from './exercise-names-more-body';
+import { MORE_EQUIPMENT_NAMES_ES } from './exercise-names-more-equipment';
+
 /**
  * Spanish names and search aliases for the system exercises, keyed by the canonical English name stored in
  * `exercises.name`. The first item is the Spanish display name; the rest are extra search terms (Spanish
@@ -404,6 +407,10 @@ export const EXERCISE_NAMES_ES: Readonly<Record<string, readonly [string, ...str
   // Neck
   'Plate Neck Flexion': ['Flexión de cuello con disco', 'cuello'],
   'Plate Neck Extension': ['Extensión de cuello con disco', 'cuello'],
+
+  // Machines, cables, unilateral and mobility (DR-0041 phase 2)
+  ...MORE_EQUIPMENT_NAMES_ES,
+  ...MORE_BODY_NAMES_ES,
 };
 
 /** The Spanish name of a system exercise, or `undefined` when there is none (custom exercises). */

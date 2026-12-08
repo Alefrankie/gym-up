@@ -72,7 +72,8 @@ export function aggregateByDate(entries: RawEntry[]): ChartDataPoint[] {
     const dateKey = entry.workoutDate.toISOString().split('T')[0];
     const existing = byDate.get(dateKey) ?? { weight: 0, volume: 0 };
     existing.weight = Math.max(existing.weight, entry.weight);
-    existing.volume += entry.reps * entry.weight;
+    // A unilateral set counts both sides (DR-0040).
+    existing.volume += (entry.reps + (entry.repsRight ?? 0)) * entry.weight;
     byDate.set(dateKey, existing);
   }
   return Array.from(byDate.entries())

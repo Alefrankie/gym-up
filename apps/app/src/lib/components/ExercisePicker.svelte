@@ -5,10 +5,11 @@
   import type { LibraryExerciseDto } from '@gym-up/contracts';
   import { equipment, muscle } from '#lib/labels';
   import Sheet from './Sheet.svelte';
-  import MuscleFigure from './MuscleFigure.svelte';
+  import ExerciseThumb from './ExerciseThumb.svelte';
   import Icon from './Icon.svelte';
   import ExerciseFilters from './ExerciseFilters.svelte';
-  import { emptyFilter, filterExercises } from '#lib/exercise-filter';
+  import SectionHeader from './SectionHeader.svelte';
+  import { emptyFilter, filterExercises, groupByMuscle, hasFilter, recentExercises } from '#lib/exercise-filter';
 
   /** Pick one library exercise: the shared bottom sheet with the library filters and a grouped list. */
   let {
@@ -33,7 +34,23 @@
   let selectedIds = $state<string[]>([]);
   let adding = $state(false);
   let body: HTMLDivElement;
-  const matches = $derived(filterExercises(exercises, filter, (e) => exerciseName(e.name)).slice(0, 80));
+  const matches = $derived(filterExercises(exercises, filter, (e) => exerciseName(e.name)));
+  /**
+   * DR-0041: with no filter the list opens on favourites and recents, then every exercise grouped by muscle;
+   * a search is one list ranked by relevance; the other filters keep the muscle groups.
+   */
+  const sections = $derived.by((): { key: string; title: string; items: LibraryExerciseDto[] }[] => {
+    if (filter.q.trim()) return [{ key: 'results', title: '', items: matches }];
+    const groups = groupByMuscle(matches).map((g) => ({ key: g.muscle, title: muscle(g.muscle), items: g.items }));
+    if (hasFilter(filter)) return groups;
+    const favorites = matches.filter((e) => e.isFavorite);
+    const recent = recentExercises(matches);
+    return [
+      ...(favorites.length ? [{ key: 'favorites', title: t('library.favorites'), items: favorites }] : []),
+      ...(recent.length ? [{ key: 'recent', title: t('library.recent'), items: recent }] : []),
+      ...groups,
+    ];
+  });
   const selectedExercises = $derived(selectedIds.flatMap((id) => {
     const exercise = exercises.find((item) => item.id === id);
     return exercise ? [exercise] : [];
@@ -77,24 +94,31 @@
   <div class="picker" bind:this={body}>
     <ExerciseFilters bind:filter presentation="picker" />
     {#if matches.length}
-      <ul class="list">
-        {#each matches as ex (ex.id)}
-          <li>
-            <button type="button" class="pick" class:selected={selectedIds.includes(ex.id)} aria-pressed={allowMultiple ? selectedIds.includes(ex.id) : undefined} disabled={allowMultiple && selectedIds.length >= maxSelection && !selectedIds.includes(ex.id)} onclick={() => choose(ex)}>
-              <span class="tile"><MuscleFigure primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} size={22} /></span>
-              <span class="grow">
-                <strong>{exerciseName(ex.name)}</strong>
-                <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}</span>
-              </span>
-              {#if allowMultiple}
-                <span class="check" class:checked={selectedIds.includes(ex.id)} aria-hidden="true">
-                  {#if selectedIds.includes(ex.id)}<Icon name="check" size={16} />{/if}
-                </span>
-              {/if}
-            </button>
-          </li>
+      <div class="scroll">
+        {#each sections as s (s.key)}
+          <section class="group" aria-label={s.title || undefined}>
+            {#if s.title}<div class="group-head"><SectionHeader title={s.title} /></div>{/if}
+            <ul class="list">
+              {#each s.items as ex (ex.id)}
+                <li>
+                  <button type="button" class="pick" class:selected={selectedIds.includes(ex.id)} aria-pressed={allowMultiple ? selectedIds.includes(ex.id) : undefined} disabled={allowMultiple && selectedIds.length >= maxSelection && !selectedIds.includes(ex.id)} onclick={() => choose(ex)}>
+                    <ExerciseThumb name={ex.name} primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} size={44} />
+                    <span class="grow">
+                      <strong>{exerciseName(ex.name)}</strong>
+                      <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}{#if ex.isUnilateral} · {t('library.unilateral')}{/if}</span>
+                    </span>
+                    {#if allowMultiple}
+                      <span class="check" class:checked={selectedIds.includes(ex.id)} aria-hidden="true">
+                        {#if selectedIds.includes(ex.id)}<Icon name="check" size={16} />{/if}
+                      </span>
+                    {/if}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          </section>
         {/each}
-      </ul>
+      </div>
     {:else}
       <div class="empty">
         <p>{t('library.noMatch')}</p>
@@ -119,16 +143,33 @@
     min-height: 0;
   }
   .picker :global(.filters) { gap: 0.35rem; }
-  .picker .list {
-    display: grid;
+  /* One scroll for every section (DR-0041); each muscle's title sticks while its rows pass under it. */
+  .scroll {
     max-height: 48dvh;
     overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .scroll::-webkit-scrollbar { display: none; }
+  .group {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 400px;
+  }
+  .group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+  .group-head :global(.section-header) {
+    min-height: 32px;
+    margin: 0.75rem 0 0.25rem;
+  }
+  .picker .list {
+    display: grid;
     margin: 0;
     padding: 0;
     list-style: none;
-    scrollbar-width: none;
   }
-  .list::-webkit-scrollbar { display: none; }
   .list li { min-width: 0; border-bottom: 1px solid var(--line); }
   .pick {
     flex: 1;
@@ -148,7 +189,6 @@
   }
   .pick.selected { background: var(--accent-soft); }
   .pick:disabled { opacity: 0.45; }
-  .pick.selected .tile { background: var(--done); color: var(--accent-hi); }
   .check {
     flex: none;
     display: grid;
@@ -186,15 +226,5 @@
   .clear { min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; color: var(--accent-hi); padding: 0.5rem 0.85rem; }
   .pick:active:not(:disabled) {
     background: var(--surface-hi);
-  }
-  .tile {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 44px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-hi);
-    box-shadow: 0 0 0 1px var(--line) inset;
   }
 </style>

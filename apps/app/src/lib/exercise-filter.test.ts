@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryExerciseDto } from '@gym-up/contracts';
-import { emptyFilter, filterExercises } from './exercise-filter';
+import { emptyFilter, filterExercises, groupByMuscle, hasFilter, recentExercises } from './exercise-filter';
 
 const ex = (name: string, primaryMuscle: string, equipment: string, secondaryMuscles: string[] = []): LibraryExerciseDto => ({
   id: name,
@@ -15,6 +15,8 @@ const ex = (name: string, primaryMuscle: string, equipment: string, secondaryMus
   isCustom: false,
   ownerId: null,
   isArchived: false,
+  isUnilateral: false,
+  isFavorite: false,
 });
 
 const ALL = [
@@ -89,5 +91,28 @@ describe('exercise search', () => {
 
   it('returns nothing for gibberish', () => {
     expect(names('xyzzy')).toEqual([]);
+  });
+});
+
+describe('grouping, favourites and recents (DR-0041)', () => {
+  const list = [ex('Lat Pulldown', 'lats', 'cable'), ex('Bench Press', 'chest', 'barbell'), ex('Neck Curl', 'neck', 'other'), ex('Push Up', 'chest', 'bodyweight')];
+
+  it('groups by primary muscle in chip order, unknown muscles last, keeping the order inside', () => {
+    expect(groupByMuscle(list).map((g) => [g.muscle, g.items.map((e) => e.name)])).toEqual([
+      ['chest', ['Bench Press', 'Push Up']],
+      ['lats', ['Lat Pulldown']],
+      ['neck', ['Neck Curl']],
+    ]);
+  });
+
+  it('lists the last used exercises, newest first, up to the limit', () => {
+    const used = list.map((e, i) => ({ ...e, lastUsedAt: i === 2 ? null : new Date(2026, 0, i + 1).toISOString() }));
+    expect(recentExercises(used, 2).map((e) => e.name)).toEqual(['Push Up', 'Bench Press']);
+  });
+
+  it('knows when any filter is set', () => {
+    expect(hasFilter(emptyFilter())).toBe(false);
+    expect(hasFilter({ ...emptyFilter(), q: '  ' })).toBe(false);
+    expect(hasFilter({ ...emptyFilter(), style: 'mobility' })).toBe(true);
   });
 });

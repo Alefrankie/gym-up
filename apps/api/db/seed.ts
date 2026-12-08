@@ -37,6 +37,7 @@ const EXERCISES: NewExercise[] = EXERCISE_CATALOG.map((e) => ({
   exerciseType: e.type,
   styles: JSON.stringify(e.styles ?? []),
   instructions: e.instructions ?? null,
+  isUnilateral: e.unilateral ?? false,
 }));
 
 const TEMPLATE_BASE = { isTemplate: true, createdAt: 0, updatedAt: 0 } as const;

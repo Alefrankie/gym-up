@@ -153,6 +153,29 @@ describe('exercise library', () => {
     expect(one.json.isArchived).toBe(true);
     expect((await http('GET', '/exercises/nope', { token: s.token })).status).toBe(404);
   });
+
+  it('stars exercises per profile, idempotently, and reports it in the list and the detail (DR-0041)', async () => {
+    const a = await register('fav1@example.com');
+    const b = await register('fav2@example.com');
+    const all = libraryExerciseListResponseSchema.parse((await http('GET', '/exercises', { token: a.token })).json);
+    const squat = all.items.find((e) => e.name === 'Squat')!;
+    expect(squat).toMatchObject({ isFavorite: false, lastUsedAt: null });
+
+    for (let i = 0; i < 2; i++) {
+      expect((await http('PUT', `/exercises/${squat.id}/favorite`, { token: a.token, body: { favorite: true } })).status).toBe(204);
+    }
+    const mine = libraryExerciseListResponseSchema.parse((await http('GET', '/exercises', { token: a.token })).json);
+    expect(mine.items.filter((e) => e.isFavorite).map((e) => e.name)).toEqual(['Squat']);
+    expect((await http('GET', `/exercises/${squat.id}`, { token: a.token })).json.isFavorite).toBe(true);
+    const theirs = libraryExerciseListResponseSchema.parse((await http('GET', '/exercises', { token: b.token })).json);
+    expect(theirs.items.some((e) => e.isFavorite)).toBe(false);
+
+    expect((await http('PUT', `/exercises/${squat.id}/favorite`, { token: a.token, body: { favorite: false } })).status).toBe(204);
+    const after = libraryExerciseListResponseSchema.parse((await http('GET', '/exercises', { token: a.token })).json);
+    expect(after.items.some((e) => e.isFavorite)).toBe(false);
+    expect((await http('PUT', '/exercises/nope/favorite', { token: a.token, body: { favorite: true } })).status).toBe(404);
+    expect((await http('PUT', `/exercises/${squat.id}/favorite`, { token: a.token, body: {} })).status).toBe(400);
+  });
 });
 
 describe('programs', () => {

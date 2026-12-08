@@ -92,11 +92,28 @@ export const exercises = sqliteTable('exercises', {
   /** NULL = system exercise; otherwise the profile that created it (ADR-017). */
   ownerId: text('owner_id'),
   isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+  /** Worked one arm or one leg at a time: its sets log reps per side (DR-0040). */
+  isUnilateral: integer('is_unilateral', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull().default(0),
 });
 
-export type Exercise = typeof exercises.$inferSelect;
+export type Exercise =typeof exercises.$inferSelect;
 export type NewExercise = typeof exercises.$inferInsert;
+
+/** Exercises a profile starred: they open the exercise picker (DR-0041). */
+export const favoriteExercises = sqliteTable(
+  'favorite_exercises',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.exerciseId] })],
+);
 
 /**
  * Routine header (hombre / mujer). Seed data per ADR-003.
@@ -238,7 +255,10 @@ export const workoutEntries = sqliteTable('workout_entries', {
     .notNull()
     .references(() => exercises.id),
   setNumber: integer('set_number').notNull(),
+  /** Reps of the set; for a unilateral exercise, the left side (DR-0040). */
   reps: integer('reps').notNull(),
+  /** Right-side reps of a unilateral set. Null for bilateral sets and sets logged before DR-0040. */
+  repsRight: integer('reps_right'),
   /** External load (added weight), in kg. Never the lifter's own body weight. */
   weight: integer('weight').notNull().default(0),
   /**

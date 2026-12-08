@@ -18,6 +18,8 @@
     /** Text of the mark (number or C/D/F); the type cell's own text when omitted. */
     mark?: string | number;
     reps: number | string;
+    /** Log, unilateral exercise split by side (DR-0040): the right side; `reps` is then the left. */
+    repsRight?: number | string;
     weight: number | string;
     done?: boolean;
     active?: boolean;
@@ -51,6 +53,7 @@
     heads,
     disabled = false,
     bodyweight = false,
+    split = false,
     restAfter = null,
     maxDrops = 0,
     addLabel,
@@ -58,6 +61,7 @@
     onactivate,
     onretype,
     onreps,
+    onrepsright,
     onweight,
     onremove,
     onreorder,
@@ -75,6 +79,8 @@
     disabled?: boolean;
     /** Log: the weight box is the weight added to the body. */
     bodyweight?: boolean;
+    /** Log, unilateral exercise: the reps cell holds a left and a right box (DR-0040). */
+    split?: boolean;
     /** Log: `n` of the row the rest countdown sits under. */
     restAfter?: number | null;
     maxDrops?: number;
@@ -83,6 +89,8 @@
     onactivate?: (row: SetRowItem) => void;
     onretype: (row: SetRowItem, type: SetType) => void;
     onreps: (row: SetRowItem, input: HTMLInputElement, phase: FieldPhase) => void;
+    /** Log, `split`: the right-side box; `onreps` then carries the left side. */
+    onrepsright?: (row: SetRowItem, input: HTMLInputElement, phase: FieldPhase) => void;
     onweight: (row: SetRowItem, input: HTMLInputElement, phase: FieldPhase) => void;
     /** Log: swipe to remove (omit to forbid). Plan: the trailing x, disabled with a single set. */
     onremove?: (row: SetRowItem) => void;
@@ -130,19 +138,52 @@
           {:else}
             <SetTypeCell n={r.cellN} type={r.type} triggerClass="mark" {disabled} onpick={(type) => onretype(r, type)} />
           {/if}
-          <span class="cellwrap">
-            <input
-              type="text"
-              inputmode="numeric"
-              value={r.reps}
-              onfocus={select}
-              oninput={field((el) => onreps(r, el, 'input'))}
-              onblur={field((el) => onreps(r, el, 'blur'))}
-              onchange={field((el) => onreps(r, el, 'change'))}
-              {disabled}
-              aria-label={log ? t('workout.setReps', { n: r.n }) : t('plan.setReps', { n: r.n })}
-            />
-          </span>
+          {#if log && split}
+            <span class="cellwrap sides">
+              <label class="side">
+                <span class="side-k" aria-hidden="true">{t('workout.sideLeftShort')}</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  value={r.reps}
+                  onfocus={select}
+                  oninput={field((el) => onreps(r, el, 'input'))}
+                  onblur={field((el) => onreps(r, el, 'blur'))}
+                  onchange={field((el) => onreps(r, el, 'change'))}
+                  {disabled}
+                  aria-label={t('workout.setRepsLeft', { n: r.n })}
+                />
+              </label>
+              <label class="side">
+                <span class="side-k" aria-hidden="true">{t('workout.sideRightShort')}</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  value={r.repsRight ?? r.reps}
+                  onfocus={select}
+                  oninput={field((el) => onrepsright?.(r, el, 'input'))}
+                  onblur={field((el) => onrepsright?.(r, el, 'blur'))}
+                  onchange={field((el) => onrepsright?.(r, el, 'change'))}
+                  {disabled}
+                  aria-label={t('workout.setRepsRight', { n: r.n })}
+                />
+              </label>
+            </span>
+          {:else}
+            <span class="cellwrap">
+              <input
+                type="text"
+                inputmode="numeric"
+                value={r.reps}
+                onfocus={select}
+                oninput={field((el) => onreps(r, el, 'input'))}
+                onblur={field((el) => onreps(r, el, 'blur'))}
+                onchange={field((el) => onreps(r, el, 'change'))}
+                {disabled}
+                aria-label={log ? t('workout.setReps', { n: r.n }) : t('plan.setReps', { n: r.n })}
+              />
+            </span>
+          {/if}
           <span class="cellwrap">
             <input
               type="text"
@@ -225,6 +266,30 @@
     display: grid;
     gap: 0.15rem;
     justify-items: stretch;
+  }
+  /* Unilateral split (DR-0040): left and right boxes share the reps column, each with its side letter. */
+  .cellwrap.sides {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+  }
+  .side {
+    position: relative;
+    display: grid;
+    min-width: 0;
+  }
+  .side-k {
+    position: absolute;
+    top: 0.2rem;
+    left: 0.4rem;
+    color: var(--muted);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .table .set .side input {
+    min-width: 0;
+    padding: 0 0.25rem;
+    font-size: var(--t-lg);
   }
   /* Variant 3: sets in one block with hairline dividers; the set in hand is tinted, its boxes framed. */
   .table :global(.rows),

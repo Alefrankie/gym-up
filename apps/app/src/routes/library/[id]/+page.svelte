@@ -14,6 +14,8 @@
   import Icon from '#lib/components/Icon.svelte';
   import RecentSessions from '#lib/components/RecentSessions.svelte';
   import ExerciseHero from '#lib/components/ExerciseHero.svelte';
+  import IconButton from '#lib/components/IconButton.svelte';
+  import { setFavorite } from '#lib/favorites';
 
   const id = $derived(page.params.id ?? '');
   let exercise = $state<LibraryExerciseDto | null>(null);
@@ -35,6 +37,13 @@
   });
 
   const mine = $derived(exercise?.isCustom && exercise.ownerId === session.user?.id);
+
+  /** Starred exercises lead the picker (DR-0041). Local first: works offline, the outbox tells the server. */
+  async function toggleFavorite() {
+    if (!exercise) return;
+    exercise = { ...exercise, isFavorite: !exercise.isFavorite };
+    await setFavorite(exercise.id, exercise.isFavorite);
+  }
   async function archive() {
     if (!await askConfirm(t('exercise.archiveConfirm'))) return;
     busy = true;
@@ -50,7 +59,17 @@
 </script>
 
 <main>
-  <BackLink href="/library" label={t('library.title')} />
+  <div class="top">
+    <BackLink href="/library" label={t('library.title')} />
+    {#if exercise && !exercise.isArchived}
+      <IconButton
+        icon="star"
+        pressed={exercise.isFavorite}
+        label={exercise.isFavorite ? t('exercise.unfavorite') : t('exercise.favorite')}
+        onclick={toggleFavorite}
+      />
+    {/if}
+  </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if exercise}
     {#if exercise.isArchived}<p class="muted">{t('exercise.archived')}</p>{/if}
@@ -70,6 +89,12 @@
 </main>
 
 <style>
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
   .actions {
     display: flex;
     gap: 0.5rem;

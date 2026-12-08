@@ -99,6 +99,7 @@ export class SqliteCommunityRepository implements CommunityRepository {
           exerciseId: workoutEntries.exerciseId,
           name: exercises.name,
           reps: workoutEntries.reps,
+          repsRight: workoutEntries.repsRight,
           weight: workoutEntries.weight,
           setNumber: workoutEntries.setNumber,
           createdAt: workoutEntries.createdAt,
@@ -133,7 +134,8 @@ export class SqliteCommunityRepository implements CommunityRepository {
       list.set(s.exerciseId, ex);
     }
     const volume = new Map<string, number>();
-    for (const s of sets) volume.set(s.workoutId, (volume.get(s.workoutId) ?? 0) + s.reps * s.weight);
+    // A unilateral set counts both sides (DR-0040).
+    for (const s of sets) volume.set(s.workoutId, (volume.get(s.workoutId) ?? 0) + (s.reps + (s.repsRight ?? 0)) * s.weight);
     const likeMap = new Map(likes.map((l) => [l.workoutId, l]));
     const photoSet = new Set(photos.map((p) => p.workoutId));
 
@@ -231,7 +233,7 @@ export class SqliteCommunityRepository implements CommunityRepository {
       this.db
         .select({
           sets: sql<number>`count(${workoutEntries.id})`.mapWith(Number),
-          volume: sql<number>`coalesce(sum(${workoutEntries.reps} * ${workoutEntries.weight}), 0)`.mapWith(Number),
+          volume: sql<number>`coalesce(sum((${workoutEntries.reps} + coalesce(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight}), 0)`.mapWith(Number),
         })
         .from(workoutEntries)
         .innerJoin(workouts, eq(workouts.id, workoutEntries.workoutId))

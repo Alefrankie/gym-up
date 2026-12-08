@@ -9,7 +9,7 @@
  * Exercises without a pattern keep the muscle bust (`MuscleFigure`).
  */
 
-export type Implement = 'barbell' | 'dumbbell' | 'cable_bar' | 'rope';
+export type Implement = 'barbell' | 'dumbbell' | 'cable_bar' | 'rope' | 'none';
 export type PatternId =
   | 'squat'
   | 'horizontal_press'
@@ -20,7 +20,24 @@ export type PatternId =
   | 'vertical_press'
   | 'vertical_pull'
   | 'lateral_raise'
-  | 'triceps_pushdown';
+  | 'triceps_pushdown'
+  | 'leg_press'
+  | 'leg_extension'
+  | 'leg_curl'
+  | 'hip_thrust'
+  | 'calf_raise'
+  | 'push_up'
+  | 'pull_up'
+  | 'crunch'
+  | 'bent_over_row'
+  | 'seated_row'
+  | 'overhead_extension'
+  | 'front_raise'
+  | 'dip'
+  | 'incline_press'
+  | 'goblet_squat'
+  | 'front_squat'
+  | 'air_squat';
 
 type P = [number, number];
 type Arm = { ua: number; fa: number };
@@ -40,10 +57,16 @@ type SidePose = {
   far?: Arm;
   /** Far leg when it differs, always hip -> knee -> ankle. */
   farLeg?: { th: number; sh: number };
+  /** Where the hands are held (bar, floor, handles): the arms are solved by IK instead of `near` angles. */
+  hands?: P;
+  /** Ankle -> toe of the near foot; a calf raise lifts the heel by changing it. */
+  toe?: P;
 };
 /** Front view: angles of the figure's left arm (drawn on the right); the other arm mirrors it. */
 type FrontPose = Arm;
-type Hot = { seg: 'torso' | 'thigh' | 'ua'; a: number; b: number; side: 1 | -1; off: number; w: number };
+type Hot = { seg: 'torso' | 'thigh' | 'shin' | 'ua'; a: number; b: number; side: 1 | -1; off: number; w: number };
+/** Which way a solved joint bends when two answers exist. */
+type Bend = 'forward' | 'back' | 'up' | 'down';
 type Rect = [number, number, number, number];
 
 type Common = {
@@ -62,8 +85,15 @@ type SidePattern = Common & {
   bench?: Rect;
   /** Seat, pads and posts: [x, y, w, h, kind]. */
   props?: [number, number, number, number, 'pad' | 'post'][];
-  /** Fixed top pulley for cable movements. */
+  /** Fixed pulley for cable movements. */
   pulley?: P;
+  /** Slanted pads (an incline bench back, a leg-press seat): from, to, thickness. */
+  pads?: [P, P, number][];
+  /** Equipment drawn at the near foot or hand besides the implement. */
+  extras?: ('roller' | 'platform' | 'bars' | 'bar')[];
+  /** IK bend of the knees (`ik` anchor) and of the elbows (`hands`). */
+  kneeBend?: Bend;
+  elbowBend?: Bend;
   /** Far foot direction (a back foot on its toes). */
   farToe?: P;
   /** Start pose and the end of the first phase. The worked muscle glows most at B. */
@@ -198,6 +228,180 @@ export const PATTERNS: Record<PatternId, Pattern> = {
     box: [5, 5, 190, 190],
     thumb: [5, 15, 190, 190],
   },
+  // ---- third batch: machines, floor and bar work ----
+  leg_press: {
+    ground: 185,
+    kneeBend: 'up',
+    extras: ['platform'],
+    pads: [[[72, 156], [24, 116], 8], [[60, 160], [102, 160], 7]],
+    props: [[76, 163, 6, 22, 'post']],
+    A: { anchor: 'ik', at: [78, 142], legs: { near: [140, 92], far: [140, 92] }, torso: -50, near: { ua: 150, fa: 110 } },
+    B: { anchor: 'ik', at: [78, 142], legs: { near: [116, 116], far: [116, 116] }, torso: -50, near: { ua: 150, fa: 110 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: -1, off: 2.2, w: 10.5 }],
+    box: [10, 40, 170, 170],
+    thumb: [20, 60, 150, 150],
+  },
+  leg_extension: {
+    ground: 185,
+    liftFirst: true,
+    extras: ['roller'],
+    props: [[66, 134, 64, 8, 'pad'], [62, 74, 8, 62, 'pad'], [92, 142, 6, 43, 'post']],
+    A: { anchor: 'hip', at: [88, 128], th: 90, sh: 180, torso: -8, near: { ua: 178, fa: 120 } },
+    B: { anchor: 'hip', at: [88, 128], th: 90, sh: 88, torso: -8, near: { ua: 178, fa: 120 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: -1, off: 2.2, w: 10.5 }],
+    box: [30, 40, 170, 170],
+    thumb: [50, 60, 140, 140],
+  },
+  leg_curl: {
+    ground: 185,
+    liftFirst: true,
+    extras: ['roller'],
+    props: [[66, 134, 64, 8, 'pad'], [62, 74, 8, 62, 'pad'], [92, 142, 6, 43, 'post'], [108, 110, 24, 7, 'pad']],
+    A: { anchor: 'hip', at: [88, 128], th: 90, sh: 92, torso: -8, near: { ua: 178, fa: 120 } },
+    B: { anchor: 'hip', at: [88, 128], th: 90, sh: 200, torso: -8, near: { ua: 178, fa: 120 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: 1, off: 2.2, w: 10.5 }],
+    box: [30, 40, 170, 170],
+    thumb: [50, 60, 140, 140],
+  },
+  hip_thrust: {
+    ground: 185,
+    liftFirst: true,
+    elbowBend: 'up',
+    bench: [14, 122, 52, 9],
+    A: { anchor: 'ik', at: [98, 152], legs: { near: [134, 178], far: [134, 178] }, torso: -129, near: { ua: 0, fa: 0 }, hands: [98, 146] },
+    B: { anchor: 'ik', at: [102, 120], legs: { near: [134, 178], far: [134, 178] }, torso: -90, near: { ua: 0, fa: 0 }, hands: [102, 114] },
+    hot: [{ seg: 'torso', a: -0.08, b: 0.2, side: -1, off: 5.5, w: 12 }],
+    box: [5, 40, 170, 170],
+    thumb: [20, 60, 150, 150],
+  },
+  calf_raise: {
+    ground: 185,
+    liftFirst: true,
+    A: { anchor: 'feet', at: [100, 178], sh: 0, th: 0, torso: 0, near: { ua: 182, fa: 180 }, toe: [12, 2.5] },
+    B: { anchor: 'feet', at: [100, 170], sh: 0, th: 0, torso: 0, near: { ua: 182, fa: 180 }, toe: [10, 9] },
+    hot: [{ seg: 'shin', a: 0.1, b: 0.6, side: 1, off: 1.5, w: 8 }],
+    box: [20, 10, 175, 175],
+    thumb: [40, 15, 145, 145],
+  },
+  push_up: {
+    ground: 185,
+    elbowBend: 'up',
+    A: { anchor: 'feet', at: [30, 174], sh: 66, th: 66, torso: 66, near: { ua: 0, fa: 0 }, hands: [150, 180], toe: [3, 8] },
+    B: { anchor: 'feet', at: [30, 174], sh: 84, th: 84, torso: 84, near: { ua: 0, fa: 0 }, hands: [150, 180], toe: [3, 8] },
+    hot: [{ seg: 'torso', a: 0.58, b: 0.95, side: 1, off: 6, w: 12 }],
+    box: [15, 55, 170, 170],
+    thumb: [20, 70, 150, 150],
+  },
+  pull_up: {
+    ground: 200,
+    liftFirst: true,
+    elbowBend: 'forward',
+    extras: ['bar'],
+    A: { anchor: 'hip', at: [92, 118], th: 170, sh: 200, torso: -6, near: { ua: 0, fa: 0 }, hands: [104, 16] },
+    B: { anchor: 'hip', at: [94, 88], th: 170, sh: 200, torso: -12, near: { ua: 0, fa: 0 }, hands: [104, 16] },
+    hot: [{ seg: 'torso', a: 0.35, b: 0.85, side: -1, off: 5, w: 12 }],
+    box: [10, 8, 185, 185],
+    thumb: [25, 10, 155, 155],
+  },
+  crunch: {
+    ground: 182,
+    liftFirst: true,
+    kneeBend: 'up',
+    armRel: true,
+    A: { anchor: 'ik', at: [104, 170], legs: { near: [146, 180], far: [146, 180] }, torso: -88, near: { ua: 150, fa: 150 } },
+    B: { anchor: 'ik', at: [104, 170], legs: { near: [146, 180], far: [146, 180] }, torso: -62, near: { ua: 150, fa: 150 } },
+    hot: [{ seg: 'torso', a: 0.2, b: 0.7, side: 1, off: 6, w: 12 }],
+    box: [25, 60, 150, 150],
+    thumb: [30, 80, 130, 130],
+  },
+  bent_over_row: {
+    ground: 185,
+    liftFirst: true,
+    A: { anchor: 'feet', at: [100, 178], sh: 8, th: -35, torso: 68, near: { ua: 180, fa: 180 } },
+    B: { anchor: 'feet', at: [100, 178], sh: 8, th: -35, torso: 68, near: { ua: 250, fa: 182 } },
+    hot: [
+      { seg: 'torso', a: 0.3, b: 0.88, side: -1, off: 5, w: 12 },
+      { seg: 'ua', a: 0.2, b: 0.85, side: 1, off: 1.5, w: 6 },
+    ],
+    box: [10, 10, 180, 180],
+    thumb: [30, 45, 150, 150],
+  },
+  seated_row: {
+    ground: 185,
+    liftFirst: true,
+    kneeBend: 'up',
+    pulley: [180, 148],
+    props: [[30, 160, 66, 8, 'pad'], [58, 168, 6, 17, 'post'], [140, 126, 6, 32, 'pad']],
+    A: { anchor: 'ik', at: [62, 150], legs: { near: [132, 152], far: [132, 152] }, torso: 20, near: { ua: 92, fa: 90 } },
+    B: { anchor: 'ik', at: [62, 150], legs: { near: [132, 152], far: [132, 152] }, torso: -6, near: { ua: 205, fa: 92 } },
+    hot: [{ seg: 'torso', a: 0.3, b: 0.85, side: -1, off: 5, w: 12 }],
+    box: [15, 40, 180, 180],
+    thumb: [25, 60, 160, 160],
+  },
+  overhead_extension: {
+    ground: 197,
+    liftFirst: true,
+    A: { anchor: 'feet', at: [100, 190], sh: 0, th: 0, torso: 0, near: { ua: 2, fa: 185 } },
+    B: { anchor: 'feet', at: [100, 190], sh: 0, th: 0, torso: 0, near: { ua: 2, fa: 4 } },
+    hot: [{ seg: 'ua', a: 0.12, b: 0.88, side: -1, off: 1.8, w: 7 }],
+    box: [5, -12, 205, 205],
+    thumb: [20, -10, 200, 200],
+  },
+  front_raise: {
+    ground: 185,
+    liftFirst: true,
+    A: { anchor: 'feet', at: [100, 178], sh: 0, th: 0, torso: 0, near: { ua: 178, fa: 178 } },
+    B: { anchor: 'feet', at: [100, 178], sh: 0, th: 0, torso: 0, near: { ua: 90, fa: 90 } },
+    hot: [{ seg: 'ua', a: -0.08, b: 0.34, side: -1, off: 1, w: 9 }],
+    box: [20, 10, 175, 175],
+    thumb: [30, 15, 160, 160],
+  },
+  dip: {
+    ground: 185,
+    elbowBend: 'back',
+    extras: ['bars'],
+    A: { anchor: 'hip', at: [91, 109], th: 175, sh: 255, torso: 10, near: { ua: 0, fa: 0 }, hands: [102, 112] },
+    B: { anchor: 'hip', at: [89, 135], th: 175, sh: 255, torso: 10, near: { ua: 0, fa: 0 }, hands: [102, 112] },
+    hot: [{ seg: 'torso', a: 0.58, b: 0.95, side: 1, off: 6, w: 12 }],
+    box: [15, 15, 175, 175],
+    thumb: [30, 30, 150, 150],
+  },
+  incline_press: {
+    ground: 185,
+    pads: [[[118, 153], [62, 114], 8]],
+    props: [[100, 146, 40, 8, 'pad'], [118, 154, 6, 31, 'post']],
+    A: { anchor: 'hip', at: [122, 140], th: 95, sh: 178, torso: -55, near: { ua: 15, fa: 15 } },
+    B: { anchor: 'hip', at: [122, 140], th: 95, sh: 178, torso: -55, near: { ua: 150, fa: -15 } },
+    hot: [{ seg: 'torso', a: 0.58, b: 0.95, side: 1, off: 6, w: 12 }],
+    box: [20, 20, 170, 170],
+    thumb: [30, 40, 150, 150],
+  },
+  goblet_squat: {
+    ground: 185,
+    armRel: true,
+    A: { anchor: 'feet', at: [96, 178], sh: 4, th: -4, torso: -4, near: { ua: 160, fa: 20 } },
+    B: { anchor: 'feet', at: [96, 178], sh: 34, th: -80, torso: 30, near: { ua: 160, fa: 20 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: -1, off: 2.2, w: 10.5 }],
+    box: [20, 15, 175, 175],
+    thumb: [40, 20, 150, 165],
+  },
+  front_squat: {
+    ground: 185,
+    armRel: true,
+    A: { anchor: 'feet', at: [96, 178], sh: 4, th: -4, torso: -4, near: { ua: 103, fa: -51 } },
+    B: { anchor: 'feet', at: [96, 178], sh: 34, th: -80, torso: 30, near: { ua: 103, fa: -51 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: -1, off: 2.2, w: 10.5 }],
+    box: [20, 15, 175, 175],
+    thumb: [40, 20, 150, 165],
+  },
+  air_squat: {
+    ground: 185,
+    A: { anchor: 'feet', at: [96, 178], sh: 4, th: -4, torso: -4, near: { ua: 88, fa: 88 } },
+    B: { anchor: 'feet', at: [96, 178], sh: 34, th: -80, torso: 30, near: { ua: 88, fa: 88 } },
+    hot: [{ seg: 'thigh', a: 0.12, b: 0.9, side: -1, off: 2.2, w: 10.5 }],
+    box: [20, 15, 175, 175],
+    thumb: [40, 20, 150, 165],
+  },
 };
 
 export type Movement = { pattern: PatternId; implement: Implement };
@@ -228,6 +432,27 @@ map('vertical_pull', 'cable_bar', ['Lat Pulldown', 'Wide Grip Lat Pulldown', 'Cl
 map('triceps_pushdown', 'rope', ['Rope Tricep Pushdown']);
 map('triceps_pushdown', 'cable_bar', ['Tricep Pulldown', 'Reverse Grip Tricep Pushdown', 'V-Bar Pushdown']);
 map('lateral_raise', 'dumbbell', ['Lateral Raises']);
+map('leg_press', 'none', ['Leg Press', 'Narrow Stance Leg Press', 'Wide Stance Leg Press', 'Horizontal Leg Press']);
+map('leg_extension', 'none', ['Leg Extension']);
+map('leg_curl', 'none', ['Seated Leg Curl', 'Leg Curl']);
+map('hip_thrust', 'barbell', ['Hip Thrust', 'Barbell Hip Thrust', 'Smith Machine Hip Thrust']);
+map('calf_raise', 'none', ['Standing Calf Raise', 'Calves', 'Smith Machine Calf Raise']);
+map('calf_raise', 'dumbbell', ['Dumbbell Calf Raise']);
+map('push_up', 'none', ['Push Up', 'Wide Push Up', 'Diamond Push Up', 'Weighted Push Up', 'Plyometric Push Up']);
+map('pull_up', 'none', ['Pull Up', 'Chin Up', 'Wide Grip Pull Up', 'Neutral Grip Pull Up', 'Weighted Pull Up', 'Band Assisted Pull Up']);
+map('crunch', 'none', ['Crunches', 'Weighted Crunch']);
+map('bent_over_row', 'barbell', ['Barbell Row', 'Pendlay Row', 'Reverse Grip Barbell Row', 'Smith Machine Row', 'T-Bar Row']);
+map('bent_over_row', 'dumbbell', ['Two Dumbbell Bent Over Row']);
+map('seated_row', 'cable_bar', ['Seated Row', 'Cable Row', 'Wide Grip Cable Row', 'Reverse Grip Cable Row']);
+map('overhead_extension', 'dumbbell', ['Overhead Tricep Extension', 'Kettlebell Overhead Extension']);
+map('front_raise', 'dumbbell', ['Front Raise']);
+map('front_raise', 'barbell', ['Barbell Front Raise', 'Plate Front Raise']);
+map('dip', 'none', ['Chest Dip', 'Tricep Dip', 'Weighted Dip', 'Ring Dip']);
+map('incline_press', 'barbell', ['Incline Bench Press', 'Smith Machine Incline Press']);
+map('incline_press', 'dumbbell', ['Incline Press', 'Incline Dumbbell Press']);
+map('goblet_squat', 'dumbbell', ['Goblet Squat', 'Sumo Squat']);
+map('front_squat', 'barbell', ['Front Squat', 'Smith Machine Front Squat']);
+map('air_squat', 'none', ['Bodyweight Squat']);
 
 /** Every mapped catalog name, for tests. */
 export const MAPPED_NAMES = Object.keys(MOVEMENTS);
@@ -253,10 +478,13 @@ function lerp<T>(a: T, b: T, t: number): T {
   return a;
 }
 
-/** Two-bone IK: knee on the forward side (larger x); out of reach, the ankle stays on the hip -> target line. */
-export function ik(hip: P, target: P): { knee: P; ankle: P } {
-  const a = L.th,
-    b = L.sh;
+/**
+ * Two-bone IK from `root` to `target` (a leg by default): of the two possible middle joints it keeps the one on the
+ * `bend` side (forward = larger x, back = smaller x, up = smaller y, down = larger y). Out of reach, the end stays on
+ * the root -> target line.
+ */
+export function ik(root: P, target: P, bend: Bend = 'forward', a = L.th, b = L.sh): { knee: P; ankle: P } {
+  const hip = root;
   const dx = target[0] - hip[0],
     dy = target[1] - hip[1],
     d = Math.hypot(dx, dy) || 1;
@@ -267,7 +495,8 @@ export function ik(hip: P, target: P): { knee: P; ankle: P } {
   const rot = (s: number): P => [hip[0] + a * (ux * Math.cos(s) - uy * Math.sin(s)), hip[1] + a * (ux * Math.sin(s) + uy * Math.cos(s))];
   const k1 = rot(th),
     k2 = rot(-th);
-  const knee = k1[0] > k2[0] ? k1 : k2;
+  const pick = { forward: k1[0] > k2[0], back: k1[0] < k2[0], up: k1[1] < k2[1], down: k1[1] > k2[1] }[bend];
+  const knee = pick ? k1 : k2;
   const kx = target[0] - knee[0],
     ky = target[1] - knee[1],
     kd = Math.hypot(kx, ky) || 1;
@@ -286,8 +515,8 @@ export function solve(p: SidePose, pat: SidePattern) {
     hip = add(knee, v(p.th ?? 0, L.th));
   } else if (p.anchor === 'ik' && p.legs) {
     hip = p.at;
-    ({ knee, ankle } = ik(hip, p.legs.near));
-    const fl = ik(hip, p.legs.far);
+    ({ knee, ankle } = ik(hip, p.legs.near, pat.kneeBend));
+    const fl = ik(hip, p.legs.far, pat.kneeBend);
     farLeg = { hip: add(hip, farOff), knee: add(fl.knee, farOff), ankle: add(fl.ankle, farOff) };
   } else {
     hip = p.at;
@@ -297,9 +526,14 @@ export function solve(p: SidePose, pat: SidePattern) {
   const shoulder = add(hip, v(p.torso, L.torso));
   const head = add(shoulder, v(p.torso, L.neck));
   const arm = (ang: Arm, off: P) => {
+    const s = add(shoulder, off);
+    // Hands held on something fixed (floor, bar, handles): the elbow follows by IK.
+    if (p.hands) {
+      const { knee: elbow, ankle: hand } = ik(s, add(p.hands, off), pat.elbowBend ?? 'back', L.ua, L.fa);
+      return { shoulder: s, elbow, hand };
+    }
     const ua = pat.armRel ? p.torso + ang.ua : ang.ua;
     const fa = pat.armRel ? p.torso + ang.fa : ang.fa;
-    const s = add(shoulder, off);
     const elbow = add(s, v(ua, L.ua));
     return { shoulder: s, elbow, hand: add(elbow, v(fa, L.fa)) };
   };
@@ -351,7 +585,8 @@ function limb(p1: P, p2: P, r1: number, r2: number, paint: Paint, belly = 1.18):
 }
 
 function hotShape(j: Joints, h: Hot, paint: Paint): Shape[] {
-  const [p1, p2] = h.seg === 'torso' ? [j.hip, j.shoulder] : h.seg === 'thigh' ? [j.hip, j.knee] : [j.near.shoulder, j.near.elbow];
+  const [p1, p2] =
+    h.seg === 'torso' ? [j.hip, j.shoulder] : h.seg === 'thigh' ? [j.hip, j.knee] : h.seg === 'shin' ? [j.knee, j.ankle] : [j.near.shoulder, j.near.elbow];
   const dx = p2[0] - p1[0],
     dy = p2[1] - p1[1],
     d = Math.hypot(dx, dy) || 1;
@@ -381,10 +616,40 @@ function implementShapes(kind: Implement, [x, y]: P, pulley?: P): Shape[] {
         : { k: 'rect', x: f(x - 2.5), y: f(y - 2), w: 5, h: 11, rx: 2.5, paint: 'iron' };
     return [...cable, grip];
   }
+  if (kind === 'none') return [];
   return [
     { k: 'rect', x: f(x - 10), y: f(y - 4.5), w: 20, h: 9, rx: 3, paint: 'plate', stroke: 'iron', sw: 1.3 },
     { k: 'rect', x: f(x - 3), y: f(y - 2), w: 6, h: 4, rx: 1, paint: 'iron' },
   ];
+}
+
+/** Machine parts that sit at the body rather than in the hand. */
+function extraShapes(kind: 'roller' | 'platform' | 'bars' | 'bar', j: Joints, ground: number): Shape[] {
+  if (kind === 'roller') {
+    // The pad a leg extension or leg curl pushes, just above the ankle.
+    const at = add(j.ankle, [0, -4]);
+    return [{ k: 'circle', cx: f(at[0]), cy: f(at[1]), r: 6, paint: 'bench', stroke: 'ironDim', sw: 1.2 }];
+  }
+  if (kind === 'platform') {
+    // A leg-press sled under the feet, square to the push.
+    const d = [j.ankle[0] - j.hip[0], j.ankle[1] - j.hip[1]];
+    const n = Math.hypot(d[0], d[1]) || 1;
+    const px = -d[1] / n,
+      py = d[0] / n;
+    const c = add(j.ankle, [(d[0] / n) * 6, (d[1] / n) * 6]);
+    return [{ k: 'line', x1: f(c[0] - px * 18), y1: f(c[1] - py * 18), x2: f(c[0] + px * 18), y2: f(c[1] + py * 18), paint: 'bench', sw: 6 }];
+  }
+  if (kind === 'bars') {
+    // Parallel dip bars seen end-on, on a post to the floor.
+    const [x, y] = j.near.hand;
+    return [
+      { k: 'rect', x: f(x - 2), y: f(y + 3), w: 4, h: f(ground - y - 3), rx: 0, paint: 'ironDim' },
+      { k: 'circle', cx: f(x), cy: f(y), r: 4, paint: 'iron' },
+    ];
+  }
+  // A pull-up bar seen end-on.
+  const [x, y] = j.near.hand;
+  return [{ k: 'circle', cx: f(x), cy: f(y - 1), r: 3.5, paint: 'iron' }];
 }
 
 const glowLayer = (t: number, make: (paint: Paint) => Shape[]): Shape[] => [
@@ -393,7 +658,8 @@ const glowLayer = (t: number, make: (paint: Paint) => Shape[]): Shape[] => [
 ];
 
 function sideScene(pat: SidePattern, implement: Implement, t: number): Shape[] {
-  const j = solve(lerp(pat.A, pat.B, t), pat);
+  const pose = lerp(pat.A, pat.B, t);
+  const j = solve(pose, pat);
   const s: Shape[] = [{ k: 'floor', y: pat.ground }];
   // Far side, behind the bench.
   s.push(...limb(j.farLeg.hip, j.farLeg.knee, 8.5, 6.2, 'far'), ...limb(j.farLeg.knee, j.farLeg.ankle, 5.8, 4.2, 'far'));
@@ -411,6 +677,10 @@ function sideScene(pat: SidePattern, implement: Implement, t: number): Shape[] {
   for (const [x, y, w, h, kind] of pat.props ?? []) {
     s.push({ k: 'rect', x, y, w, h, rx: kind === 'pad' ? 3 : 0, paint: kind === 'pad' ? 'bench' : 'ironDim' });
   }
+  for (const [a, b, w] of pat.pads ?? []) s.push({ k: 'line', x1: a[0], y1: a[1], x2: b[0], y2: b[1], paint: 'bench', sw: w });
+  const extras = pat.extras ?? [];
+  // Dip bars: the post stands behind the body, the bar itself is drawn over the hand.
+  if (extras.includes('bars')) s.push(...extraShapes('bars', j, pat.ground).slice(0, 1));
   // Body.
   const back = v(j.torso - 90, 4.5);
   s.push({ k: 'circle', cx: f(j.hip[0] + back[0]), cy: f(j.hip[1] + back[1]), r: f(10.5 * W), paint: 'skin' });
@@ -418,7 +688,9 @@ function sideScene(pat: SidePattern, implement: Implement, t: number): Shape[] {
   s.push(...limb(j.shoulder, add(j.shoulder, v(j.torso, 9)), 4.6, 4, 'skin', 1));
   s.push({ k: 'ellipse', cx: f(j.head[0]), cy: f(j.head[1]), rx: 9.6, ry: 10.6, rot: f(j.torso), paint: 'skin' });
   s.push(...limb(j.hip, j.knee, 9.5, 6.5, 'skin'), ...limb(j.knee, j.ankle, 6.2, 4.4, 'skin', 1.25));
-  s.push(...limb(j.ankle, add(j.ankle, [12, 2.5]), 4.4, 3, 'skin', 1));
+  s.push(...limb(j.ankle, add(j.ankle, pose.toe ?? [12, 2.5]), 4.4, 3, 'skin', 1));
+  if (extras.includes('roller')) s.push(...extraShapes('roller', j, pat.ground));
+  if (extras.includes('platform')) s.push(...extraShapes('platform', j, pat.ground));
   // Worked muscle: soft glow behind, then the shape; the glow rises with contraction.
   // Trunk and leg muscles go under the near arm, arm muscles on it.
   const trunk = pat.hot.filter((h) => h.seg !== 'ua');
@@ -428,6 +700,9 @@ function sideScene(pat: SidePattern, implement: Implement, t: number): Shape[] {
   if (arms.length) s.push(...glowLayer(t, (paint) => arms.flatMap((h) => hotShape(j, h, paint))));
   s.push(...implementShapes(implement, j.near.hand, pat.pulley));
   s.push({ k: 'circle', cx: f(j.near.hand[0]), cy: f(j.near.hand[1]), r: f(3.6 * W), paint: 'skin' });
+  // A bar held in the hands shows over the fist, as seen from the side.
+  if (extras.includes('bar')) s.push(...extraShapes('bar', j, pat.ground));
+  if (extras.includes('bars')) s.push(...extraShapes('bars', j, pat.ground).slice(1));
   return s;
 }
 

@@ -1,4 +1,6 @@
 import { exerciseNameEs } from './exercise-names';
+import { MORE_BODY_NAMES_PT } from './exercise-names-more-body';
+import { MORE_EQUIPMENT_NAMES_PT } from './exercise-names-more-equipment';
 
 /**
  * European Portuguese (pt-PT) names and search aliases for the system exercises, keyed by the canonical English name
@@ -406,6 +408,10 @@ export const EXERCISE_NAMES_PT: Readonly<Record<string, readonly [string, ...str
   // Neck
   'Plate Neck Flexion': ['Flexão de pescoço com disco', 'pescoco'],
   'Plate Neck Extension': ['Extensão de pescoço com disco', 'pescoco'],
+
+  // Machines, cables, unilateral and mobility (DR-0041 phase 2)
+  ...MORE_EQUIPMENT_NAMES_PT,
+  ...MORE_BODY_NAMES_PT,
 };
 
 /** The European Portuguese name of a system exercise, or `undefined` when there is none (custom exercises). */

@@ -19,6 +19,8 @@ import type { CalendarDay, Streak } from '../progress.types';
 export interface RawEntry {
   workoutDate: Date;
   reps: number;
+  /** Right-side reps of a unilateral set (DR-0040); null/absent otherwise. */
+  repsRight?: number | null;
   weight: number; // kg
 }
 

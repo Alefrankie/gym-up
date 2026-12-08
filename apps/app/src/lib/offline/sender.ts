@@ -32,5 +32,8 @@ export const sendCommand: Sender = async (command: Command) => {
     case 'mark-supplement':
       await api(`/supplements/${command.supplementId}/log`, { method: 'PUT', body: { day: command.day, taken: command.taken } });
       return;
+    case 'favorite-exercise':
+      await api(`/exercises/${command.exerciseId}/favorite`, { method: 'PUT', body: { favorite: command.favorite } });
+      return;
   }
 };

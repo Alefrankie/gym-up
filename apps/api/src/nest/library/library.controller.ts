@@ -1,11 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   createExerciseRequestSchema,
   exerciseStyleSchema,
+  setFavoriteExerciseRequestSchema,
   updateExerciseRequestSchema,
   type CreateExerciseRequest,
   type LibraryExerciseDto,
   type LibraryExerciseListResponse,
+  type SetFavoriteExerciseRequest,
   type UpdateExerciseRequest,
 } from '@gym-up/contracts';
 import type { Exercise } from '@db/schema';
@@ -13,8 +15,10 @@ import type { User } from '@/lib/contexts/auth/auth.types';
 import {
   ArchiveCustomExerciseUseCase,
   CreateCustomExerciseUseCase,
+  GetExerciseUsageUseCase,
   GetExerciseUseCase,
   ListExercisesUseCase,
+  SetFavoriteExerciseUseCase,
   UpdateCustomExerciseUseCase,
 } from '@/lib/contexts/exercise-library/application/exercise-library.use-cases';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
@@ -29,7 +33,7 @@ const parseList = (raw: string): string[] => {
   }
 };
 
-export function toLibraryExerciseDto(e: Exercise): LibraryExerciseDto {
+export function toLibraryExerciseDto(e: Exercise, usage?: { favorites: Set<string>; lastUsed: Map<string, Date> }): LibraryExerciseDto {
   const secondary = parseList(e.secondaryMuscles);
   return {
     id: e.id,
@@ -44,6 +48,9 @@ export function toLibraryExerciseDto(e: Exercise): LibraryExerciseDto {
     isCustom: e.ownerId !== null,
     ownerId: e.ownerId,
     isArchived: e.isArchived,
+    isUnilateral: e.isUnilateral,
+    isFavorite: usage?.favorites.has(e.id) ?? false,
+    lastUsedAt: usage?.lastUsed.get(e.id)?.toISOString() ?? null,
   };
 }
 
@@ -54,6 +61,7 @@ const toPatch = (b: UpdateExerciseRequest) => ({
   ...(b.equipment !== undefined && { equipment: b.equipment }),
   ...(b.exerciseType !== undefined && { exerciseType: b.exerciseType }),
   ...(b.styles !== undefined && { styles: b.styles }),
+  ...(b.isUnilateral !== undefined && { isUnilateral: b.isUnilateral }),
   ...(b.instructions !== undefined && { instructions: b.instructions ?? null }),
   ...(b.videoUrl !== undefined && { videoUrl: b.videoUrl ?? null }),
 });
@@ -67,6 +75,8 @@ export class LibraryController {
     @Inject(CreateCustomExerciseUseCase) private readonly create: CreateCustomExerciseUseCase,
     @Inject(UpdateCustomExerciseUseCase) private readonly update: UpdateCustomExerciseUseCase,
     @Inject(ArchiveCustomExerciseUseCase) private readonly archive: ArchiveCustomExerciseUseCase,
+    @Inject(GetExerciseUsageUseCase) private readonly usage: GetExerciseUsageUseCase,
+    @Inject(SetFavoriteExerciseUseCase) private readonly favorite: SetFavoriteExerciseUseCase,
   ) {}
 
   @Get()
@@ -78,6 +88,7 @@ export class LibraryController {
     @Query('style') style?: string,
     @Query('mine') mine?: string,
   ): Promise<LibraryExerciseListResponse> {
+    const usage = this.usage.execute(user.id);
     const rows = await this.list.execute({
       userId: user.id,
       q: q?.trim() || undefined,
@@ -87,12 +98,25 @@ export class LibraryController {
       style: exerciseStyleSchema.safeParse(style).data,
       mine: mine === 'true' || mine === '1',
     });
-    return { items: rows.map(toLibraryExerciseDto) };
+    const u = await usage;
+    return { items: rows.map((e) => toLibraryExerciseDto(e, u)) };
+  }
+
+  /** Star or unstar for the caller; replaying it (offline outbox) is harmless. */
+  @Put(':id/favorite')
+  @HttpCode(204)
+  async star(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(setFavoriteExerciseRequestSchema)) body: SetFavoriteExerciseRequest,
+  ): Promise<void> {
+    await this.favorite.execute(user.id, id, body.favorite);
   }
 
   @Get(':id')
-  async show(@Param('id') id: string): Promise<LibraryExerciseDto> {
-    return toLibraryExerciseDto(await this.get.execute(id));
+  async show(@CurrentUser() user: User, @Param('id') id: string): Promise<LibraryExerciseDto> {
+    const [row, usage] = await Promise.all([this.get.execute(id), this.usage.execute(user.id)]);
+    return toLibraryExerciseDto(row, usage);
   }
 
   /** Idempotent by the client `id`: replaying an offline create returns the stored exercise. */
@@ -109,6 +133,7 @@ export class LibraryController {
       equipment: body.equipment,
       exerciseType: body.exerciseType,
       styles: body.styles,
+      isUnilateral: body.isUnilateral,
       instructions: body.instructions,
       videoUrl: body.videoUrl,
     });

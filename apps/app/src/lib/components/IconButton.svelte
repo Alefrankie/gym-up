@@ -8,19 +8,22 @@
     href,
     onclick,
     disabled = false,
+    pressed,
   }: {
     label: string;
     icon?: IconName;
     href?: string;
     onclick?: () => void;
     disabled?: boolean;
+    /** A toggle (e.g. the favourite star): exposes `aria-pressed` and fills the icon while on. */
+    pressed?: boolean;
   } = $props();
 </script>
 
 {#if href && !disabled}
   <a class="icon-button" {href} aria-label={label} title={label}><Icon name={icon} size={20} /></a>
 {:else}
-  <button type="button" class="icon-button" {disabled} aria-label={label} title={label} {onclick}><Icon name={icon} size={20} /></button>
+  <button type="button" class="icon-button" class:on={pressed} {disabled} aria-label={label} title={label} aria-pressed={pressed} {onclick}><Icon name={icon} size={20} /></button>
 {/if}
 
 <style>
@@ -40,6 +43,12 @@
     color: var(--accent-hi);
     text-decoration: none;
     transition: background-color 160ms var(--ease), transform 140ms var(--ease);
+  }
+  .icon-button.on {
+    background: var(--accent-soft);
+  }
+  .icon-button.on :global(svg path) {
+    fill: currentColor;
   }
   .icon-button:active:not(:disabled) {
     background: var(--raised);

@@ -15,6 +15,7 @@ export interface CustomExerciseInput {
   equipment: string;
   exerciseType: string;
   styles?: string[];
+  isUnilateral?: boolean;
   instructions?: string | null;
   videoUrl?: string | null;
 }
@@ -29,6 +30,26 @@ export class ListExercisesUseCase {
   constructor(private readonly repo: ExerciseLibraryRepository) {}
   execute(filter: ExerciseFilter): Promise<Exercise[]> {
     return this.repo.list(filter);
+  }
+}
+
+/** What the picker leads with (DR-0041): the profile's starred exercises and when each was last logged. */
+export class GetExerciseUsageUseCase {
+  constructor(private readonly repo: ExerciseLibraryRepository) {}
+  async execute(userId: string): Promise<{ favorites: Set<string>; lastUsed: Map<string, Date> }> {
+    const [favorites, lastUsed] = await Promise.all([this.repo.favorites(userId), this.repo.lastUsed(userId)]);
+    return { favorites, lastUsed };
+  }
+}
+
+/** Star or unstar any visible exercise; idempotent so an offline replay is safe (ADR-025). */
+export class SetFavoriteExerciseUseCase {
+  constructor(private readonly repo: ExerciseLibraryRepository) {}
+  async execute(userId: string, exerciseId: string, favorite: boolean): Promise<void> {
+    const row = await this.repo.findById(exerciseId);
+    if (!row) throw new ExerciseNotFoundError(exerciseId);
+    if (row.ownerId !== null && row.ownerId !== userId) throw new ExerciseNotFoundError(exerciseId);
+    await this.repo.setFavorite(userId, exerciseId, favorite);
   }
 }
 
@@ -60,6 +81,7 @@ export class CreateCustomExerciseUseCase {
       equipment: input.equipment,
       exerciseType: input.exerciseType,
       styles: input.styles ?? [],
+      isUnilateral: input.isUnilateral ?? false,
       instructions: input.instructions ?? null,
       videoUrl: input.videoUrl ?? null,
     });

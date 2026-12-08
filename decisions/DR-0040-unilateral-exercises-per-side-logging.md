@@ -18,7 +18,12 @@ superseded_by: null
 conflicts_with: []
 
 links:
-  code: []
+  code:
+    - "apps/api/db/migrations/0030_unilateral.sql"
+    - "apps/api/db/catalog-unilateral.ts"
+    - "apps/api/src/lib/contexts/workout-tracking/application/log-set.use-case.ts"
+    - "apps/app/src/lib/offline/workout-view.svelte.ts"
+    - "apps/app/src/routes/workout/[id]/[exercise]/+page.svelte"
   issues: []
   prs: []
 
@@ -94,3 +99,16 @@ left arm did 10 and the right 8, and volume counts the set as if it were one sid
 - **2026-12-08** — proposed by Claude after the owner chose "flag + per-side logging" in session.
 - **2026-12-08** — accepted by @alefrank in session. Build order changed: DR-0041's animated figures go
   first, after the owner validates their style on a canvas.
+- **2026-12-08** — phase 1 built on branch `feat/unilateral-per-side` (uncommitted):
+  - Migration `0030_unilateral.sql` adds both columns and backfills 36 catalog exercises. The list is the same
+    as `db/catalog-unilateral.ts`, and a test keeps the two in sync.
+  - Contracts and `LogSetUseCase`: an older client's edit keeps an existing split and otherwise follows
+    `reps`; bilateral exercises store null; the right side accepts 0..100.
+  - Volume in history, community and progress counts both sides; records use the weaker side.
+  - The custom-exercise form has a "one arm or one leg" toggle.
+  - The workout screen has a "Split sides" button that turns the reps column into left and right boxes. It
+    stays on while any set's sides differ.
+  - Decision point 4 needed no change for share or CSV: the share text only carries total volume, and there is
+    no CSV export.
+  - Verified on the local API and app: a 10/8 set from the server shows split, and an edited right side (7)
+    reached the server through the outbox.
