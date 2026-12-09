@@ -23,10 +23,14 @@ describe('movementFor', () => {
     expect(movementFor('Tricep Kickback', { primary: 'triceps' })?.pattern).toBe('triceps_kickback');
     expect(movementFor('Donkey Kick', { primary: 'glutes' })?.pattern).toBe('glute_kickback');
     expect(movementFor('Battle Ropes', { primary: 'shoulders' })?.pattern).toBe('front_raise');
+    // Side-to-side movements use the front view.
+    expect(movementFor('Dumbbell Fly', { primary: 'chest', equipment: 'dumbbell' })).toEqual({ pattern: 'chest_fly_front', implement: 'dumbbell' });
+    expect(movementFor('Russian Twist', { primary: 'abdominals' })?.pattern).toBe('russian_twist');
+    expect(movementFor('Dumbbell Side Bend', { primary: 'abdominals', equipment: 'dumbbell' })).toEqual({ pattern: 'side_bend', implement: 'dumbbell' });
   });
 
   it('never draws a loose cable on a pattern without a pulley', () => {
-    expect(movementFor('Cable Crossover', { primary: 'chest', equipment: 'cable' })).toEqual({ pattern: 'chest_fly', implement: 'none' });
+    expect(movementFor('Cable Crossover', { primary: 'chest', equipment: 'cable' })).toEqual({ pattern: 'chest_fly_front', implement: 'none' });
     expect(movementFor('Lat Pulldown')?.implement).toBe('cable_bar');
   });
 

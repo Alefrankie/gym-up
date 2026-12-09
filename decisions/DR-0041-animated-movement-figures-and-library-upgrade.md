@@ -149,4 +149,12 @@ DR-0017 §4 and `PRODUCT.md` exclude hosted video. This record keeps that: no ho
   - A test in `apps/api/tests/db/catalog.test.ts` fails if any system exercise is left without a figure.
     Custom exercises resolve the same way.
   - Weakest reads, limited by the side view: the chest fly, the Russian twist, and side bends, which fall back
-    to the crunch.
+    to the crunch. Shipped in PR #28 (`v0.53.0`).
+- **2026-12-09** — the three weak reads move to the front view, which now supports a sideways lean of the upper
+  body (`tilt`), seated legs, joined hands by IK, and chest or obliques as the worked muscle:
+  - Every fly, crossover and the pec deck use `chest_fly_front`: the arms close until the hands cross in front of
+    the body.
+  - The Russian twist is seated with the knees up: the torso leans side to side and the joined hands touch down
+    beside each hip.
+  - Side bends get their own `side_bend` pattern: a weight in one hand, the torso bending toward it.
+  - The lateral raise renders as before; the side-view chest fly is removed.

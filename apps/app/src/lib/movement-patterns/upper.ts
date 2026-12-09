@@ -2,14 +2,17 @@
 import type { Pattern } from '../movement';
 
 export const UPPER_PATTERNS = {
-  chest_fly: {
-    ground: 173,
-    bench: [44, 136, 106, 9],
-    A: { anchor: 'hip', at: [126, 124], th: 100, sh: 178, torso: -90, near: { ua: 0, fa: -4 } },
-    B: { anchor: 'hip', at: [126, 124], th: 100, sh: 178, torso: -90, near: { ua: 128, fa: 110 } },
-    hot: [{ seg: 'torso', a: 0.58, b: 0.95, side: 1, off: 6, w: 12 }],
-    box: [20, 30, 170, 170],
-    thumb: [30, 40, 150, 150],
+  // Front view: the arms sweep from wide and high to the hands crossing in front of the body. Flies, crossovers
+  // and the pec deck all close the arms across the chest, which only a front view shows.
+  chest_fly_front: {
+    view: 'front',
+    hot: 'chest',
+    ground: 185,
+    liftFirst: true,
+    A: { ua: 75, fa: 85 },
+    B: { ua: 205, fa: 250 },
+    box: [5, 5, 190, 190],
+    thumb: [20, 15, 160, 160],
   },
   pullover: {
     ground: 173,
