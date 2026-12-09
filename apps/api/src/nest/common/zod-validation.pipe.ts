@@ -11,7 +11,9 @@ export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
       const message = result.error.issues
         .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
         .join('; ');
-      throw new BadRequestException(message);
+      // `field` lets clients show their own translated text instead of Zod's English message.
+      const field = result.error.issues[0]?.path.join('.') || undefined;
+      throw new BadRequestException({ message, code: 'ValidationError', field });
     }
     return result.data;
   }

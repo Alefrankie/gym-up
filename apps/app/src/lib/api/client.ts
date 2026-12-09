@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { apiErrorSchema } from '@gym-up/contracts';
 import { API_URL } from './config';
 import { ApiRequestError, NetworkError } from './errors';
-import { tokenStore } from './token';
+import { rejectToken, tokenStore } from './token';
 
 export { ApiRequestError, NetworkError } from './errors';
 
@@ -13,14 +13,16 @@ interface RequestOptions<T> {
   schema?: z.ZodType<T>;
   /** Gym signal is often bad: fail fast instead of hanging. Defaults to 10 s. */
   timeoutMs?: number;
+  /** Sends this token instead of the stored one (closing a session that was never stored). */
+  token?: string;
 }
 
 /**
  * Typed fetch wrapper: bearer token, JSON in/out, response validated with the
- * contracts package. A 401 clears the stored token so the UI returns to login.
+ * contracts package. A 401 to the stored token forgets it and sends the UI back to login.
  */
 export async function api<T = void>(path: string, options: RequestOptions<T> = {}): Promise<T> {
-  const token = tokenStore.get();
+  const token = options.token ?? tokenStore.get();
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -37,15 +39,18 @@ export async function api<T = void>(path: string, options: RequestOptions<T> = {
   }
 
   if (!res.ok) {
-    if (res.status === 401) tokenStore.clear();
     let message = res.statusText;
+    let code: string | undefined;
+    let field: string | undefined;
     try {
       const parsed = apiErrorSchema.safeParse(await res.json());
-      if (parsed.success) message = parsed.data.message;
+      if (parsed.success) ({ message, code, field } = parsed.data);
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiRequestError(res.status, message);
+    // A wrong password is also a 401, but it says nothing about the stored session.
+    if (res.status === 401 && code !== 'InvalidCredentialsError') rejectToken(token);
+    throw new ApiRequestError(res.status, message, code, field);
   }
 
   if (res.status === 204 || !options.schema) return undefined as T;

@@ -1,6 +1,6 @@
 import { API_URL } from './config';
 import { ApiRequestError, NetworkError } from './errors';
-import { tokenStore } from './token';
+import { rejectToken, tokenStore } from './token';
 
 async function send(path: string, init: RequestInit & { timeoutMs?: number }): Promise<Response> {
   const token = tokenStore.get();
@@ -15,7 +15,7 @@ async function send(path: string, init: RequestInit & { timeoutMs?: number }): P
     throw new NetworkError();
   }
   if (!res.ok) {
-    if (res.status === 401) tokenStore.clear();
+    if (res.status === 401) rejectToken(token);
     let message = res.statusText;
     try {
       const body = (await res.json()) as { message?: string };

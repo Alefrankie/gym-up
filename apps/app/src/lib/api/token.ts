@@ -32,3 +32,21 @@ export const tokenStore: TokenStore = {
     }
   },
 };
+
+const expiredListeners = new Set<() => void>();
+
+/** Runs `listener` when the server rejects the stored token (401). Returns the unsubscribe function. */
+export function onSessionExpired(listener: () => void): () => void {
+  expiredListeners.add(listener);
+  return () => expiredListeners.delete(listener);
+}
+
+/**
+ * The server answered 401 to a request sent with `sentToken`. Forgets the token and tells the listeners,
+ * unless the stored token already changed (a late answer to a request sent before a new login).
+ */
+export function rejectToken(sentToken: string | null): void {
+  if (!sentToken || tokenStore.get() !== sentToken) return;
+  tokenStore.clear();
+  for (const listener of expiredListeners) listener();
+}

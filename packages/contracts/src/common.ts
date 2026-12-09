@@ -36,5 +36,9 @@ export const apiErrorSchema = z.object({
   statusCode: z.number().int(),
   message: z.string(),
   error: z.string().optional(),
+  /** Stable name of the domain error (for example `InvalidCredentialsError`), so clients can translate it. */
+  code: z.string().optional(),
+  /** Path of the first invalid field of a rejected body (for example `email`). */
+  field: z.string().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;

@@ -90,14 +90,21 @@ export class DomainExceptionFilter implements ExceptionFilter {
           : typeof (body as { message?: unknown }).message === 'string'
             ? (body as { message: string }).message
             : exception.message;
-      res.status(status).json({ statusCode: status, message, error: ERROR_LABEL[status] });
+      const extra = typeof body === 'object' && body !== null ? (body as { code?: unknown; field?: unknown }) : {};
+      res.status(status).json({
+        statusCode: status,
+        message,
+        error: ERROR_LABEL[status],
+        ...(typeof extra.code === 'string' ? { code: extra.code } : {}),
+        ...(typeof extra.field === 'string' ? { field: extra.field } : {}),
+      });
       return;
     }
 
     const name = exception instanceof Error ? exception.name : '';
     const status = STATUS_BY_ERROR_NAME[name];
     if (status && exception instanceof Error) {
-      res.status(status).json({ statusCode: status, message: exception.message, error: ERROR_LABEL[status] });
+      res.status(status).json({ statusCode: status, message: exception.message, error: ERROR_LABEL[status], code: name });
       return;
     }
 
