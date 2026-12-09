@@ -6,10 +6,9 @@ const ids = Object.keys(PATTERNS) as PatternId[];
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 describe('movementFor', () => {
-  it('maps catalog names and leaves the rest to the muscle bust', () => {
+  it('uses the hand-checked mapping first', () => {
     expect(movementFor('Squat')).toEqual({ pattern: 'squat', implement: 'barbell' });
     expect(movementFor('Dumbbell Row')).toEqual({ pattern: 'one_arm_row', implement: 'dumbbell' });
-    expect(movementFor('Plank')).toBeNull();
     expect(movementFor(undefined)).toBeNull();
   });
 
@@ -17,9 +16,23 @@ describe('movementFor', () => {
     for (const name of MAPPED_NAMES) expect(EXERCISE_NAMES_ES[name], name).toBeDefined();
   });
 
-  it('uses every pattern', () => {
-    const used = new Set(MAPPED_NAMES.map((n) => movementFor(n)!.pattern));
-    expect([...used].sort()).toEqual([...ids].sort());
+  it('resolves other names by rule, taking the implement from the equipment', () => {
+    expect(movementFor('Plank')).toEqual({ pattern: 'plank', implement: 'none' });
+    expect(movementFor('Machine Bicep Curl', { primary: 'biceps', equipment: 'machine' })).toEqual({ pattern: 'curl', implement: 'none' });
+    expect(movementFor('Kettlebell Row', { equipment: 'kettlebell' })?.pattern).toBe('one_arm_row');
+    expect(movementFor('Tricep Kickback', { primary: 'triceps' })?.pattern).toBe('triceps_kickback');
+    expect(movementFor('Donkey Kick', { primary: 'glutes' })?.pattern).toBe('glute_kickback');
+    expect(movementFor('Battle Ropes', { primary: 'shoulders' })?.pattern).toBe('front_raise');
+  });
+
+  it('never draws a loose cable on a pattern without a pulley', () => {
+    expect(movementFor('Cable Crossover', { primary: 'chest', equipment: 'cable' })).toEqual({ pattern: 'chest_fly', implement: 'none' });
+    expect(movementFor('Lat Pulldown')?.implement).toBe('cable_bar');
+  });
+
+  it('falls back to the pattern of the primary muscle, and to nothing without one', () => {
+    expect(movementFor('My Custom Thing', { primary: 'calves', equipment: 'dumbbell' })).toEqual({ pattern: 'calf_raise', implement: 'dumbbell' });
+    expect(movementFor('My Custom Thing')).toBeNull();
   });
 });
 

@@ -9,8 +9,20 @@
  * Exercises without a pattern keep the muscle bust (`MuscleFigure`).
  */
 
+import { CARDIO_PATTERNS } from './movement-patterns/cardio';
+import { CORE_PATTERNS } from './movement-patterns/core';
+import { LOWER_PATTERNS } from './movement-patterns/lower';
+import { UPPER_PATTERNS } from './movement-patterns/upper';
+
 export type Implement = 'barbell' | 'dumbbell' | 'cable_bar' | 'rope' | 'none';
-export type PatternId =
+/** Patterns defined in `movement-patterns/*` (one file per body area). */
+type ExtraPatternId =
+  | keyof typeof UPPER_PATTERNS
+  | keyof typeof CORE_PATTERNS
+  | keyof typeof LOWER_PATTERNS
+  | keyof typeof CARDIO_PATTERNS;
+export type PatternId = CorePatternId | ExtraPatternId;
+type CorePatternId =
   | 'squat'
   | 'horizontal_press'
   | 'one_arm_row'
@@ -45,9 +57,9 @@ export type PatternId =
   | 'decline_push_up'
   | 'seated_calf_raise';
 
-type P = [number, number];
+export type P = [number, number];
 type Arm = { ua: number; fa: number };
-type SidePose = {
+export type SidePose = {
   /**
    * `feet`: ankle fixed, leg angles point up the chain. `hip`: hip fixed, leg angles point down the chain.
    * `ik`: hip at `at`, each foot planted at `legs`, knees solved.
@@ -84,7 +96,7 @@ type Common = {
   /** Tighter frame for small thumbnails. */
   thumb: Rect;
 };
-type SidePattern = Common & {
+export type SidePattern = Common & {
   view?: 'side';
   /** Arm angles relative to the torso (hands stay on a bar that moves with the back). */
   armRel?: boolean;
@@ -108,7 +120,7 @@ type SidePattern = Common & {
   hot: Hot[];
 };
 type FrontPattern = Common & { view: 'front'; A: FrontPose; B: FrontPose };
-type Pattern = SidePattern | FrontPattern;
+export type Pattern = SidePattern | FrontPattern;
 
 const L = { torso: 52, ua: 28, fa: 26, th: 38, sh: 36, neck: 15 };
 /** The side view reads thin next to the bust, so every limb is drawn wider. */
@@ -120,7 +132,7 @@ const W = 1.3;
  */
 export const TEMPO = { lower: 1.3, hold: 0.25, lift: 1.0, rest: 0.45 } as const;
 
-export const PATTERNS: Record<PatternId, Pattern> = {
+const CORE: Record<CorePatternId, Pattern> = {
   squat: {
     ground: 185,
     armRel: true,
@@ -478,6 +490,14 @@ export const PATTERNS: Record<PatternId, Pattern> = {
   },
 };
 
+export const PATTERNS: Record<PatternId, Pattern> = {
+  ...CORE,
+  ...UPPER_PATTERNS,
+  ...CORE_PATTERNS,
+  ...LOWER_PATTERNS,
+  ...CARDIO_PATTERNS,
+};
+
 export type Movement = { pattern: PatternId; implement: Implement };
 
 /** Catalog name (the English key in `exercise-names.ts`) -> movement. Only exercises the pattern shows faithfully. */
@@ -534,11 +554,146 @@ map('barbell_glute_bridge', 'barbell', ['Barbell Glute Bridge']);
 map('decline_push_up', 'none', ['Decline Push Up']);
 map('seated_calf_raise', 'none', ['Seated Calf Raise']);
 
-/** Every mapped catalog name, for tests. */
+/** Every catalog name with a hand-checked movement, for tests. */
 export const MAPPED_NAMES = Object.keys(MOVEMENTS);
 
-export function movementFor(name: string | undefined | null): Movement | null {
-  return (name && MOVEMENTS[name]) || null;
+/** What the resolver may know besides the name: the exercise's primary muscle and equipment slugs. */
+export type ExerciseMeta = { primary?: string | null; equipment?: string | null };
+
+/** The implement a figure holds for an equipment slug (a kettlebell reads like a dumbbell in side view). */
+const implementFor = (equipment?: string | null): Implement =>
+  equipment === 'barbell' ? 'barbell' : equipment === 'dumbbell' || equipment === 'kettlebell' ? 'dumbbell' : equipment === 'cable' ? 'cable_bar' : 'none';
+
+type Rule = [RegExp, PatternId | ((m: ExerciseMeta, name: string) => PatternId), Implement?];
+
+/**
+ * Name rules for every exercise without a hand-checked mapping, custom ones included (DR-0041). Checked in order,
+ * so the specific ones come first. The implement comes from the equipment unless the rule fixes it.
+ */
+const RULES: Rule[] = [
+  // Mobility and stretches: one of three held stretches, by the body area that stretches.
+  [
+    /stretch|pose\b|dislocate|wall slide|cat cow|open book|thread the needle|thoracic|hip switch|leg swings|greatest|deep squat hold|ankle mobil|downward dog/i,
+    (m) => (m.primary === 'hamstrings' || m.primary === 'calves' ? 'stretch_forward_fold' : ['quadriceps', 'glutes', 'adductors', 'abductors'].includes(m.primary ?? '') ? 'stretch_kneeling_lunge' : 'stretch_child_pose'),
+    'none',
+  ],
+  [/leg press/i, 'leg_press'],
+  [/seated calf/i, 'seated_calf_raise'],
+  [/calf raise|^calves$|tibialis/i, 'calf_raise'],
+  [/hip thrust/i, 'hip_thrust', 'barbell'],
+  [/glute bridge|frog pump/i, 'glute_bridge'],
+  [/kickback|donkey kick/i, (m, n) => (m.primary === 'triceps' || /tricep/i.test(n) ? 'triceps_kickback' : 'glute_kickback')],
+  [/reverse nordic|nordic/i, 'nordic_curl', 'none'],
+  [/glute ham/i, 'nordic_curl', 'none'],
+  [/lying leg curl|stability ball leg curl/i, 'lying_leg_curl', 'none'],
+  [/standing.*leg curl|kneeling leg curl|single leg curl/i, 'standing_leg_curl', 'none'],
+  [/leg curl/i, 'leg_curl', 'none'],
+  [/leg extension/i, 'leg_extension', 'none'],
+  [/good morning/i, 'good_morning', 'barbell'],
+  [/swing|slam/i, 'kettlebell_swing', 'dumbbell'],
+  [/sumo deadlift/i, 'sumo_deadlift', 'barbell'],
+  [/deadlift|rack pull|pull through|\brdl\b/i, 'hinge'],
+  [/clean|snatch|jerk/i, 'power_clean'],
+  [/thruster|wall ball|zercher|front squat/i, 'front_squat'],
+  [/step up/i, 'step_up'],
+  [/lunge|split squat|bulgarian|curtsy|cossack/i, 'lunge', 'dumbbell'],
+  [/wall sit/i, 'wall_sit', 'none'],
+  [/goblet|sumo squat|dumbbell squat|kettlebell squat/i, 'goblet_squat', 'dumbbell'],
+  [/bodyweight squat|jump squat|pistol|shrimp|skater|sissy|box squat/i, 'air_squat', 'none'],
+  [/squat/i, 'squat', 'barbell'],
+  [/burpee|get up/i, 'burpee', 'none'],
+  [/jump|jack|skip/i, 'jump', 'none'],
+  [/sled|tire flip/i, 'sled_push', 'none'],
+  [/treadmill|running|sprint|high knees|elliptical|stair|swim/i, 'run', 'none'],
+  [/walk|carry|farmer/i, 'walk', 'dumbbell'],
+  [/bike|cycling/i, 'cycle', 'none'],
+  [/rowing machine|\berg\b/i, 'rowing_machine', 'none'],
+  [/decline push/i, 'decline_push_up', 'none'],
+  [/push up|push-up/i, 'push_up', 'none'],
+  [/pull up|chin up|muscle up|dead hang/i, 'pull_up', 'none'],
+  [/bench dip/i, 'bench_dip', 'none'],
+  [/\bdip\b/i, 'dip', 'none'],
+  [/hanging|toes to bar|captain/i, 'hanging_leg_raise', 'none'],
+  [/leg raise|flutter|v-up|heel touch/i, 'lying_leg_raise', 'none'],
+  [/side plank|copenhagen/i, 'side_plank', 'none'],
+  [/plank/i, 'plank', 'none'],
+  [/dead bug|hollow/i, 'dead_bug', 'none'],
+  [/crunch|sit up/i, 'crunch', 'none'],
+  [/rollout|ab wheel/i, 'ab_rollout', 'none'],
+  [/mountain climber|bear crawl/i, 'mountain_climber', 'none'],
+  [/back extension|hyperextension/i, 'back_extension', 'none'],
+  [/superman|bird dog|prone|cobra|snow angel/i, 'superman', 'none'],
+  [/twist|woodchop|rotary|windmill|halo|pallof|landmine rotation/i, 'russian_twist', 'none'],
+  [/external rotation|internal rotation|cuban/i, 'external_rotation'],
+  [/rear delt fly|reverse pec deck|face pull|pull apart/i, 'rear_delt_fly'],
+  [/fly|crossover|pec deck/i, 'chest_fly'],
+  [/straight arm pulldown/i, 'straight_arm_pulldown', 'cable_bar'],
+  [/pullover/i, 'pullover', 'dumbbell'],
+  [/pulldown/i, (m) => (m.primary === 'triceps' ? 'triceps_pushdown' : 'vertical_pull'), 'cable_bar'],
+  [/upright row/i, 'upright_row'],
+  [/shrug|neck/i, 'shrug'],
+  [/inverted row/i, 'inverted_row', 'none'],
+  [/single arm.*row|one arm.*row|kettlebell row|landmine row/i, 'one_arm_row', 'dumbbell'],
+  [/(seated|cable|machine|chest supported|high|low|band|iso-lateral).*row|row machine/i, 'seated_row', 'cable_bar'],
+  [/row/i, 'bent_over_row'],
+  [/skull|lying.*extension|jm press|tate press/i, 'skull_crusher'],
+  [/overhead.*extension|overhead.*tricep/i, 'overhead_extension', 'dumbbell'],
+  [/pushdown|tricep extension/i, 'triceps_pushdown', 'cable_bar'],
+  [/wrist|roller|pinch/i, 'wrist_curl'],
+  [/curl/i, 'curl'],
+  [/lateral raise|scaption|y raise|lateral to front/i, 'lateral_raise', 'dumbbell'],
+  [/front raise|battle rope/i, 'front_raise'],
+  [/adduct|abduct|fire hydrant|lateral walk|side lying/i, (m) => (m.primary === 'adductors' ? 'lunge' : 'glute_kickback'), 'none'],
+  [/incline.*press/i, 'incline_press'],
+  [/press/i, (m) => (m.primary === 'shoulders' ? 'vertical_press' : 'horizontal_press')],
+];
+
+/** The pattern that best stands for a muscle, for anything no rule recognises. */
+const BY_MUSCLE: Record<string, PatternId> = {
+  chest: 'horizontal_press',
+  upper_back: 'bent_over_row',
+  lats: 'vertical_pull',
+  shoulders: 'vertical_press',
+  biceps: 'curl',
+  triceps: 'triceps_pushdown',
+  forearms: 'wrist_curl',
+  abdominals: 'crunch',
+  quadriceps: 'squat',
+  hamstrings: 'hinge',
+  glutes: 'hip_thrust',
+  calves: 'calf_raise',
+  adductors: 'lunge',
+  abductors: 'glute_kickback',
+  lower_back: 'back_extension',
+  traps: 'shrug',
+  neck: 'shrug',
+  cardio: 'run',
+  full_body: 'burpee',
+  other: 'air_squat',
+};
+
+/**
+ * The movement figure for an exercise: the hand-checked catalog mapping first, then the name rules, then the
+ * pattern of its primary muscle. Null only without a recognisable name and without a known muscle.
+ */
+export function movementFor(name: string | undefined | null, meta: ExerciseMeta = {}): Movement | null {
+  if (!name) return null;
+  const mapped = MOVEMENTS[name];
+  if (mapped) return mapped;
+  for (const [re, target, implement] of RULES) {
+    if (!re.test(name)) continue;
+    const pattern = typeof target === 'function' ? target(meta, name) : target;
+    return withImplement(pattern, implement ?? implementFor(meta.equipment));
+  }
+  const byMuscle = meta.primary ? BY_MUSCLE[meta.primary] : undefined;
+  return byMuscle ? withImplement(byMuscle, implementFor(meta.equipment)) : null;
+}
+
+/** A cable needs a pulley to run to: on a pattern without one the figure holds nothing instead of a loose line. */
+function withImplement(pattern: PatternId, implement: Implement): Movement {
+  const p = PATTERNS[pattern];
+  const cable = implement === 'cable_bar' || implement === 'rope';
+  return { pattern, implement: cable && (p.view === 'front' || !p.pulley) ? 'none' : implement };
 }
 
 // ---- kinematics ----

@@ -135,6 +135,7 @@
   <ExerciseHero
     exerciseId={ex.exerciseId}
     catalogName={ex.exerciseName}
+    equipmentSlug={ex.equipment}
     name={exerciseName(ex.exerciseName)}
     primary={ex.muscleGroup}
     secondary={ex.secondaryMuscles ?? []}

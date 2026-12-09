@@ -139,4 +139,14 @@ DR-0017 §4 and `PRODUCT.md` exclude hosted video. This record keeps that: no ho
   - Shipped in PR #24 (`v0.50.0`) and PR #25 (`v0.51.0`, migrations 0030–0033 applied by the release).
 - **2026-12-08** — fourth batch on branch `feat/more-figure-variants`: Single Leg Press (the free leg rests on the
   seat), Lying Leg Curl (face down with roller), Glute Bridge and Barbell Glute Bridge, Decline Push Up (feet on
-  a bench) and Seated Calf Raise. 33 patterns cover 103 exercises.
+  a bench) and Seated Calf Raise. 33 patterns cover 103 exercises. Shipped in PR #26 (`v0.52.0`).
+- **2026-12-09** — every exercise gets a figure, on the owner's request:
+  - 41 more patterns live in `apps/app/src/lib/movement-patterns/` (upper, core, lower, cardio), one file per
+    area. Agents drafted the poses with a render of the real `scene()`, and the lead reviewed all of them.
+  - `movementFor(name, { primary, equipment })` now resolves in three steps: the hand-checked map (103
+    exercises), then ordered name rules (344), then the pattern of the primary muscle (3).
+  - The implement comes from the equipment, and a cable on a pattern without a pulley draws nothing.
+  - A test in `apps/api/tests/db/catalog.test.ts` fails if any system exercise is left without a figure.
+    Custom exercises resolve the same way.
+  - Weakest reads, limited by the side view: the chest fly, the Russian twist, and side bends, which fall back
+    to the crunch.

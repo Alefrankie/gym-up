@@ -17,6 +17,7 @@
     exercise,
     exerciseId,
     catalogName,
+    equipmentSlug,
     name,
     primary,
     secondary = [],
@@ -41,6 +42,8 @@
     exerciseId?: string;
     /** Catalog (English) name when `exercise` is not given: picks the movement figure. */
     catalogName?: string;
+    /** Equipment slug when `exercise` is not given: picks what the movement figure holds. */
+    equipmentSlug?: string;
     /** Display name, already localized. */
     name: string;
     primary?: string;
@@ -55,7 +58,7 @@
   const resolvedId = $derived(exercise?.id ?? exerciseId ?? '');
   const resolvedPrimary = $derived(exercise?.primaryMuscle ?? primary ?? '');
   const resolvedSecondary = $derived(exercise?.secondaryMuscles ?? secondary);
-  const movement = $derived(movementFor(exercise?.name ?? catalogName));
+  const movement = $derived(movementFor(exercise?.name ?? catalogName, { primary: resolvedPrimary, equipment: exercise?.equipment ?? equipmentSlug }));
   const resolvedTop = $derived(
     top ?? (exercise ? [muscle(exercise.primaryMuscle), exercise.equipment ? equipment(exercise.equipment) : null].filter(Boolean).join(' · ') : undefined),
   );
