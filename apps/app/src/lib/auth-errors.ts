@@ -1,6 +1,8 @@
 import { t, type MessageKey } from '#lib/i18n';
 import { ApiRequestError, NetworkError } from '#lib/api/errors';
 
+export type AuthErrorField = 'email' | 'identifier' | 'username' | 'password' | 'displayName' | 'credentials';
+
 /** Contract fields of the login and register bodies, mapped to the text that tells the person what to fix. */
 const FIELD_MESSAGES: Record<string, MessageKey> = {
   email: 'auth.error.email',
@@ -27,4 +29,18 @@ export function authErrorMessage(error: unknown): string {
     if (key) return t(key);
   }
   return t('auth.error.server');
+}
+
+/** Which field caused a login or register failure, so the form can mark it `aria-invalid`. */
+export function authErrorField(error: unknown): AuthErrorField | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  const { status, code, field } = error;
+  if (code === 'InvalidCredentialsError' || status === 401) return 'credentials';
+  if (code === 'UsernameAlreadyRegisteredError') return 'username';
+  if (code === 'EmailAlreadyRegisteredError' || status === 409) return 'email';
+  if (status === 400 && field) {
+    const root = field.split('.')[0]!;
+    if (root in FIELD_MESSAGES) return root as Exclude<AuthErrorField, 'credentials'>;
+  }
+  return null;
 }
