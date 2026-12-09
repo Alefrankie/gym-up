@@ -2,8 +2,8 @@
   import { t } from '#lib/i18n';
   import { goto } from '$app/navigation';
   import { sessionResponseSchema, type LoginRequest } from '@gym-up/contracts';
-  import { api, ApiRequestError } from '#lib/api/client';
-  import { tokenStore } from '#lib/api/token';
+  import { api } from '#lib/api/client';
+  import { authErrorMessage } from '#lib/auth-errors';
   import { session } from '#lib/session';
   import AuthShell from '#lib/components/AuthShell.svelte';
   import AuthError from '#lib/components/AuthError.svelte';
@@ -22,11 +22,9 @@
     try {
       const body: LoginRequest = { identifier, password };
       const res = await api('/auth/login', { body, schema: sessionResponseSchema });
-      tokenStore.set(res.token);
-      await session.set(res.user);
-      await goto('/dashboard', { replace: true });
+      if (await session.start(res.token, res.user)) await goto('/dashboard', { replace: true });
     } catch (e) {
-      const message = (e instanceof ApiRequestError && e.message) || t('auth.noServer');
+      const message = authErrorMessage(e);
       if (error === message && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         errorMessage?.animate([{ borderColor: 'var(--danger)' }, { borderColor: 'var(--danger-edge)' }], {
           duration: 420,

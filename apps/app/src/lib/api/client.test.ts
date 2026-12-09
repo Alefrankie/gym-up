@@ -1,0 +1,68 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiRequestError } from './client';
+import { onSessionExpired, tokenStore } from './token';
+
+const store = new Map<string, string>();
+const localStorageShim = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, v),
+  removeItem: (k: string) => void store.delete(k),
+};
+
+function reply(status: number, body: unknown) {
+  return vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+}
+
+let expired = 0;
+let unsubscribe: () => void;
+
+beforeEach(() => {
+  store.clear();
+  vi.stubGlobal('localStorage', localStorageShim);
+  expired = 0;
+  unsubscribe = onSessionExpired(() => expired++);
+});
+
+afterEach(() => {
+  unsubscribe();
+  vi.unstubAllGlobals();
+});
+
+describe('api() on 401', () => {
+  it('forgets a rejected stored token and tells the session', async () => {
+    tokenStore.set('old');
+    vi.stubGlobal('fetch', reply(401, { statusCode: 401, message: 'Invalid or expired session' }));
+    await expect(api('/auth/me')).rejects.toBeInstanceOf(ApiRequestError);
+    expect(tokenStore.get()).toBeNull();
+    expect(expired).toBe(1);
+  });
+
+  it('keeps the session on a wrong password', async () => {
+    tokenStore.set('valid');
+    vi.stubGlobal('fetch', reply(401, { statusCode: 401, message: 'Invalid email or password', code: 'InvalidCredentialsError' }));
+    const error = await api('/auth/login', { body: {} }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 401, code: 'InvalidCredentialsError' });
+    expect(tokenStore.get()).toBe('valid');
+    expect(expired).toBe(0);
+  });
+
+  it('ignores a late 401 for a token that was already replaced by a new login', async () => {
+    tokenStore.set('old');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        tokenStore.set('new'); // the person logged in again while this request was in flight
+        return new Response(JSON.stringify({ statusCode: 401, message: 'Invalid or expired session' }), { status: 401 });
+      }),
+    );
+    await expect(api('/workouts/today')).rejects.toBeInstanceOf(ApiRequestError);
+    expect(tokenStore.get()).toBe('new');
+    expect(expired).toBe(0);
+  });
+
+  it('passes the error code and field through', async () => {
+    vi.stubGlobal('fetch', reply(400, { statusCode: 400, message: 'email: Invalid email', code: 'ValidationError', field: 'email' }));
+    const error = await api('/auth/register', { body: {} }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 400, code: 'ValidationError', field: 'email' });
+  });
+});

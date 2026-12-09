@@ -328,6 +328,14 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0042",
+      "title": "Auth flow hardening: expired session handling, translated errors, account switch and login throttle",
+      "status": "accepted",
+      "tier": 2,
+      "scope": "system",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -479,6 +487,16 @@
     {
       "from": "DR-0041",
       "to": "DR-0040",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0042",
+      "to": "DR-0027",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0042",
+      "to": "DR-0039",
       "type": "depends_on"
     }
   ]

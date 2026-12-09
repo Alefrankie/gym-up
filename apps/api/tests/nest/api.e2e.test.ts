@@ -114,6 +114,7 @@ describe('auth', () => {
       body: { email: 'dup@example.com', password: 'longenough', displayName: 'X', routineType: 'mujer' },
     });
     expect(r.status).toBe(409);
+    expect(r.json.code).toBe('EmailAlreadyRegisteredError');
   });
 
   it('logs in with the right password and rejects the wrong one with 401', async () => {
@@ -123,12 +124,15 @@ describe('auth', () => {
     sessionResponseSchema.parse(ok.json);
     const bad = await http('POST', '/auth/login', { body: { email: 'login@example.com', password: 'wrong-password' } });
     expect(bad.status).toBe(401);
+    expect(bad.json.code).toBe('InvalidCredentialsError');
   });
 
   it('validates bodies with the shared contract (400)', async () => {
     const r = await http('POST', '/auth/register', { body: { email: 'not-an-email', password: 'x' } });
     expect(r.status).toBe(400);
     expect(r.json.statusCode).toBe(400);
+    expect(r.json.code).toBe('ValidationError');
+    expect(r.json.field).toBe('email');
   });
 
   it('rejects missing and invalid tokens with 401, and logout revokes the session', async () => {
