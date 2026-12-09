@@ -80,8 +80,12 @@ export type SidePose = {
   /** Ankle -> toe of the near foot; a calf raise lifts the heel by changing it. */
   toe?: P;
 };
-/** Front view: angles of the figure's left arm (drawn on the right); the other arm mirrors it. */
-type FrontPose = Arm;
+/**
+ * Front view: angles of the figure's left arm (drawn on the viewer's right). The other arm mirrors it unless `left`
+ * gives its own angles (in the same mirrored convention), or `hands` joins both hands on one point by IK.
+ * `tilt` leans the upper body sideways around the hip (positive to the viewer's right).
+ */
+type FrontPose = Arm & { tilt?: number; left?: Arm; hands?: P };
 type Hot = { seg: 'torso' | 'thigh' | 'shin' | 'ua'; a: number; b: number; side: 1 | -1; off: number; w: number };
 /** Which way a solved joint bends when two answers exist. */
 type Bend = 'forward' | 'back' | 'up' | 'down';
@@ -119,7 +123,17 @@ export type SidePattern = Common & {
   B: SidePose;
   hot: Hot[];
 };
-type FrontPattern = Common & { view: 'front'; A: FrontPose; B: FrontPose };
+type FrontPattern = Common & {
+  view: 'front';
+  A: FrontPose;
+  B: FrontPose;
+  /** Standing (default) or seated on the floor with the knees up. */
+  legs?: 'stand' | 'seated';
+  /** Worked muscle: side delts (default), chest or obliques. */
+  hot?: 'delts' | 'chest' | 'obliques';
+  /** Where the implement goes: both hands (default), the near hand only, or once on joined hands. */
+  hold?: 'both' | 'near' | 'joined';
+};
 export type Pattern = SidePattern | FrontPattern;
 
 const L = { torso: 52, ua: 28, fa: 26, th: 38, sh: 36, neck: 15 };
@@ -626,7 +640,8 @@ const RULES: Rule[] = [
   [/twist|woodchop|rotary|windmill|halo|pallof|landmine rotation/i, 'russian_twist', 'none'],
   [/external rotation|internal rotation|cuban/i, 'external_rotation'],
   [/rear delt fly|reverse pec deck|face pull|pull apart/i, 'rear_delt_fly'],
-  [/fly|crossover|pec deck/i, 'chest_fly'],
+  [/fly|crossover|pec deck/i, 'chest_fly_front'],
+  [/side bend/i, 'side_bend'],
   [/straight arm pulldown/i, 'straight_arm_pulldown', 'cable_bar'],
   [/pullover/i, 'pullover', 'dumbbell'],
   [/pulldown/i, (m) => (m.primary === 'triceps' ? 'triceps_pushdown' : 'vertical_pull'), 'cable_bar'],
@@ -941,35 +956,76 @@ function sideScene(pat: SidePattern, implement: Implement, t: number): Shape[] {
   return s;
 }
 
-/** Front view: symmetric figure centred on x = 100, arms mirrored. Side delts are the worked muscle. */
+/**
+ * Front view, centred on x = 100: for movements that happen side to side (lateral raise, fly, twist, side bend).
+ * The torso can lean sideways (`tilt`, degrees, positive leans to the viewer's right) around the hip; arms mirror
+ * each other unless `left` gives the other arm's angles (mirrored convention) or `hands` joins both on one point.
+ */
 function frontScene(pat: FrontPattern, implement: Implement, t: number): Shape[] {
   const pose = lerp(pat.A, pat.B, t);
   const cx = 100;
-  const id = (p: P): P => p;
   const mirror = (p: P): P => [2 * cx - p[0], p[1]];
-  const sides = [id, mirror];
   const s: Shape[] = [{ k: 'floor', y: pat.ground }];
-  const hipR: P = [cx + 9, 106],
-    kneeR: P = [cx + 10.5, 142],
-    ankleR: P = [cx + 11, 178];
-  for (const m of sides) {
-    s.push(...limb(m(hipR), m(kneeR), 9.5, 6.5, 'skin'), ...limb(m(kneeR), m(ankleR), 6.2, 4.4, 'skin', 1.25));
-    s.push(...limb(m(ankleR), m([ankleR[0] + 5, ankleR[1] + 3]), 4.4, 3.4, 'skin', 1));
+  const seated = pat.legs === 'seated';
+  const hip: P = seated ? [cx, 150] : [cx, 104];
+  // A point of the upper body, given relative to the hip, after the sideways lean.
+  const r = rad(pose.tilt ?? 0);
+  const body = (dx: number, dy: number): P => [hip[0] + dx * Math.cos(r) - dy * Math.sin(r), hip[1] + dx * Math.sin(r) + dy * Math.cos(r)];
+
+  // Legs: standing straight, or seated with the knees up toward the viewer and the feet just off the floor.
+  const legR: [P, P, P] = seated
+    ? [[cx + 9, 152], [cx + 15, 130], [cx + 17, 156]]
+    : [[cx + 9, 106], [cx + 10.5, 142], [cx + 11, 178]];
+  for (const m of [(p: P) => p, mirror]) {
+    const [h, k, a] = legR.map(m) as [P, P, P];
+    s.push(...limb(h, k, 9.5, 6.5, 'skin'), ...limb(k, a, 6.2, 4.4, 'skin', 1.25));
+    s.push(...limb(a, m([legR[2][0] + 5, legR[2][1] + 3]), 4.4, 3.4, 'skin', 1));
   }
-  s.push({ k: 'ellipse', cx, cy: 104, rx: f(12.5 * W), ry: f(9 * W), rot: 0, paint: 'skin' });
-  s.push(...limb([cx, 100], [cx, 66], 10.5, 13, 'skin', 1));
-  const shR: P = [cx + 21, 61];
-  s.push(...limb(shR, mirror(shR), 7.5, 7.5, 'skin', 1));
-  s.push(...limb([cx, 56], [cx, 44], 5, 4.4, 'skin', 1));
-  s.push({ k: 'ellipse', cx, cy: 34, rx: 9.6, ry: 10.6, rot: 0, paint: 'skin' });
-  const elbowR = add(shR, v(pose.ua, L.ua)),
-    handR = add(elbowR, v(pose.fa, L.fa));
-  for (const m of sides) s.push(...limb(m(shR), m(elbowR), 6.6, 4.6, 'skin'), ...limb(m(elbowR), m(handR), 4.6, 3.4, 'skin', 1.12));
-  s.push(...glowLayer(t, (paint) => sides.flatMap((m) => limb(m(add(shR, v(pose.ua, 1))), m(add(shR, v(pose.ua, 11))), 4.8, 3.6, paint, 1.3))));
-  for (const m of sides) {
-    const h = m(handR);
-    s.push(...implementShapes(implement, h), { k: 'circle', cx: f(h[0]), cy: f(h[1]), r: f(3.6 * W), paint: 'skin' });
+  s.push({ k: 'ellipse', cx, cy: hip[1], rx: f(12.5 * W), ry: f(9 * W), rot: 0, paint: 'skin' });
+
+  // Torso, shoulders, neck and head lean together.
+  s.push(...limb(body(0, -4), body(0, -38), 10.5, 13, 'skin', 1));
+  const shR = body(21, -43),
+    shL = body(-21, -43);
+  s.push(...limb(shR, shL, 7.5, 7.5, 'skin', 1));
+  s.push(...limb(body(0, -48), body(0, -60), 5, 4.4, 'skin', 1));
+  const head = body(0, -70);
+  s.push({ k: 'ellipse', cx: f(head[0]), cy: f(head[1]), rx: 9.6, ry: 10.6, rot: f(pose.tilt ?? 0), paint: 'skin' });
+
+  // Arms: by IK onto joined hands, by their own angles, or mirrored.
+  const armTo = (sh: P, ang: { ua: number; fa: number }) => {
+    const elbow = add(sh, v(ang.ua, L.ua));
+    return { elbow, hand: add(elbow, v(ang.fa, L.fa)) };
+  };
+  const right = pose.hands ? (({ knee, ankle }) => ({ elbow: knee, hand: ankle }))(ik(shR, pose.hands, 'down', L.ua, L.fa)) : armTo(shR, pose);
+  const left = pose.hands
+    ? (({ knee, ankle }) => ({ elbow: knee, hand: ankle }))(ik(shL, pose.hands, 'down', L.ua, L.fa))
+    : armTo(shL, { ua: -(pose.left?.ua ?? pose.ua), fa: -(pose.left?.fa ?? pose.fa) });
+  for (const [sh, arm] of [[shR, right], [shL, left]] as const) {
+    s.push(...limb(sh, arm.elbow, 6.6, 4.6, 'skin'), ...limb(arm.elbow, arm.hand, 4.6, 3.4, 'skin', 1.12));
   }
+
+  // Worked muscle.
+  const hot = pat.hot ?? 'delts';
+  const patches = (paint: Paint): Shape[] =>
+    hot === 'chest'
+      ? [1, -1].flatMap((sd) => limb(body(sd * 4, -37), body(sd * 14, -33), 4.6, 3.8, paint, 1.3))
+      : hot === 'obliques'
+        ? [1, -1].flatMap((sd) => limb(body(sd * 11, -30), body(sd * 10, -12), 4, 3.4, paint, 1.3))
+        : [
+            ...limb(add(shR, v(pose.ua, 1)), add(shR, v(pose.ua, 11)), 4.8, 3.6, paint, 1.3),
+            ...limb(add(shL, v(-(pose.left?.ua ?? pose.ua), 1)), add(shL, v(-(pose.left?.ua ?? pose.ua), 11)), 4.8, 3.6, paint, 1.3),
+          ];
+  s.push(...glowLayer(t, patches));
+
+  // Hands and what they hold: in each hand, only the near (viewer's right) hand, or once for joined hands.
+  const hold = pat.hold ?? (pose.hands ? 'joined' : 'both');
+  const hands = hold === 'joined' ? [right.hand] : hold === 'near' ? [right.hand, left.hand] : [right.hand, left.hand];
+  hands.forEach((h, i) => {
+    if (hold === 'both' || i === 0) s.push(...implementShapes(implement, h));
+    s.push({ k: 'circle', cx: f(h[0]), cy: f(h[1]), r: f(3.6 * W), paint: 'skin' });
+  });
+  if (hold === 'joined') s.push({ k: 'circle', cx: f(left.hand[0]), cy: f(left.hand[1]), r: f(3.6 * W), paint: 'skin' });
   return s;
 }
 

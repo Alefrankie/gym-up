@@ -45,15 +45,29 @@ export const CORE_PATTERNS = {
     box: [16, 55, 172, 172],
     thumb: [18, 86, 104, 104],
   },
-  // Seated, leaning back, feet off the floor; the joined hands swing from beside the hip to over the far thigh.
+  // Front view, seated with the knees up: the torso turns side to side and the joined hands touch down beside
+  // each hip. A twist happens across the body, so the side view could not show it.
   russian_twist: {
-    ground: 184,
-    elbowBend: 'up',
-    A: { anchor: 'hip', at: [100, 172], th: 50, sh: 120, torso: -40, near: { ua: 0, fa: 0 }, hands: [80, 176] },
-    B: { anchor: 'hip', at: [100, 172], th: 50, sh: 120, torso: -40, near: { ua: 0, fa: 0 }, hands: [108, 160] },
-    hot: [{ seg: 'torso', a: 0.12, b: 0.6, side: 1, off: 6, w: 12 }],
-    box: [28, 62, 150, 150],
-    thumb: [42, 84, 138, 138],
+    view: 'front',
+    legs: 'seated',
+    hot: 'obliques',
+    hold: 'joined',
+    ground: 162,
+    A: { ua: 0, fa: 0, tilt: -14, hands: [70, 142] },
+    B: { ua: 0, fa: 0, tilt: 14, hands: [130, 142] },
+    box: [30, 52, 140, 140],
+    thumb: [38, 62, 124, 124],
+  },
+  // Front view, standing with a weight in the near hand: the torso bends toward it and back past centre.
+  side_bend: {
+    view: 'front',
+    hot: 'obliques',
+    hold: 'near',
+    ground: 185,
+    A: { ua: 180, fa: 180, tilt: -6, left: { ua: 150, fa: 240 } },
+    B: { ua: 180, fa: 180, tilt: 16, left: { ua: 150, fa: 240 } },
+    box: [5, 10, 190, 190],
+    thumb: [25, 15, 160, 160],
   },
   // Kneeling, hands on the wheel: rolls out until the body is long and low (B), then back.
   ab_rollout: {
