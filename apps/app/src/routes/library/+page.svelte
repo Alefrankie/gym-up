@@ -77,7 +77,7 @@
           {#each g.items as e (e.id)}
             <li>
               <a href={`/library/${e.id}`}>
-                <ExerciseThumb name={e.name} primary={e.primaryMuscle} secondary={e.secondaryMuscles} size={48} />
+                <ExerciseThumb name={e.name} primary={e.primaryMuscle} secondary={e.secondaryMuscles} equipment={e.equipment} size={48} />
                 <span class="grow">
                   <strong>{exerciseName(e.name)}{#if e.isFavorite} <Icon name="star" size={14} />{/if}{#if e.isCustom} <span class="badge">{t('library.custom')}</span>{/if}</strong>
                   <span class="muted">{eqLabel(e.equipment)}{#if e.isUnilateral} · {t('library.unilateral')}{/if}</span>

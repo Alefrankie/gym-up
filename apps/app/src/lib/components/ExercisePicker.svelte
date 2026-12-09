@@ -102,7 +102,7 @@
               {#each s.items as ex (ex.id)}
                 <li>
                   <button type="button" class="pick" class:selected={selectedIds.includes(ex.id)} aria-pressed={allowMultiple ? selectedIds.includes(ex.id) : undefined} disabled={allowMultiple && selectedIds.length >= maxSelection && !selectedIds.includes(ex.id)} onclick={() => choose(ex)}>
-                    <ExerciseThumb name={ex.name} primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} size={44} />
+                    <ExerciseThumb name={ex.name} primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} equipment={ex.equipment} size={44} />
                     <span class="grow">
                       <strong>{exerciseName(ex.name)}</strong>
                       <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}{#if ex.isUnilateral} · {t('library.unilateral')}{/if}</span>

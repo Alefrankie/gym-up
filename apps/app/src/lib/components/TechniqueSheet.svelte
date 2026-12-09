@@ -27,7 +27,7 @@
       .map((s) => s.replace(/^\d+\.\s*/, '').trim())
       .filter(Boolean),
   );
-  const movement = $derived(movementFor(exercise?.name));
+  const movement = $derived(movementFor(exercise?.name, { primary: exercise?.primaryMuscle, equipment: exercise?.equipment }));
   const isTip =(s: string) => /^(tip|consejo)\s*:/i.test(s);
   const steps = $derived(lines.filter((s) => !isTip(s)));
   const tip = $derived(lines.find(isTip)?.replace(/^(tip|consejo)\s*:\s*/i, '') ?? null);

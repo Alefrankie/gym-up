@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { EXERCISE_CATALOG, PHASE_2_EXERCISES } from '../../db/catalog';
 import { EXTRA_INSTRUCTIONS_ES } from '../../db/instructions-es';
 import { UNILATERAL } from '../../db/catalog-unilateral';
+import { PATTERNS, movementFor } from '../../../app/src/lib/movement';
 
 describe('exercise catalog', () => {
   it('has a few hundred exercises with unique names', () => {
@@ -40,6 +41,15 @@ describe('exercise catalog', () => {
   it('has Spanish instructions for every exercise, as numbered steps (DR-0041)', () => {
     expect(EXERCISE_CATALOG.filter((e) => !e.instructions).map((e) => e.name)).toEqual([]);
     for (const e of EXERCISE_CATALOG) expect(e.instructions, e.name).toMatch(/^1\. /);
+  });
+
+  it('gives every system exercise an animated movement figure (DR-0041)', () => {
+    const missing = EXERCISE_CATALOG.filter((e) => !movementFor(e.name, { primary: e.primary, equipment: e.equipment }));
+    expect(missing.map((e) => e.name)).toEqual([]);
+    for (const e of EXERCISE_CATALOG) {
+      const m = movementFor(e.name, { primary: e.primary, equipment: e.equipment })!;
+      expect(PATTERNS[m.pattern], `${e.name} -> ${m.pattern}`).toBeDefined();
+    }
   });
 
   it('puts each mobility drill in the mobility collection', () => {

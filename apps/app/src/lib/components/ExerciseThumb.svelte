@@ -11,16 +11,19 @@
     name,
     primary,
     secondary = [],
+    equipment,
     size = 48,
   }: {
     /** Catalog (English) name: picks the movement. */
     name: string;
     primary: string;
     secondary?: string[];
+    /** Equipment slug: what the figure holds when the name has no hand-checked mapping. */
+    equipment?: string;
     size?: number;
   } = $props();
 
-  const movement = $derived(movementFor(name));
+  const movement = $derived(movementFor(name, { primary, equipment }));
 </script>
 
 <span class="thumb" style:--thumb={`${size}px`} aria-hidden="true">
