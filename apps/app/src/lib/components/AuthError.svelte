@@ -12,29 +12,33 @@
 {#if message}
   <div class="error-slot" transition:slide={{ duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220, easing: cubicOut }}>
     <p bind:this={element} class="error auth-error" role="alert">
-      <Icon name="alert" size={20} /> {message}
+      <Icon name="alert" size={18} />
+      <span>{message}</span>
     </p>
   </div>
 {/if}
 
 <style>
   .error-slot {
-    padding-top: 1.1rem;
+    padding-top: 0.95rem;
   }
   .auth-error {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.55rem;
     align-items: flex-start;
     margin: 0;
-    padding: 0.65rem 0.75rem;
+    padding: 0.7rem 0.85rem;
     border: 1px solid var(--danger-edge);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-field);
     background: var(--danger-surface);
     color: var(--danger-ink);
+    font-size: var(--t-sm);
+    font-weight: 500;
+    line-height: 1.4;
   }
-  .error :global(svg) {
+  .auth-error :global(svg) {
     flex: none;
-    margin-top: 0.1rem;
+    margin-top: 0.12rem;
     color: var(--danger);
   }
 </style>

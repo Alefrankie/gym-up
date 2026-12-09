@@ -3,10 +3,11 @@
   import { goto } from '$app/navigation';
   import { sessionResponseSchema } from '@gym-up/contracts';
   import { api } from '#lib/api/client';
-  import { authErrorMessage } from '#lib/auth-errors';
+  import { authErrorField, authErrorMessage, type AuthErrorField } from '#lib/auth-errors';
   import { session } from '#lib/session';
   import AuthShell from '#lib/components/AuthShell.svelte';
   import AuthError from '#lib/components/AuthError.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import PasswordField from '#lib/components/PasswordField.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
 
@@ -16,6 +17,7 @@
   let displayName = $state('');
   let routineType = $state<'hombre' | 'mujer'>('hombre');
   let error = $state<string | null>(null);
+  let errorField = $state<AuthErrorField | null>(null);
   let busy = $state(false);
   let errorMessage = $state<HTMLParagraphElement>();
 
@@ -26,16 +28,17 @@
     try {
       const body = { email, username, password, displayName, routineType };
       const res = await api('/auth/register', { body, schema: sessionResponseSchema });
-      if (await session.start(res.token, res.user)) await goto('/dashboard', { replace: true });
+      if (await session.start(res.token, res.user)) await goto('/dashboard', { replaceState: true });
     } catch (e) {
       const message = authErrorMessage(e);
       if (error === message && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        errorMessage?.animate([{ borderColor: 'var(--danger)' }, { borderColor: 'var(--danger-edge)' }], {
-          duration: 420,
-          easing: 'ease-out',
-        });
+        errorMessage?.animate(
+          [{ transform: 'translateX(-5px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }],
+          { duration: 300, easing: 'ease-out' },
+        );
       }
       error = message;
+      errorField = authErrorField(e);
     } finally {
       busy = false;
     }
@@ -44,11 +47,16 @@
 
 <svelte:head><title>{t('auth.register')} · Gym Up</title></svelte:head>
 
-<AuthShell title={t('auth.register')} lead={t('auth.registerLead')} integrated>
-  <form id="auth" onsubmit={submit} oninput={() => { if (!busy) error = null; }}>
+<AuthShell title={t('auth.register')} lead={t('auth.registerLead')} compact>
+  <form id="auth" onsubmit={submit} oninput={() => { if (!busy) { error = null; errorField = null; } }}>
     <label>
       {t('auth.name')}
-      <input bind:value={displayName} autocomplete="name" required />
+      <input
+        bind:value={displayName}
+        autocomplete="name"
+        aria-invalid={errorField === 'displayName' || undefined}
+        required
+      />
     </label>
     <label>
       {t('auth.username')}
@@ -61,15 +69,29 @@
         maxlength="30"
         pattern="[A-Za-z0-9_]+"
         aria-describedby="username-hint"
+        aria-invalid={errorField === 'username' || undefined}
         required
       />
       <small id="username-hint">{t('auth.usernameHint')}</small>
     </label>
     <label>
       {t('auth.email')}
-      <input type="email" bind:value={email} autocomplete="email" inputmode="email" required />
+      <input
+        type="email"
+        bind:value={email}
+        autocomplete="email"
+        inputmode="email"
+        aria-invalid={errorField === 'email' || undefined}
+        required
+      />
     </label>
-    <PasswordField bind:value={password} label={t('auth.passwordMin')} autocomplete="new-password" minlength={8} />
+    <PasswordField
+      bind:value={password}
+      label={t('auth.passwordMin')}
+      autocomplete="new-password"
+      minlength={8}
+      invalid={errorField === 'password'}
+    />
     <fieldset>
       <legend>{t('auth.initialPlan')}</legend>
       <Segmented
@@ -86,7 +108,7 @@
 
   {#snippet actions()}
     <button class="primary" type="submit" form="auth" aria-disabled={busy} aria-busy={busy} aria-label={busy ? t('auth.creating') : undefined}>
-      <span class="busy-label">{t('auth.register')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}
+      <span class="busy-label">{t('auth.register')} <Icon name="right" size={18} /></span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}
     </button>
     <p class="alt">{t('auth.haveAccount')} <a href="/login">{t('auth.login')}</a></p>
   {/snippet}
@@ -97,12 +119,10 @@
     gap: 0;
   }
   form > label {
-    margin-bottom: 1.1rem;
+    margin-bottom: 0.95rem;
   }
   fieldset {
-    margin-top: 1.1rem;
-  }
-  fieldset {
+    margin-top: 1rem;
     margin-inline: 0;
     margin-bottom: 0;
     padding: 0;
@@ -111,7 +131,7 @@
   }
   legend {
     padding: 0;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.4rem;
     color: var(--muted);
     font-size: var(--t-sm);
     font-weight: 500;

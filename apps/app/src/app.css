@@ -34,6 +34,7 @@
   --danger-surface: #321e20;
   --danger-edge: #bd625e;
   --danger-ink: #ffd3d0;
+  --danger-soft: rgb(240 86 78 / 0.14);
   --on-danger: #ffffff; /* text on a solid danger fill */
   --ok-ink: #0d1f07; /* text on a solid ok fill */
   --press-contrast: #ffffff; /* pressed state of the white (contrast) action */
@@ -55,11 +56,19 @@
   --radius-card: 22px;
   --radius-dock: 24px;
   --radius-pill: 999px;
+  --radius-field: 14px;
 
   --shadow-card: 0 0 0 1px var(--line);
   --shadow-press: none;
   --shadow-accent: none;
   --shadow-pop: 0 0 0 1px var(--line-strong), 0 16px 32px -12px rgb(0 0 0 / 0.65);
+  --shadow-cta: 0 1px 0 rgb(255 255 255 / 0.24) inset, 0 14px 30px -10px rgb(var(--accent-rgb) / 0.55);
+  --shadow-mark: 0 8px 20px -4px rgb(var(--accent-rgb) / 0.48);
+  --auth-hero-scrim-top: rgb(15 14 13 / 0.55);
+  --auth-hero-scrim-mid: rgb(15 14 13 / 0.36);
+  --auth-hero-scrim-low: rgb(15 14 13 / 0.92);
+  --auth-field-bg: rgb(24 22 21 / 0.92);
+  --auth-field-focus: #1d1a19;
 
   --font-body: 'Outfit Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Outfit Variable', system-ui, sans-serif;
@@ -72,6 +81,7 @@
   --t-lg: 1.25rem; /* 20: section titles */
   --t-xl: 1.375rem; /* 22: screen titles */
   --t-num: 2rem; /* 32, training numerals */
+  --t-hero: 2.35rem; /* 37.6, editorial auth headline */
 
   --control: 46px;
   --ease: cubic-bezier(0.25, 1, 0.5, 1);

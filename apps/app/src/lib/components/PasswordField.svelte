@@ -8,7 +8,14 @@
     label,
     autocomplete,
     minlength,
-  }: { value: string; label: string; autocomplete: 'current-password' | 'new-password'; minlength?: number } = $props();
+    invalid = false,
+  }: {
+    value: string;
+    label: string;
+    autocomplete: 'current-password' | 'new-password';
+    minlength?: number;
+    invalid?: boolean;
+  } = $props();
 
   const id = $props.id();
   let input: HTMLInputElement;
@@ -26,13 +33,22 @@
 <div class="password">
   <label for={id}>{label}</label>
   <span class="field">
-    <input {id} bind:this={input} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} required />
+    <input
+      {id}
+      bind:this={input}
+      type={shown ? 'text' : 'password'}
+      bind:value
+      {autocomplete}
+      {minlength}
+      aria-invalid={invalid || undefined}
+      required
+    />
     <button type="button" class="eye" aria-pressed={shown} aria-label={shown ? t('auth.hidePassword') : t('auth.showPassword')}
       onpointerdown={(event) => {
         if (document.activeElement === input) event.preventDefault();
       }}
       onclick={toggle}>
-      <Icon name={shown ? 'eyeOff' : 'eye'} size={22} />
+      <Icon name={shown ? 'eyeOff' : 'eye'} size={20} />
     </button>
   </span>
 </div>
@@ -40,7 +56,7 @@
 <style>
   .password {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.4rem;
   }
   .field {
     position: relative;
@@ -48,7 +64,7 @@
   }
   input {
     width: 100%;
-    padding-right: 3.2rem;
+    padding-right: 3.25rem;
   }
   input::-ms-reveal {
     display: none;
@@ -56,14 +72,17 @@
   .eye {
     position: absolute;
     top: 0;
-    right: 0;
+    right: 0.125rem;
     width: 3rem;
-    min-height: 48px;
+    min-height: 52px;
     padding: 0;
     display: grid;
     place-items: center;
     background: none;
     box-shadow: none;
     color: var(--muted);
+  }
+  .eye[aria-pressed='true'] {
+    color: var(--accent-hi);
   }
 </style>
