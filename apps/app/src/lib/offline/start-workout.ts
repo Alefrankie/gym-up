@@ -66,7 +66,7 @@ export async function cancelWorkoutById(id: string): Promise<void> {
   );
 }
 
-export type StartOutcome = { kind: 'started'; workoutId: string; firstExerciseId: string | null } | { kind: 'declined' } | { kind: 'missing' };
+export type StartOutcome = { kind: 'started'; workoutId: string } | { kind: 'declined' } | { kind: 'missing' };
 
 /**
  * Starts any routine of a program, on any day. If another workout is in progress the caller decides whether to
@@ -83,7 +83,7 @@ export async function startRoutine(
     const snap = await loadSnapshot(active);
     if (snap && snap.status === 'in_progress') {
       if (snap.routineDayId === routineDayId && snap.day === day) {
-        return { kind: 'started', workoutId: active, firstExerciseId: snap.exercises[0]?.exerciseId ?? null };
+        return { kind: 'started', workoutId: active };
       }
       if (!(await confirmReplace(snap.dayName))) return { kind: 'declined' };
       await cancelWorkoutById(active);
@@ -93,5 +93,5 @@ export async function startRoutine(
   if (routine.kind !== 'workout_day') return { kind: 'missing' };
   const workoutId = await beginWorkout(routine, day);
   await invalidateCache(['/workouts/today']);
-  return { kind: 'started', workoutId, firstExerciseId: routine.exercises[0]?.exerciseId ?? null };
+  return { kind: 'started', workoutId };
 }

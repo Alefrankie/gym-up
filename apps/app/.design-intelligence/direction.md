@@ -31,6 +31,7 @@ Componentes validados: [components.md](components.md). Reutilizarlos siempre; no
 - Las miniaturas de lista llevan la pose fija con contraste suficiente sobre un fondo propio (2026-12-08).
 - Los movimientos en el plano frontal (elevación lateral) se dibujan de frente; el resto de perfil. Las poleas son un cable recto a una polea fija, sin dibujar la máquina (2026-12-08).
 - Las pantallas de entrada (login, registro) siguen la dirección «Editorial»: foto macro de hierro/barra en estudio fundida hacia carbón cálido, marca flotante arriba a la izquierda, barra corta de acento y titular directo, campos oscuros abiertos sin tarjeta envolvente, errores inline con borde en rojo y CTA píldora ancho completo — limpio, sobrio y funcional, sin gimmicks ni figuras animadas (2026-12-09).
+- Comenzar una rutina desde el plan abre la rutina en curso (`/workout/:id`), no su primer ejercicio (2026-12-10).
 
 ## Sub-decisiones (cont.)
 

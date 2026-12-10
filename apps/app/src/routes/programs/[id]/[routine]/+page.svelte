@@ -254,10 +254,13 @@
 
   let starting = $state(false);
 
-  /** Starts this routine today, whatever the rotation says; opens its first exercise. */
+  /** Starts this routine today, whatever the rotation says; opens the workout under way. */
   let pastDay = $state(false);
 
-  /** Starts this routine today, or logs it for an earlier `day`. */
+  /**
+   * Starts this routine today, or logs it for an earlier `day`. Lands on the workout itself, not its first
+   * exercise: from there the whole routine is in view and system back returns here, not to an exercise.
+   */
   async function start(day?: string) {
     pastDay = false;
     starting = true;
@@ -265,7 +268,7 @@
     try {
       const out = await startRoutine(routineId, async (n) => await askConfirm(t('routine.replaceConfirm', { current: n, name })), day);
       if (out.kind === 'started') {
-        await goto(out.firstExerciseId ? `/workout/${out.workoutId}/${out.firstExerciseId}` : `/workout/${out.workoutId}`);
+        await goto(`/workout/${out.workoutId}`);
         return;
       }
       if (out.kind === 'missing') error = t('routine.loadError');
