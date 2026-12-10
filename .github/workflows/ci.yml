@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+    # Decision records and documentation never change what these checks look at.
+    paths-ignore:
+      - 'decisions/**'
+      - 'docs/**'
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous push.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm and Node.js, then install dependencies
+        uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          require-lockfile: true
+
+      # One API test imports app sources, and their tsconfig only exists after this step.
+      - name: Generate SvelteKit types
+        run: pnpm --filter @gym-up/app exec svelte-kit sync
+
+      - name: Typecheck, test and build
+        run: |
+          # The web build runs beside the other checks, not after the app typecheck.
+          pnpm --filter @gym-up/app run build > "$RUNNER_TEMP/web-build.log" 2>&1 &
+          web_build=$!
+          pnpm turbo run typecheck test --only
+          node --test scripts/release-git.test.mjs
+          if ! wait "$web_build"; then
+            cat "$RUNNER_TEMP/web-build.log"
+            echo "::error::The web app build failed."
+            exit 1
+          fi
