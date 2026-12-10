@@ -32,7 +32,7 @@ function run(command, args, { cwd = root, capture = false, env = childEnv } = {}
   return (result.stdout ?? '').trim();
 }
 
-function plan(requestedBump) {
+function plan(requestedBump, { force = false, forceApp = false } = {}) {
   if (run('git', ['status', '--porcelain'], { capture: true })) {
     console.error('Working tree is not clean. Commit or stash changes before releasing.');
     process.exit(1);
@@ -44,7 +44,7 @@ function plan(requestedBump) {
   const base = lastTag || run('git', ['log', '-1', '--format=%H', '-S', `"version": "${current}"`, '--', tauriConfigPath], { capture: true });
   const log = run('git', ['log', '--format=%s%n%b%x00', `${base}..HEAD`], { capture: true });
   const commits = log.split('\0').map((entry) => entry.trim()).filter(Boolean);
-  if (commits.length === 0) {
+  if (commits.length === 0 && !force) {
     console.error(`No commits since ${lastTag || current}; nothing to release.`);
     return null;
   }
@@ -63,8 +63,8 @@ function plan(requestedBump) {
   const publishedVersion = latestVersion(current, run('git', ['tag', '--list', 'v*'], { capture: true }));
   const [major, minor, patch] = publishedVersion.split('.').map(Number);
   const next = bump === 'major' ? `${major + 1}.0.0` : bump === 'minor' ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;
-  const appChanged = Boolean(run('git', ['diff', '--name-only', `${base}..HEAD`, '--', ...appPaths], { capture: true }));
-  console.log(`Releasing ${current} -> ${next} (${bump}, ${commits.length} commits)`);
+  const appChanged = forceApp || Boolean(run('git', ['diff', '--name-only', `${base}..HEAD`, '--', ...appPaths], { capture: true }));
+  console.log(`Releasing ${current} -> ${next} (${bump}, ${commits.length} commits${forceApp ? ', app forced' : ''})`);
   console.log(appChanged ? 'App sources changed: rebuilding the web app and APK.' : 'App sources unchanged since the last release: skipping the web app and APK.');
   return { next, appChanged };
 }
@@ -109,10 +109,16 @@ function requireVersion(version) {
   return version;
 }
 
-const [step, arg] = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+const forceAppFlag = rawArgs.includes('--force-app');
+const [step, arg] = rawArgs.filter((entry) => entry !== '--force-app');
 if (step === 'plan') {
-  // Nothing new (e.g. an earlier run already released these commits) is a clean no-op in CI.
-  const planned = plan(arg);
+  // Nothing new (e.g. an earlier run already released these commits) is a clean no-op in CI,
+  // unless a manual workflow_dispatch explicitly asks for a bump or forced app rebuild.
+  const envBump = process.env.RELEASE_BUMP && process.env.RELEASE_BUMP !== 'auto' ? process.env.RELEASE_BUMP : undefined;
+  const requestedBump = arg && arg !== 'auto' ? arg : envBump;
+  const forceApp = forceAppFlag || process.env.RELEASE_FORCE_APP === 'true';
+  const planned = plan(requestedBump, { force: Boolean(requestedBump) || forceApp, forceApp });
   const outputs = planned ? `release=true\nversion=${planned.next}\napp_changed=${planned.appChanged}\n` : 'release=false\n';
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, outputs);
 } else if (step === 'api') {
@@ -126,7 +132,8 @@ if (step === 'plan') {
   applyVersion(next);
   publish(next);
 } else {
-  const planned = plan(step);
+  const requestedBump = step && step !== 'auto' ? step : undefined;
+  const planned = plan(requestedBump, { force: Boolean(requestedBump) || forceAppFlag, forceApp: forceAppFlag });
   if (!planned) process.exit(1);
   const { next, appChanged } = planned;
   applyVersion(next);
