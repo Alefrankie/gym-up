@@ -203,6 +203,8 @@ export async function transcribeWithVosk(
   audio: Blob,
   onProgress?: (progress: BenchmarkProgress) => void,
   signal?: AbortSignal,
+  /** A Vosk grammar (see `voskGrammar`) that limits what the recogniser may return; free dictation without it. */
+  grammar?: string,
 ): Promise<VoskTranscription> {
   const startedAt = performance.now();
   const decoded = await decodeAudio(audio);
@@ -212,7 +214,7 @@ export async function transcribeWithVosk(
     const { client, modelArchive, fresh } = await getWarmVosk(onProgress, signal);
     if (signal?.aborted) throw new DOMException('Prueba cancelada.', 'AbortError');
     const modelLoadMs = performance.now() - loadStartedAt;
-    recognizer = new client.KaldiRecognizer(decoded.buffer.sampleRate);
+    recognizer = new client.KaldiRecognizer(decoded.buffer.sampleRate, grammar);
     onProgress?.({ status: 'transcribing' });
 
     const inferenceStartedAt = performance.now();

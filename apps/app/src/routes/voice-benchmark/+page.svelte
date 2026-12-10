@@ -1,11 +1,13 @@
 <script lang="ts">
   import BackLink from '#lib/components/BackLink.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
   import { dateLocale } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { transcribeWorkoutAudio } from '#lib/voice-transcriber';
   import { transcribeWithVosk, VOSK_MODEL_DOWNLOAD_URL } from '#lib/voice-benchmark';
+  import { AMBIENTS, BENCHMARK_PROMPTS, voskGrammar, type Ambient } from '#lib/voice-benchmark-vocabulary';
 
-  type Engine = 'runonweb' | 'vosk';
+  type Engine = 'runonweb' | 'vosk' | 'vosk-grammar';
   type EngineResult = {
     engine: Engine;
     text: string;
@@ -23,21 +25,29 @@
     expected: string;
     recordedAt: string;
     offline: boolean;
+    /** Missing in comparisons saved before the ambient was recorded. */
+    ambient?: Ambient;
     results: EngineResult[];
   };
 
-  const prompts = [
-    'Hice 10 repeticiones con 80 kilos.',
-    'Serie 1: hice 8 reps con 32,5 kilos.',
-    'Ya terminé este ejercicio, vamos con el siguiente.',
-    'Ya me tomé la creatina de hoy.',
-    'Hice 12 repeticiones con 20 kilos en la serie 2.',
-    'Terminé el press banca.',
-  ];
+  const ENGINE_LABEL: Record<Engine, string> = {
+    runonweb: 'RunOnWeb · Whisper base',
+    vosk: 'Vosk · dictado libre',
+    'vosk-grammar': 'Vosk · vocabulario cerrado',
+  };
+  const AMBIENT_LABEL: Record<Ambient, string> = { quiet: 'Silencio', music: 'Música', gym: 'Gimnasio' };
+  const ambientOptions = AMBIENTS.map((value) => ({ value, label: AMBIENT_LABEL[value] }));
+  const promptGroups = [
+    { kind: 'command', label: 'Comandos (vocabulario cerrado)' },
+    { kind: 'dictation', label: 'Dictado libre' },
+  ] as const;
   const MAX_RECORDING_MS = 20_000;
   const HISTORY_KEY = 'gymup.voice-benchmark.history.v1';
 
   let promptIndex = $state(0);
+  let ambient = $state<Ambient>('quiet');
+  // The ambient the current recording was made in: changing the selector afterwards must not relabel it.
+  let recordedAmbient = $state<Ambient>('quiet');
   let isRecording = $state(false);
   let isComparing = $state(false);
   let audioBlob = $state<Blob | null>(null);
@@ -56,7 +66,7 @@
   let compareController: AbortController | undefined;
   let mounted = false;
 
-  const selectedPrompt = $derived(prompts[promptIndex] ?? prompts[0]!);
+  const selectedPrompt = $derived(BENCHMARK_PROMPTS[promptIndex] ?? BENCHMARK_PROMPTS[0]!);
   const modelBytesFormat = $derived(new Intl.NumberFormat(dateLocale(), { maximumFractionDigits: 1 }));
 
   function formatBytes(bytes: number | undefined): string {
@@ -131,6 +141,7 @@
         releaseMicrophone();
       }, { once: true });
       recorder.start();
+      recordedAmbient = ambient;
       isRecording = true;
       stopTimer = setTimeout(stopRecording, MAX_RECORDING_MS);
     } catch (error) {
@@ -159,6 +170,7 @@
 
   async function compareEngines() {
     if (!audioBlob || isComparing) return;
+    const audio = audioBlob;
     isComparing = true;
     const controller = new AbortController();
     compareController = controller;
@@ -171,7 +183,7 @@
     const beforeRunOnWeb = resourceEntries.length;
     const runOnWebStartedAt = performance.now();
     try {
-      const text = await transcribeWorkoutAudio(audioBlob, (info) => {
+      const text = await transcribeWorkoutAudio(audio, (info) => {
         if (!mounted || signal.aborted) return;
         if (info.status === 'downloading' || info.status === 'loading') progress = 'RunOnWeb: cargando sus pesos locales…';
         else if (info.status === 'transcribing') progress = 'RunOnWeb: transcribiendo…';
@@ -189,37 +201,45 @@
       results.push({ engine: 'runonweb', text: '', correct: null, error: errorMessage(error) });
     }
 
-    progress = 'Vosk: preparando el modelo español y transcribiendo…';
-    try {
-      const result = await transcribeWithVosk(audioBlob, (info) => {
-        if (!mounted || signal.aborted) return;
-        if (info.status === 'downloading') progress = 'Vosk: descargando el modelo español (solo la primera vez)…';
-        else if (info.status === 'converting') progress = 'Vosk: preparando el modelo para el motor…';
-        else if (info.status === 'loading') progress = 'Vosk: cargando el motor local…';
-        else progress = 'Vosk: transcribiendo…';
-      }, signal);
-      if (signal.aborted || !mounted) return;
-      results.push({
-        engine: 'vosk',
-        text: result.text,
-        elapsedMs: result.elapsedMs,
-        modelLoadMs: result.modelLoadMs,
-        inferenceMs: result.inferenceMs,
-        downloadedBytes: result.downloadedBytes,
-        archiveBytes: result.archiveBytes,
-        correct: null,
-      });
-    } catch (error) {
-      if (signal.aborted || !mounted) return;
-      results.push({ engine: 'vosk', text: '', correct: null, error: errorMessage(error) });
+    // Same model and worker for both runs; only the second one is limited to the command vocabulary.
+    const voskRuns: { engine: Engine; name: string; grammar?: string }[] = [
+      { engine: 'vosk', name: 'Vosk' },
+      { engine: 'vosk-grammar', name: 'Vosk cerrado', grammar: voskGrammar() },
+    ];
+    for (const run of voskRuns) {
+      progress = `${run.name}: preparando el modelo español y transcribiendo…`;
+      try {
+        const result = await transcribeWithVosk(audio, (info) => {
+          if (!mounted || signal.aborted) return;
+          if (info.status === 'downloading') progress = `${run.name}: descargando el modelo español (solo la primera vez)…`;
+          else if (info.status === 'converting') progress = `${run.name}: preparando el modelo para el motor…`;
+          else if (info.status === 'loading') progress = `${run.name}: cargando el motor local…`;
+          else progress = `${run.name}: transcribiendo…`;
+        }, signal, run.grammar);
+        if (signal.aborted || !mounted) return;
+        results.push({
+          engine: run.engine,
+          text: result.text,
+          elapsedMs: result.elapsedMs,
+          modelLoadMs: result.modelLoadMs,
+          inferenceMs: result.inferenceMs,
+          downloadedBytes: result.downloadedBytes,
+          archiveBytes: result.archiveBytes,
+          correct: null,
+        });
+      } catch (error) {
+        if (signal.aborted || !mounted) return;
+        results.push({ engine: run.engine, text: '', correct: null, error: errorMessage(error) });
+      }
     }
 
     const comparison: Comparison = {
       id: crypto.randomUUID(),
-      phrase: selectedPrompt,
-      expected: selectedPrompt,
+      phrase: selectedPrompt.text,
+      expected: selectedPrompt.text,
       recordedAt: startedAt,
       offline: !online,
+      ambient: recordedAmbient,
       results,
     };
     latest = comparison;
@@ -248,12 +268,36 @@
   function makeReport(): string {
     const lines = ['Gym Up · comparación de dictado', `Plataforma: ${/Android/i.test(navigator.userAgent) ? 'Android/Tauri' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone/iPad Safari' : 'Navegador de escritorio'}`, `Red actual del navegador: ${navigator.onLine ? 'en línea' : 'sin conexión'}`, ''];
     for (const entry of [...history].reverse()) {
-      lines.push(`${entry.recordedAt} · ${entry.offline ? 'OFFLINE' : 'ONLINE'} · Frase: ${entry.expected}`);
+      lines.push(`${entry.recordedAt} · ${entry.offline ? 'OFFLINE' : 'ONLINE'} · Ambiente: ${ambientLabel(entry.ambient)} · Frase: ${entry.expected}`);
       for (const result of entry.results) {
         lines.push(`  ${result.engine}: ${result.error ?? result.text}; total=${result.elapsedMs === undefined ? 'falló' : `${Math.round(result.elapsedMs)} ms`}; modelo descargado=${formatBytes(result.downloadedBytes)}; acierto=${result.correct === null ? 'sin marcar' : result.correct ? 'sí' : 'no'}`);
       }
     }
+    const totals = accuracyTotals();
+    if (totals.length) lines.push('', 'Aciertos por motor y ambiente (solo resultados marcados):', ...totals);
     return lines.join('\n');
+  }
+
+  function ambientLabel(value: Ambient | undefined): string {
+    return value ? AMBIENT_LABEL[value] : 'sin registrar';
+  }
+
+  /** One line per engine and ambient: how many marked results kept the meaning. */
+  function accuracyTotals(): string[] {
+    const tally = new Map<string, { right: number; marked: number }>();
+    for (const entry of history) {
+      for (const result of entry.results) {
+        if (result.correct === null) continue;
+        const key = `${ENGINE_LABEL[result.engine]} · ${ambientLabel(entry.ambient)}`;
+        const count = tally.get(key) ?? { right: 0, marked: 0 };
+        count.marked += 1;
+        if (result.correct) count.right += 1;
+        tally.set(key, count);
+      }
+    }
+    return [...tally]
+      .sort(([a], [b]) => a.localeCompare(b, 'es'))
+      .map(([key, count]) => `  ${key}: ${count.right} de ${count.marked}`);
   }
 
   async function copyResults() {
@@ -275,7 +319,7 @@
 
 <svelte:head>
   <title>Comparación de dictado · Gym Up</title>
-  <meta name="description" content="Compara RunOnWeb y Vosk localmente con las mismas frases de entrenamiento." />
+  <meta name="description" content="Compara RunOnWeb, Vosk libre y Vosk con vocabulario cerrado con las mismas frases de entrenamiento." />
 </svelte:head>
 
 <main class="page">
@@ -283,7 +327,7 @@
   <header>
     <p class="eyebrow">PRUEBA DE VOZ</p>
     <h1>Compara el dictado</h1>
-    <p class="intro">Graba una frase una vez. La app envía esa misma grabación a RunOnWeb y a Vosk, y compara sus transcripciones en este dispositivo.</p>
+    <p class="intro">Graba una frase una vez. La app envía esa misma grabación a RunOnWeb, a Vosk con dictado libre y a Vosk limitado al vocabulario de comandos, y compara sus transcripciones en este dispositivo.</p>
   </header>
 
   <section class="notice" aria-live="polite">
@@ -295,22 +339,34 @@
   <section class="card">
     <label for="phrase">Frase para dictar</label>
     <select id="phrase" bind:value={promptIndex} disabled={isRecording || isComparing}>
-      {#each prompts as prompt, index}
-        <option value={index}>{String(index + 1).padStart(2, '0')} · {prompt}</option>
+      {#each promptGroups as group}
+        <optgroup label={group.label}>
+          {#each BENCHMARK_PROMPTS as prompt, index}
+            {#if prompt.kind === group.kind}<option value={index}>{String(index + 1).padStart(2, '0')} · {prompt.text}</option>{/if}
+          {/each}
+        </optgroup>
       {/each}
     </select>
     <p class="expected">Lee la frase tal como está escrita; luego marca si cada transcripción conserva el significado y los números.</p>
+    {#if selectedPrompt.kind === 'dictation'}
+      <p class="expected">Esta frase usa palabras fuera del vocabulario cerrado: sirve para medir el dictado libre, no los comandos.</p>
+    {/if}
+
+    <div class="field">
+      <p class="field-label">Ambiente al grabar</p>
+      <Segmented options={ambientOptions} bind:value={ambient} ariaLabel="Ambiente al grabar" />
+    </div>
 
     <div class="controls">
       <button class="primary" type="button" disabled={isComparing} onclick={isRecording ? stopRecording : startRecording}>
         {isRecording ? 'Detener grabación' : 'Grabar frase'}
       </button>
       <button class="secondary" type="button" disabled={!audioBlob || isComparing || isRecording} onclick={compareEngines}>
-        Comparar RunOnWeb y Vosk
+        Comparar los tres motores
       </button>
     </div>
     {#if isRecording}<p class="status" aria-live="polite">Grabando… el límite es 20 segundos.</p>{/if}
-    {#if audioBlob}<p class="status">Audio listo: {formatBytes(recordedBytes)}. Se usará la misma grabación con los dos motores.</p>{/if}
+    {#if audioBlob}<p class="status">Audio listo: {formatBytes(recordedBytes)}, grabado con ambiente «{AMBIENT_LABEL[recordedAmbient]}». Se usará la misma grabación con los tres motores.</p>{/if}
     {#if progress}<p class="status" aria-live="polite">{progress}</p>{/if}
     {#if recordingError}<p class="error" role="alert">{recordingError}</p>{/if}
   </section>
@@ -319,25 +375,25 @@
     <section class="card results" aria-labelledby="results-title">
       <div class="result-heading">
         <div><p class="eyebrow">{latest.offline ? 'PRUEBA SIN CONEXIÓN' : 'PRUEBA CON CONEXIÓN'}</p><h2 id="results-title">Resultados de la frase</h2></div>
-        <span class="network">{latest.offline ? 'Offline' : 'Online'}</span>
+        <span class="network">{latest.offline ? 'Offline' : 'Online'} · {ambientLabel(latest.ambient)}</span>
       </div>
       <p class="expected"><b>Pronunciada:</b> {latest.expected}</p>
       <div class="engine-grid">
         {#each latest.results as result}
           <article class="engine-result">
-            <h3>{result.engine === 'runonweb' ? 'RunOnWeb · Whisper base' : 'Vosk · español pequeño'}</h3>
+            <h3>{ENGINE_LABEL[result.engine]}</h3>
             {#if result.error}
               <p class="error">{result.error}</p>
             {:else}
               <p class="transcript">{result.text || 'No se detectó texto.'}</p>
               <dl>
                 <div><dt>Tiempo total</dt><dd>{Math.round(result.elapsedMs ?? 0)} ms</dd></div>
-                {#if result.engine === 'vosk'}
+                {#if result.engine !== 'runonweb'}
                   <div><dt>Carga del motor</dt><dd>{Math.round(result.modelLoadMs ?? 0)} ms</dd></div>
                   <div><dt>Inferencia</dt><dd>{Math.round(result.inferenceMs ?? 0)} ms</dd></div>
                 {/if}
-                <div><dt>Transferencia informada</dt><dd>{result.engine === 'vosk' && result.downloadedBytes === 0 ? 'Modelo reutilizado desde caché' : formatBytes(result.downloadedBytes)}</dd></div>
-                {#if result.engine === 'vosk' && result.archiveBytes !== undefined}<div><dt>Archivo local preparado</dt><dd>{formatBytes(result.archiveBytes)}</dd></div>{/if}
+                <div><dt>Transferencia informada</dt><dd>{result.engine !== 'runonweb' && result.downloadedBytes === 0 ? 'Modelo reutilizado desde caché' : formatBytes(result.downloadedBytes)}</dd></div>
+                {#if result.engine !== 'runonweb' && result.archiveBytes !== undefined}<div><dt>Archivo local preparado</dt><dd>{formatBytes(result.archiveBytes)}</dd></div>{/if}
               </dl>
               <div class="accuracy">
                 <span>¿Acierto?</span>
@@ -357,8 +413,10 @@
       <li>Con internet, ejecuta una comparación para descargar y preparar los modelos.</li>
       <li>Vuelve a grabar la misma frase y compara de nuevo para medir la carga desde caché.</li>
       <li>Activa el modo avión, vuelve a abrir esta pantalla y repite la prueba. Anota si ambos motores terminan correctamente.</li>
-      <li>Repite las frases en silencio y en el gimnasio. Marca «Sí» solo si conserva la acción y todos los números/unidades.</li>
+      <li>Elige «Música», pon música con voz cerca del teléfono y repite las frases de comandos. Luego hazlo en el gimnasio con «Gimnasio».</li>
+      <li>Marca «Sí» solo si conserva la acción y todos los números/unidades. El informe copiable suma los aciertos por motor y ambiente.</li>
     </ol>
+    <p class="small">En el vocabulario cerrado, «[unk]» es sonido que no corresponde a ninguna palabra de comando: música, otras voces o palabras ajenas al entreno.</p>
     <p class="small">Vosk descargará su modelo desde <a href={VOSK_MODEL_DOWNLOAD_URL} target="_blank" rel="noreferrer">Hugging Face (copia del modelo oficial de Vosk)</a> la primera vez. El tamaño registrado es el de la descarga real. No se incluye dentro del APK.</p>
   </section>
 
@@ -385,7 +443,8 @@
   .intro { max-width: 60ch; }
   .card, .notice { display: grid; gap: .8rem; padding: 1rem; border-radius: 18px; background: var(--surface, #171719); box-shadow: 0 0 0 1px var(--line, #303034) inset; }
   .notice { border-color: var(--accent-hi, #d1ff4d); }
-  label { font-weight: 600; }
+  label, .field-label { font-weight: 600; }
+  .field { display: grid; gap: .5rem; }
   select { width: 100%; padding: .8rem; border: 1px solid var(--line, #404046); border-radius: 12px; color: inherit; background: var(--surface, #171719); font: inherit; }
   .controls { display: flex; flex-wrap: wrap; gap: .6rem; }
   button { min-height: 44px; border: 0; border-radius: 12px; padding: .65rem .9rem; font: inherit; font-weight: 600; cursor: pointer; }
