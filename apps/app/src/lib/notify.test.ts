@@ -11,7 +11,9 @@ vi.mock('#lib/i18n', () => ({
   },
 }));
 
-import { cancelCreatineReminder, scheduleCreatineReminder } from './notify';
+import {
+  cancelCreatineReminder, cancelRestEnd, clearRestCountdown, scheduleCreatineReminder, scheduleRestEnd,
+} from './notify';
 
 type NativeNotification = {
   id: number;
@@ -42,6 +44,57 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('native rest end alert', () => {
+  type Shown = { id: number; channelId?: string; ongoing?: boolean; schedule?: { at: { date: Date; allowWhileIdle: boolean } } };
+  const shown = () => vi.mocked(window.Notification).mock.calls.map(([, options]) => options as unknown as Shown);
+  const calls = (command: string) => bridge.invoke.mock.calls.filter(([name]) => name === `plugin:notification|${command}`);
+
+  it('schedules the alert apart from the countdown, on a channel that pops up over other apps', async () => {
+    await scheduleRestEnd(90);
+    const [countdown, done] = shown();
+    expect(shown()).toHaveLength(2);
+    expect(countdown).toMatchObject({ ongoing: true });
+    expect(countdown!.schedule).toBeUndefined();
+    // Android's plugin dismisses the shown notification that has the id it schedules, and never alerts for an update.
+    expect(done!.id).not.toBe(countdown!.id);
+    expect(done!.schedule!.at).toMatchObject({ date: new Date(Date.now() + 90_000), allowWhileIdle: true });
+    expect(done!.channelId).not.toBe(countdown!.channelId);
+    expect(calls('create_channel').map(([, channel]) => channel)).toContainEqual({
+      id: done!.channelId, name: 'workout.notificationRestDone', importance: 4, vibration: true,
+    });
+  });
+
+  it('removes the countdown and the pending alert when the rest is skipped', async () => {
+    await scheduleRestEnd(90);
+    const ids = shown().map((n) => n.id);
+    bridge.invoke.mockClear();
+    await cancelRestEnd();
+    expect(calls('cancel').map(([, args]) => args)).toEqual([{ notifications: ids }]);
+  });
+
+  it('keeps the alert when the rest runs out, and only removes the countdown', async () => {
+    await scheduleRestEnd(90);
+    const [countdown] = shown();
+    bridge.invoke.mockClear();
+    await clearRestCountdown();
+    expect(calls('cancel')).toHaveLength(0);
+    expect(calls('remove_active').map(([, args]) => args)).toEqual([{ notifications: [{ id: countdown!.id }] }]);
+  });
+
+  it('clears after a schedule that is still in flight, so nothing is created after being removed', async () => {
+    let accept!: () => void;
+    bridge.invoke.mockImplementationOnce(() => new Promise<void>((resolve) => { accept = resolve; }));
+    const scheduling = scheduleRestEnd(90);
+    const skipping = cancelRestEnd();
+    await vi.waitFor(() => expect(accept).toBeTypeOf('function'));
+    expect(shown()).toHaveLength(0);
+    accept();
+    await Promise.all([scheduling, skipping]);
+    expect(shown()).toHaveLength(2);
+    expect(calls('cancel')).toHaveLength(2);
+  });
 });
 
 describe('native creatine reminders', () => {

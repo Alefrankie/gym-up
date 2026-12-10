@@ -4,9 +4,25 @@ const line = { template: 'Se acabó el descanso.', text: 'Se acabó el descanso.
 const coach = vi.hoisted(() => ({ coachAnnounce: vi.fn(), coachLine: vi.fn(), coachSay: vi.fn() }));
 const voice = vi.hoisted(() => ({ scheduleAt: vi.fn(async () => true), cancelScheduled: vi.fn(async () => {}) }));
 
-vi.mock('#lib/notify', () => ({ scheduleRestEnd: vi.fn(), cancelRestEnd: vi.fn(), vibrateRestEnd: vi.fn() }));
+const notify = vi.hoisted(() => ({
+  scheduleRestEnd: vi.fn(), cancelRestEnd: vi.fn(), clearRestCountdown: vi.fn(), vibrateRestEnd: vi.fn(),
+}));
+// The app's page: in front, or hidden behind another app or a locked screen.
+const page = vi.hoisted(() => {
+  const listeners: (() => void)[] = [];
+  const page = {
+    visibilityState: 'visible' as 'visible' | 'hidden',
+    addEventListener: (_event: string, listener: () => void) => void listeners.push(listener),
+    leave: () => { page.visibilityState = 'hidden'; listeners.forEach((listener) => listener()); },
+    comeBack: () => { page.visibilityState = 'visible'; listeners.forEach((listener) => listener()); },
+  };
+  return page;
+});
+
+vi.mock('#lib/notify', () => notify);
 vi.mock('#lib/coach/coach.svelte', () => coach);
 vi.mock('#lib/coach/voice.svelte', () => ({ coachVoice: voice }));
+vi.stubGlobal('document', page);
 
 const { restTimer } = await import('./rest.svelte');
 
@@ -14,6 +30,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 18, 0, 0));
   coach.coachLine.mockReturnValue(line);
+  page.visibilityState = 'visible';
 });
 
 afterEach(() => {
@@ -74,5 +91,40 @@ describe('rest timer and the Coach', () => {
     expect(voice.cancelScheduled).toHaveBeenCalled();
     vi.advanceTimersByTime(90_000);
     expect(coach.coachAnnounce).not.toHaveBeenCalled();
+  });
+});
+
+describe('rest timer and Android’s "rest done" alert', () => {
+  it('leaves the alert up when the rest runs out behind another app, and drops it on coming back', () => {
+    restTimer.start(90);
+    page.leave();
+    vi.advanceTimersByTime(90_000);
+    expect(notify.clearRestCountdown).toHaveBeenCalledTimes(1);
+    expect(notify.cancelRestEnd).not.toHaveBeenCalled();
+
+    page.comeBack();
+    expect(notify.cancelRestEnd).toHaveBeenCalledTimes(1);
+    page.leave();
+    page.comeBack();
+    expect(notify.cancelRestEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the alert with the countdown on waking up after the end', () => {
+    restTimer.start(90);
+    page.leave();
+    // The WebView slept: no ticks, then the clock jumps past the end and the user opens the app.
+    vi.setSystemTime(Date.now() + 120_000);
+    page.comeBack();
+    expect(restTimer.seconds).toBe(0);
+    expect(notify.cancelRestEnd).toHaveBeenCalledTimes(1);
+    expect(notify.clearRestCountdown).not.toHaveBeenCalled();
+  });
+
+  it('cancels the alert of the old end time when the rest is cut to zero', () => {
+    restTimer.start(90);
+    vi.advanceTimersByTime(80_000);
+    restTimer.adjust(-15);
+    expect(restTimer.seconds).toBe(0);
+    expect(notify.cancelRestEnd).toHaveBeenCalled();
   });
 });

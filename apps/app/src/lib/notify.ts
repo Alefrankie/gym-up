@@ -7,6 +7,11 @@ import type { Options } from '@tauri-apps/plugin-notification';
 // On the web build these functions do nothing and the on-screen timer plus vibration are used.
 
 const REST_NOTIFICATION_ID = 7001;
+// The "rest done" alert has its own id. The plugin dismisses the shown notification that has the id it
+// schedules (so it removed the countdown), and it never alerts again for an update of a shown notification.
+const REST_DONE_NOTIFICATION_ID = 7004;
+// Android fixes a channel's importance when it is created, so the pop-up needs a channel of its own.
+const REST_DONE_CHANNEL_ID = 'gym-up-rest-done';
 const CREATINE_NOTIFICATION_ID = 7002;
 const CREATINE_REMINDER_CHANNEL_ID = 'gym-up-creatine-reminders';
 const WORKOUT_NOTIFICATION_ID = 7003;
@@ -73,6 +78,15 @@ const inTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in 
 let workoutNotificationStartedAt: number | null = null;
 let workoutNotificationGeneration = 0;
 let creatineReminderQueue: Promise<unknown> = Promise.resolve();
+let restQueue: Promise<unknown> = Promise.resolve();
+
+// A rest can be skipped or run out before Android has finished scheduling it. Clearing must run after that,
+// otherwise the countdown (which the user cannot swipe away) and the alarm are created after being removed.
+function updateRest(update: () => Promise<void>): Promise<void> {
+  const result = restQueue.then(update);
+  restQueue = result.catch(() => {});
+  return result;
+}
 
 // Cache/network refreshes and ticking a dose can overlap. In particular, cancelling must run
 // after an already-started batch, otherwise that batch recreates alarms after switching off.
@@ -109,6 +123,22 @@ async function ensureWorkoutTimerChannel(api: Awaited<ReturnType<typeof plugin>>
   }
 }
 
+/** Only a high-importance channel shows a pop-up over the app in front, with sound and vibration. */
+async function ensureRestDoneChannel(api: Awaited<ReturnType<typeof plugin>>): Promise<string | undefined> {
+  try {
+    await api.createChannel({
+      id: REST_DONE_CHANNEL_ID,
+      name: t('workout.notificationRestDone'),
+      importance: api.Importance.High,
+      vibration: true,
+    });
+    return REST_DONE_CHANNEL_ID;
+  } catch {
+    // Desktop builds do not use Android notification channels.
+    return undefined;
+  }
+}
+
 /** Asks for the notification permission once (Android 13 and later). Safe to call repeatedly. */
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (!inTauri()) return false;
@@ -121,15 +151,21 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   }
 }
 
-export async function scheduleRestEnd(seconds: number): Promise<void> {
+export function scheduleRestEnd(seconds: number): Promise<void> {
+  // The end is fixed now: waiting in the queue must not push it later.
+  const endsAt = Date.now() + seconds * 1000;
+  return updateRest(() => replaceRestEnd(endsAt));
+}
+
+async function replaceRestEnd(endsAt: number): Promise<void> {
   if (!inTauri()) return;
   try {
     if (!(await ensureNotificationPermission())) return;
     const api = await plugin();
     const { sendNotification, Schedule, cancel } = api;
-    await cancel([REST_NOTIFICATION_ID]).catch(() => {});
-    const endsAt = Date.now() + seconds * 1000;
+    await cancel([REST_NOTIFICATION_ID, REST_DONE_NOTIFICATION_ID]).catch(() => {});
     const channelId = await ensureWorkoutTimerChannel(api);
+    const doneChannelId = await ensureRestDoneChannel(api);
     // Android's native chronometer keeps counting down while the WebView is asleep.
     sendNotification({
       id: REST_NOTIFICATION_ID,
@@ -144,10 +180,12 @@ export async function scheduleRestEnd(seconds: number): Promise<void> {
       silent: true,
     });
     sendNotification({
-      id: REST_NOTIFICATION_ID,
+      id: REST_DONE_NOTIFICATION_ID,
       icon: NOTIFICATION_ICON,
       title: t('workout.notificationRestDone'),
       body: t('workout.notificationRestDoneBody'),
+      ...(doneChannelId ? { channelId: doneChannelId } : {}),
+      autoCancel: true,
       schedule: Schedule.at(new Date(endsAt), false, true),
     });
   } catch {
@@ -155,15 +193,30 @@ export async function scheduleRestEnd(seconds: number): Promise<void> {
   }
 }
 
-export async function cancelRestEnd(): Promise<void> {
-  if (!inTauri()) return;
-  try {
-    const { cancel, removeActive } = await plugin();
-    await cancel([REST_NOTIFICATION_ID]);
-    await removeActive([{ id: REST_NOTIFICATION_ID }]).catch(() => {});
-  } catch {
-    /* ignore */
-  }
+/** The rest was skipped or cut short: no countdown and no "rest done" alert. */
+export function cancelRestEnd(): Promise<void> {
+  return updateRest(async () => {
+    if (!inTauri()) return;
+    try {
+      const { cancel } = await plugin();
+      await cancel([REST_NOTIFICATION_ID, REST_DONE_NOTIFICATION_ID]);
+    } catch {
+      /* ignore */
+    }
+  });
+}
+
+/** The rest ran out: the countdown goes, the "rest done" alert Android shows at that moment stays. */
+export function clearRestCountdown(): Promise<void> {
+  return updateRest(async () => {
+    if (!inTauri()) return;
+    try {
+      const { removeActive } = await plugin();
+      await removeActive([{ id: REST_NOTIFICATION_ID }]);
+    } catch {
+      /* ignore */
+    }
+  });
 }
 
 /** A native stopwatch in Android's notification shade; the OS keeps it running in the background. */

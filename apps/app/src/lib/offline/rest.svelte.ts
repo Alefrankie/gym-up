@@ -1,4 +1,4 @@
-import { cancelRestEnd, scheduleRestEnd, vibrateRestEnd } from '#lib/notify';
+import { cancelRestEnd, clearRestCountdown, scheduleRestEnd, vibrateRestEnd } from '#lib/notify';
 import { coachAnnounce, coachLine, coachSay } from '#lib/coach/coach.svelte';
 import type { PickedLine } from '#lib/coach/pick';
 import { coachVoice } from '#lib/coach/voice.svelte';
@@ -11,6 +11,8 @@ const REST_NAG_MAX = 10;
 const HALF_MIN_SECONDS = 40;
 /** Later than this, the rest ended while the app was asleep and Android already said the line. */
 const LATE_MS = 1500;
+
+const inFront = () => typeof document !== 'undefined' && document.visibilityState === 'visible';
 
 /**
  * The rest countdown lives outside any screen: it keeps running while you move between the routine overview and an
@@ -31,9 +33,20 @@ class RestTimer {
   #halfSaid = false;
   #endLine: PickedLine | null = null;
   #nativeScheduled = false;
+  /** The rest ran out and Android's "rest done" alert may still be in the notification shade. */
+  #alertLeft = false;
 
   constructor() {
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this.#tick());
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        this.#tick();
+        // Back in the app: the "rest done" alert Android showed meanwhile has done its job.
+        if (this.#alertLeft && inFront()) {
+          this.#alertLeft = false;
+          void cancelRestEnd();
+        }
+      });
+    }
   }
 
   /** `context` (the exercise just done) when sets remain: the Coach then talks during and after the rest. */
@@ -63,7 +76,11 @@ class RestTimer {
     this.#endsAt += delta * 1000;
     this.#total = Math.max(1, this.#total + delta);
     const left = Math.ceil((this.#endsAt - Date.now()) / 1000);
-    if (left <= 0) return this.#end();
+    if (left <= 0) {
+      // Cut short: the alert Android holds for the old end time must not fire later.
+      void cancelRestEnd();
+      return this.#end();
+    }
     this.seconds = left;
     void scheduleRestEnd(left);
     if (this.#endLine) {
@@ -99,6 +116,7 @@ class RestTimer {
     this.#nativeScheduled = false;
     this.#endLine = null;
     this.#context = null;
+    this.#alertLeft = false;
   }
 
   #tick() {
@@ -117,10 +135,17 @@ class RestTimer {
     clearInterval(this.#interval);
     this.#interval = undefined;
     this.seconds = 0;
+    const late = Date.now() - this.#endsAt;
+    if (late > LATE_MS && inFront()) {
+      // Asleep at the end and back now: the alert was already seen (or heard), so it goes with the countdown.
+      void cancelRestEnd();
+    } else {
+      this.#alertLeft = true;
+      void clearRestCountdown();
+    }
     vibrateRestEnd();
     const ctx = this.#context;
     const line = this.#endLine;
-    const late = Date.now() - this.#endsAt;
     void coachVoice.cancelScheduled();
     if (ctx && line) {
       // Asleep at the end: Android said it on time; the toast still shows it when the app comes back.
