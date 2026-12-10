@@ -3,9 +3,13 @@ name: Release
 on:
   push:
     branches: [main]
-    # Decision records (including their generated index.md and graph.json) never change what ships.
+    # None of these change what ships: decision records (including their generated index.md
+    # and graph.json), documentation and notes, and the pull request checks.
     paths-ignore:
       - 'decisions/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
     inputs:
       bump:
@@ -22,8 +26,9 @@ on:
         type: boolean
         default: false
 
+# Only the publish job may write to the repository.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-main
@@ -33,7 +38,7 @@ jobs:
   plan:
     name: Plan the release version
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     outputs:
       sha: ${{ steps.checkout.outputs.sha }}
       release: ${{ steps.plan.outputs.release }}
@@ -52,11 +57,7 @@ jobs:
         id: checkout
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
+      # The release scripts have no dependencies, so the Node.js of the runner image is enough.
       - name: Test release publication safeguards
         run: node --test scripts/release-git.test.mjs
 
@@ -81,19 +82,11 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - name: Set up pnpm and Node.js, then install dependencies
+        uses: pnpm/setup@v3
         with:
-          version: 11.18.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+          runtime: node@24
+          require-lockfile: true
 
       - name: Build and deploy the Worker
         env:
@@ -110,9 +103,11 @@ jobs:
     needs: plan
     if: needs.plan.outputs.release == 'true' && needs.plan.outputs.app_changed == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       ANDROID_BUILD_TOOLS_VERSION: '37.0.0'
+      # Written by the build scripts of the tauri and wry crates, and ignored by Git.
+      GENERATED_KOTLIN: apps/app/src-tauri/gen/android/app/src/main/java/com/gymup/app/generated
 
     steps:
       - name: Check out the planned commit
@@ -121,19 +116,11 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - name: Set up pnpm and Node.js, then install dependencies
+        uses: pnpm/setup@v3
         with:
-          version: 11.18.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+          runtime: node@24
+          require-lockfile: true
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -141,46 +128,55 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Cache Gradle dependencies and build state
+      - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      # Gradle reuses the output of every task whose inputs did not change (org.gradle.caching
+      # in gradle.properties). That covers the Tauri and plugin modules; the app module is
+      # built again because its version changes with every release.
+      - name: Cache Gradle task outputs
+        uses: actions/cache@v6
         with:
-          packages: platform-tools
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-tasks-${{ hashFiles('apps/app/src-tauri/Cargo.lock', 'apps/app/src-tauri/gen/android/**', 'apps/app/src-tauri/plugins/**') }}
+          restore-keys: |
+            gradle-tasks-
 
-      - name: Install Android SDK and NDK
-        run: sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018"
+      # The runner image already has the Android SDK, an NDK and Rust. The SDK packages are
+      # installed only if an image update removed them.
+      - name: Check the Android SDK and add the Android target to Rust
+        id: toolchain
+        run: |
+          set -euo pipefail
+          if [ ! -d "$ANDROID_HOME/platforms/android-37.0" ] || [ ! -d "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.0" "build-tools;$ANDROID_BUILD_TOOLS_VERSION"
+          fi
+          rustup target add aarch64-linux-android
+          echo "rust=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Rust for Android
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-
-      # A per-run key so every release saves its build state; restore-keys pick the
-      # newest one. A fixed key hits forever and never refreshes the cached target dir.
+      # Restored on every release and saved only when the compiler or the dependencies change.
+      # The generated Kotlin files are part of it: when they are missing, Cargo rebuilds tauri,
+      # wry and every crate that depends on them.
       - name: Cache Rust dependencies and build state
+        id: rust-cache
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            ~/.cargo/bin/cargo-ndk
             apps/app/src-tauri/target
-          key: rust-android-${{ hashFiles('apps/app/src-tauri/Cargo.lock') }}-${{ github.run_id }}
+            ${{ env.GENERATED_KOTLIN }}
+          key: rust-android-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('apps/app/src-tauri/Cargo.lock') }}
           restore-keys: |
-            rust-android-${{ hashFiles('apps/app/src-tauri/Cargo.lock') }}-
-            rust-android-
+            rust-android-${{ steps.toolchain.outputs.rust }}-
 
-      - name: Install cargo-ndk
-        shell: bash
-        run: |
-          if ! command -v cargo-ndk >/dev/null 2>&1; then
-            cargo install cargo-ndk --locked
-          fi
+      # After a dependency change the restored files belong to the previous dependencies.
+      - name: Discard generated Kotlin files from other dependencies
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: rm -rf "$GENERATED_KOTLIN"
 
       - name: Configure the existing Android release signing key
         shell: bash
@@ -214,13 +210,24 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Add CLOUDFLARE_ACCOUNT_ID to GitHub Actions secrets}"
           node scripts/release.mjs app "${{ needs.plan.outputs.version }}"
 
+      # Cargo treats a generated file as changed when it is newer than the start of the build
+      # script that wrote it, which is always the case right after it is written. Backdating
+      # the files makes the cache saved after this step usable as it is.
+      - name: Backdate the generated Kotlin files for the Rust cache
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        # The release is already deployed here: a failure must not stop it from being published.
+        continue-on-error: true
+        run: find "$GENERATED_KOTLIN" -type f -exec touch -d '2000-01-01 00:00:00' {} +
+
   publish:
     name: Tag and push the release
     needs: [plan, api, app]
     # Publish only when the API deployed and the app either deployed or had nothing to deploy.
     if: ${{ !cancelled() && needs.api.result == 'success' && (needs.app.result == 'success' || needs.app.result == 'skipped') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    permissions:
+      contents: write
 
     steps:
       - name: Check out the planned commit and release tags
@@ -229,11 +236,6 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
 
       - name: Configure release commit identity
         run: |

@@ -1,5 +1,5 @@
 // Build and verify a compact Android release APK signed by a local key kept outside the repo.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -41,6 +41,20 @@ function run(command, args, { cwd = appDir, capture = false, encoding = 'utf8' }
     shell: isWin,
     encoding,
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+  });
+}
+
+// Like a captured run, but the output is also shown while the command runs.
+// Both output streams are returned together in `stdout`.
+function runLive(command, args) {
+  console.log(`\n> ${command} ${args.join(' ')}`);
+  return new Promise((done) => {
+    const child = spawn(command, args, { cwd: appDir, env, shell: isWin, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; process.stdout.write(chunk); });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; process.stderr.write(chunk); });
+    child.on('error', (error) => { console.error(error.message); done({ status: 1, stdout }); });
+    child.on('close', (status) => done({ status: status ?? 1, stdout }));
   });
 }
 
@@ -110,9 +124,16 @@ const apk = join(androidDir, 'app', 'build', 'outputs', 'apk', 'arm64', 'release
 rmSync(releaseLib, { force: true });
 rmSync(apk, { force: true });
 
-const tauri = run('pnpm', ['exec', 'tauri', 'android', 'build', '--apk', '--target', 'aarch64'], { capture: true });
+// --split-per-abi makes Tauri's own Gradle run build the arm64 APK checked below.
+// Without it Tauri builds a "universal" APK and the arm64 one needs a second Gradle run.
+const tauriArgs = ['exec', 'tauri', 'android', 'build', '--apk', '--target', 'aarch64', '--split-per-abi'];
+// CI shows the whole build as it runs, so a slow or failed phase can be seen in the job log.
+// A local run prints only the short summary.
+const tauri = process.env.CI ? await runLive('pnpm', tauriArgs) : run('pnpm', tauriArgs, { capture: true });
 const output = `${tauri.stdout ?? ''}${tauri.stderr ?? ''}`;
-process.stdout.write(output.split('\n').filter((line) => /Finished|Compiling|symbolic|error/i.test(line)).slice(-12).join('\n') + '\n');
+if (!process.env.CI) {
+  process.stdout.write(output.split('\n').filter((line) => /Finished|Compiling|symbolic|error/i.test(line)).slice(-12).join('\n') + '\n');
+}
 
 if (tauri.status !== 0 && !/symbolic link/i.test(output)) {
   console.error('\nThe optimized Android library build failed for a reason other than the expected Windows symlink restriction.');
