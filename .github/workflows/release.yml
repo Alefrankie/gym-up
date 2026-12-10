@@ -6,6 +6,21 @@ on:
     # Decision records (including their generated index.md and graph.json) never change what ships.
     paths-ignore:
       - 'decisions/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump (auto infers from commits; an explicit bump forces a release)'
+        type: choice
+        default: auto
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+      force_app:
+        description: 'Force rebuilding and deploying the web app and Android APK'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,6 +62,9 @@ jobs:
 
       - name: Compute the next version and whether the app changed
         id: plan
+        env:
+          RELEASE_BUMP: ${{ inputs.bump || 'auto' }}
+          RELEASE_FORCE_APP: ${{ inputs.force_app || false }}
         run: node scripts/release.mjs plan
 
   api:

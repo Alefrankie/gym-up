@@ -4,20 +4,23 @@ export function latestVersion(current, tags) {
   return tags.split(/\r?\n/).reduce((latest, tag) => {
     const match = /^v(\d+\.\d+\.\d+)$/.exec(tag);
     if (!match) return latest;
-    const parts = match[1].split('.').map(Number);
-    const previous = latest.split('.').map(Number);
+    const parts = match[1].split(".").map(Number);
+    const previous = latest.split(".").map(Number);
     const difference = parts.map((part, i) => part - previous[i]).find((part) => part !== 0) ?? 0;
     return difference > 0 ? match[1] : latest;
   }, current);
 }
 
 export function publishRelease(run, version, env) {
-  // A source commit can land while the APK builds. Replay only our generated
-  // version commit on top of it; conflicts stop the release rather than overwrite work.
-  run('git', ['fetch', 'origin', 'main'], { env });
-  run('git', ['rebase', '--autostash', 'origin/main'], { env });
-  run('git', ['tag', '-a', `v${version}`, '-m', `v${version}`]);
+  // Tag the commit we actually built and deployed, not concurrent source commits
+  // that landed on main while the build was running. Merging origin/main keeps
+  // those concurrent commits ahead of the tag so the queued release run still ships them.
+  const deployedCommit = run("git", ["rev-parse", "HEAD"], { capture: true });
+  const tag = "v" + version;
+  run("git", ["fetch", "origin", "main"], { env });
+  run("git", ["merge", "--no-edit", "origin/main"], { env });
+  run("git", ["tag", "-a", tag, "-m", tag, deployedCommit]);
   // If main advances again, reject BOTH refs. A failed branch push must not
   // leave a published tag pointing at an unmerged release commit.
-  run('git', ['push', '--atomic', 'origin', 'HEAD:refs/heads/main', `refs/tags/v${version}`], { env });
+  run("git", ["push", "--atomic", "origin", "HEAD:refs/heads/main", "refs/tags/" + tag], { env });
 }
