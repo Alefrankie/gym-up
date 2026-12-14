@@ -13,6 +13,7 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { unzipSync } from 'fflate';
 
 const appDir = resolve(import.meta.dirname, '..');
 const tauriDir = join(appDir, 'src-tauri');
@@ -114,10 +115,64 @@ function patchGradleSigning() {
   writeFileSync(gradleFile, source, 'utf8');
 }
 
+// Guard against R8 stripping JNI-invoked Tauri/Wry methods when cached Rust builds skip build.rs.
+function verifyGeneratedProguardRules(identifier) {
+  const tauriProguard = join(androidDir, 'app', 'proguard-tauri.pro');
+  if (!existsSync(tauriProguard) || !readFileSync(tauriProguard, 'utf8').includes('getPluginManager')) {
+    throw new Error(`Generated Tauri ProGuard rules are missing or incomplete: ${tauriProguard}`);
+  }
+  const wryProguard = join(androidDir, 'app', 'src', 'main', 'java', ...identifier.split('.'), 'generated', 'proguard-wry.pro');
+  if (!existsSync(wryProguard) || !readFileSync(wryProguard, 'utf8').trim()) {
+    throw new Error(`Generated Wry ProGuard rules are missing or empty: ${wryProguard}`);
+  }
+}
+
+function dexContainsMethod(dexBytes, classDescriptor, methodName, returnDescriptor) {
+  const view = new DataView(dexBytes.buffer, dexBytes.byteOffset, dexBytes.byteLength);
+  const decoder = new TextDecoder();
+  const stringIdsOff = view.getUint32(60, true);
+  const typeIdsOff = view.getUint32(68, true);
+  const protoIdsOff = view.getUint32(76, true);
+  const methodIdsSize = view.getUint32(88, true);
+  const methodIdsOff = view.getUint32(92, true);
+  const readString = (idx) => {
+    let p = view.getUint32(stringIdsOff + idx * 4, true);
+    while (dexBytes[p++] & 0x80) {}
+    let end = p;
+    while (dexBytes[end] !== 0) end++;
+    return decoder.decode(dexBytes.subarray(p, end));
+  };
+  const readType = (idx) => readString(view.getUint32(typeIdsOff + idx * 4, true));
+  for (let i = 0; i < methodIdsSize; i++) {
+    const off = methodIdsOff + i * 8;
+    if (readString(view.getUint32(off + 4, true)) !== methodName) continue;
+    if (readType(view.getUint16(off, true)) !== classDescriptor) continue;
+    const protoOff = protoIdsOff + view.getUint16(off + 2, true) * 12;
+    if (view.getUint32(protoOff + 8, true) !== 0) continue;
+    if (readType(view.getUint32(protoOff + 4, true)) === returnDescriptor) return true;
+  }
+  return false;
+}
+
+function verifyApkTauriBridge(apkPath, identifier) {
+  const classDescriptor = `L${identifier.replaceAll('.', '/')}/TauriActivity;`;
+  const entries = unzipSync(readFileSync(apkPath), { filter: ({ name }) => /^classes\d*\.dex$/.test(name) });
+  const dexFiles = Object.values(entries);
+  if (dexFiles.length === 0) throw new Error(`Release APK contains no DEX files: ${apkPath}`);
+  const hasPluginManager = dexFiles.some((dex) =>
+    dexContainsMethod(dex, classDescriptor, 'getPluginManager', 'Lapp/tauri/plugin/PluginManager;'),
+  );
+  if (!hasPluginManager) {
+    throw new Error(`Release APK is missing ${classDescriptor}.getPluginManager() (R8 likely ran without proguard-tauri.pro).`);
+  }
+  console.log(`Verified JNI bridge method ${classDescriptor}.getPluginManager() in release APK.`);
+}
+
 ensureSigningMaterial();
 // Sign inside Tauri's own Gradle run so its APK can ship without a second Gradle pass.
 patchGradleSigning();
 
+const tauriConfig = JSON.parse(readFileSync(join(tauriDir, 'tauri.conf.json'), 'utf8'));
 const releaseLib = join(tauriDir, 'target', 'aarch64-linux-android', 'release', 'libapp_lib.so');
 const apk = join(androidDir, 'app', 'build', 'outputs', 'apk', 'arm64', 'release', 'app-arm64-release.apk');
 // A cached library or APK must never pass for this build's output.
@@ -144,6 +199,8 @@ if (!existsSync(releaseLib) || !/Finished.*\brelease\b.*profile/i.test(output)) 
   process.exit(1);
 }
 
+verifyGeneratedProguardRules(tauriConfig.identifier);
+
 // On Windows Tauri stops at the jniLibs symlink before Gradle runs, so package the APK here.
 if (tauri.status !== 0 || !existsSync(apk)) {
   const jni = join(androidDir, 'app', 'src', 'main', 'jniLibs', 'arm64-v8a');
@@ -158,6 +215,8 @@ if (tauri.status !== 0 || !existsSync(apk)) {
 }
 if (!existsSync(apk)) throw new Error(`Expected release APK was not produced: ${apk}`);
 
+verifyApkTauriBridge(apk, tauriConfig.identifier);
+
 const buildTools = join(sdk, 'build-tools');
 const apksignerDir = process.env.ANDROID_BUILD_TOOLS_VERSION
   ?? (existsSync(buildTools) ? readdirSync(buildTools).sort().at(-1) : undefined);
@@ -165,7 +224,6 @@ const apksigner = apksignerDir ? join(buildTools, apksignerDir, isWin ? 'apksign
 if (!apksigner || !existsSync(apksigner)) throw new Error(`Android apksigner was not found under ${buildTools}.`);
 const aapt = apksignerDir ? join(buildTools, apksignerDir, isWin ? 'aapt.exe' : 'aapt') : '';
 if (!aapt || !existsSync(aapt)) throw new Error(`Android aapt was not found under ${buildTools}.`);
-const tauriConfig = JSON.parse(readFileSync(join(tauriDir, 'tauri.conf.json'), 'utf8'));
 const androidProperties = Object.fromEntries(
   readFileSync(join(androidDir, 'app', 'tauri.properties'), 'utf8')
     .split(/\r?\n/)
