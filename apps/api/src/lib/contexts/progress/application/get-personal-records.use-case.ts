@@ -8,7 +8,7 @@ import { type ProgressRepository } from '../domain/ports/ProgressRepository';
 export class GetPersonalRecordsUseCase {
   constructor(private readonly progressRepository: ProgressRepository) {}
 
-  async execute(input: { userId: string }): Promise<PersonalRecord[]> {
-    return computeRecords(await this.progressRepository.getRecordCandidates(input.userId));
+  async execute(input: { userId: string; timeZone?: string }): Promise<PersonalRecord[]> {
+    return computeRecords(await this.progressRepository.getRecordCandidates(input.userId), input.timeZone);
   }
 }

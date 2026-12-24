@@ -18,6 +18,15 @@ export function relativeDay(ymd: string, today: string): string {
   return fromDay(ymd).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).replaceAll('.', '');
 }
 
+/** Name of the phone's time zone (`America/Mexico_City`), asked each time: people travel with the app open. */
+export function timeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Today on the phone's own calendar (not UTC): a supplement taken at 23:30 counts for today. */
 export function localDay(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');

@@ -1,3 +1,4 @@
+import { localDay } from '#lib/dates';
 import { goto } from '$app/navigation';
 import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema, type RoutineExerciseDto, type SetType } from '@gym-up/contracts';
 import { z } from 'zod';
@@ -266,7 +267,7 @@ export class WorkoutView {
     if (!snap || snap.status !== 'in_progress' || !exercise || exercise.last || this.#historyRequested.has(exercise.id)) return;
     this.#historyRequested.add(exercise.id);
     try {
-      const day = snap.day ?? new Date(snap.startedAt).toISOString().slice(0, 10);
+      const day = snap.day ?? localDay(new Date(snap.startedAt));
       const { data: { last } } = await cachedGet(
         `/workouts/exercise/${encodeURIComponent(exerciseId)}/last?day=${day}`, exerciseHistorySchema,
       );

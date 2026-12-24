@@ -107,10 +107,11 @@ export abstract class WorkoutRepository {
   abstract findByUserAndDate(
     userId: string,
     date: Date,
+    timeZone?: string,
   ): Promise<Workout | undefined>;
 
   /** Every workout of a user on a calendar day: a day may hold several, one per routine. */
-  abstract findAllByUserAndDate(userId: string, date: Date): Promise<Workout[]>;
+  abstract findAllByUserAndDate(userId: string, date: Date, timeZone?: string): Promise<Workout[]>;
 
   /** Completed workouts of a user with `from <= workout_date < to`. */
   abstract countCompletedBetween(userId: string, from: Date, to: Date): Promise<number>;

@@ -30,6 +30,7 @@ import {
   type WorkoutHistoryItem,
   type WorkoutUpdate,
 } from '@/lib/contexts/workout-tracking/domain/workout.repository';
+import { dayBounds } from '@/lib/shared/calendar-day';
 
 export class SqliteWorkoutRepository implements WorkoutRepository {
   constructor(private readonly db: Db) {}
@@ -43,11 +44,8 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     return rows[0];
   }
 
-  async findAllByUserAndDate(userId: string, date: Date): Promise<Workout[]> {
-    const startOfDay = new Date(date);
-    startOfDay.setUTCHours(0, 0, 0, 0);
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+  async findAllByUserAndDate(userId: string, date: Date, timeZone?: string): Promise<Workout[]> {
+    const { from: startOfDay, to: endOfDay } = dayBounds(date, timeZone);
     return this.db
       .select()
       .from(workouts)
@@ -73,13 +71,11 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
   async findByUserAndDate(
     userId: string,
     date: Date,
+    timeZone?: string,
   ): Promise<Workout | undefined> {
-    // Match the full calendar day in UTC. `workout_date` is stored as
+    // Match the full calendar day. `workout_date` is stored as
     // ms-since-epoch (Drizzle `timestamp_ms`).
-    const startOfDay = new Date(date);
-    startOfDay.setUTCHours(0, 0, 0, 0);
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+    const { from: startOfDay, to: endOfDay } = dayBounds(date, timeZone);
 
     const rows = await this.db
       .select()

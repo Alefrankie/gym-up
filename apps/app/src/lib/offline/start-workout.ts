@@ -1,3 +1,4 @@
+import { localDay } from '#lib/dates';
 import { dayLabel } from '#lib/plan-names';
 import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHistoryResponse } from '@gym-up/contracts';
 import { api } from '../api/client';
@@ -30,7 +31,7 @@ export async function beginWorkout(t: WorkoutDay, day?: string): Promise<string>
       startedAt: Date.now(),
       ...(day ? { day } : {}),
     });
-    await sync.enqueue({ type: 'start-workout', id, routineDayId: t.routineDay.id, ...(day ? { date: day } : {}) });
+    await sync.enqueue({ type: 'start-workout', id, routineDayId: t.routineDay.id, ...(day ? { date: day } : { startedOn: localDay() }) });
   }
   await setActiveWorkoutId(id);
   return id;

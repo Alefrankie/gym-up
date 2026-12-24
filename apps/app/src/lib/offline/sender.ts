@@ -1,4 +1,5 @@
 import { startWorkoutResponseSchema } from '@gym-up/contracts';
+import { localDay } from '#lib/dates';
 import { api } from '../api/client';
 import type { Command, Sender } from './outbox';
 
@@ -6,8 +7,13 @@ import type { Command, Sender } from './outbox';
 export const sendCommand: Sender = async (command: Command) => {
   switch (command.type) {
     case 'start-workout': {
+      // Started with no signal and sent on a later day: it still belongs to the day it was done.
+      // The server refuses days older than 60; better dated today than lost.
+      const oldest = localDay(new Date(Date.now() - 59 * 86_400_000));
+      const late = command.startedOn && command.startedOn < localDay() && command.startedOn >= oldest;
+      const date = command.date ?? (late ? command.startedOn : undefined);
       const res = await api('/workouts', {
-        body: { id: command.id, routineDayId: command.routineDayId, ...(command.date ? { date: command.date } : {}) },
+        body: { id: command.id, routineDayId: command.routineDayId, ...(date ? { date } : {}) },
         schema: startWorkoutResponseSchema,
       });
       // One workout per user per day: if the server already had one, our local id is replaced by its id.

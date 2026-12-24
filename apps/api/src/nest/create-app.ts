@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import express, { type Express } from 'express';
 import { AppModule, type AppDeps } from './app.module';
 import { DomainExceptionFilter } from './common/domain-exception.filter';
+import { TIME_ZONE_HEADER } from './common/time-zone';
 import { COACH_RECORDING_TYPES } from '@gym-up/contracts';
 
 /** Origins allowed to call the API from a browser or the Tauri webview (ADR-027). */
@@ -40,7 +41,7 @@ export async function createApp(deps: AppDeps, extraOrigins: string[] = []): Pro
     origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) =>
       cb(null, !origin || origins.has(origin)),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['authorization', 'content-type'],
+    allowedHeaders: ['authorization', 'content-type', TIME_ZONE_HEADER],
     maxAge: 600,
   });
   app.useGlobalFilters(new DomainExceptionFilter());

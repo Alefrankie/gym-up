@@ -53,14 +53,15 @@ export abstract class ProgressRepository {
   abstract getCalendarData(
     userId: string,
     days: number,
+    timeZone?: string,
   ): Promise<CalendarDay[]>;
 
   /**
    * Count completed workouts across planned training days, skipping planned
    * rest days and frozen days. A missed planned training day breaks the streak.
    */
-  abstract getStreak(userId: string): Promise<Streak>;
+  abstract getStreak(userId: string, timeZone?: string): Promise<Streak>;
 
-  /** Record a frozen day (UTC YYYY-MM-DD). Idempotent. Per DR-0032. */
+  /** Record a frozen day (YYYY-MM-DD on the person's calendar). Idempotent. Per DR-0032. */
   abstract addFreeze(userId: string, day: string): Promise<void>;
 }

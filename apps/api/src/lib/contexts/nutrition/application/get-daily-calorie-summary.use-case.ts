@@ -5,6 +5,7 @@
 // Per golden-rules: side-effect free read — no DB mutation.
 // Per crew-learning: `now?: Date` in input DTO for testability.
 
+import { dayBounds } from '@/lib/shared/calendar-day';
 import type { NutritionEntryRepository } from '../domain/nutrition-entry-repository';
 import type { NutritionGoalRepository } from '../domain/nutrition-goal-repository';
 import type { DailySummary } from '../domain/nutrition.types';
@@ -13,18 +14,8 @@ export interface GetDailyCalorieSummaryInput {
   userId: string;
   /** Injected for deterministic tests. Production callers leave unset. */
   now?: Date;
-}
-
-function startOfDayUTC(date: Date): number {
-  const d = new Date(date);
-  d.setUTCHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-function endOfDayUTC(date: Date): number {
-  const d = new Date(date);
-  d.setUTCHours(23, 59, 59, 999);
-  return d.getTime() + 1; // exclusive end
+  /** Whose "today" it is; UTC when absent. */
+  timeZone?: string;
 }
 
 export class GetDailyCalorieSummaryUseCase {
@@ -35,12 +26,11 @@ export class GetDailyCalorieSummaryUseCase {
 
   async execute(input: GetDailyCalorieSummaryInput): Promise<DailySummary> {
     const now = input.now ?? new Date();
-    const startMs = startOfDayUTC(now);
-    const endMs = endOfDayUTC(now);
+    const { from, to } = dayBounds(now, input.timeZone);
 
     // Parallel reads — both are side-effect free
     const [entries, goal] = await Promise.all([
-      this.entryRepository.findByDateRange(input.userId, startMs, endMs),
+      this.entryRepository.findByDateRange(input.userId, from.getTime(), to.getTime()),
       this.goalRepository.getGoal(input.userId),
     ]);
 

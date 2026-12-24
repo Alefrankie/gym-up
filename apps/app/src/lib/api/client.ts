@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { apiErrorSchema } from '@gym-up/contracts';
+import { timeZone } from '#lib/dates';
 import { API_URL } from './config';
 import { ApiRequestError, NetworkError } from './errors';
 import { rejectToken, tokenStore } from './token';
@@ -23,12 +24,15 @@ interface RequestOptions<T> {
  */
 export async function api<T = void>(path: string, options: RequestOptions<T> = {}): Promise<T> {
   const token = options.token ?? tokenStore.get();
+  // The server decides "today" on this person's calendar (DR-0046).
+  const zone = timeZone();
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
       headers: {
         ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(zone ? { 'x-time-zone': zone } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),

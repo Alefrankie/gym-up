@@ -41,6 +41,7 @@ import {
 import { PhotoRules } from '@/lib/contexts/private-photos/domain/private-photos.types';
 import type { PhotoStorage } from '@/lib/contexts/private-photos/domain/photo-storage';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
+import { TimeZone } from '../common/time-zone';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AI_ANALYSIS, PHOTO_STORAGE } from '../tokens';
 import { FORMAT_BY_MIME, decodeBase64, toAnalysisDto, toEntryDto, toFoodItems } from './nutrition.mappers';
@@ -134,8 +135,8 @@ export class NutritionController {
   }
 
   @Get('summary')
-  async dailySummary(@CurrentUser() user: User): Promise<DailySummaryDto> {
-    return this.summary.execute({ userId: user.id });
+  async dailySummary(@CurrentUser() user: User, @TimeZone() timeZone: string): Promise<DailySummaryDto> {
+    return this.summary.execute({ userId: user.id, timeZone });
   }
 
   @Get('goal')

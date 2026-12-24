@@ -10,6 +10,7 @@
 // Aggregation happens in this layer (not the repo) so the SQL stays
 // straightforward and the use case remains unit-testable with real repos.
 
+import { addDays, dayKey, instantOf } from '@/lib/shared/calendar-day';
 import { type DateRange } from '../domain/progress.constants';
 import type { RawEntry } from '../domain/ports/ProgressRepository';
 import { type ProgressRepository } from '../domain/ports/ProgressRepository';
@@ -17,8 +18,6 @@ import type {
   ChartDataPoint,
   GetExerciseHistoryInput,
 } from '../domain/progress.types';
-
-const MS_PER_DAY = 86_400_000;
 
 export class GetExerciseHistoryUseCase {
   constructor(private readonly progressRepository: ProgressRepository) {}
@@ -33,13 +32,13 @@ export class GetExerciseHistoryUseCase {
     input: GetExerciseHistoryInput,
     now: Date = new Date(),
   ): Promise<ChartDataPoint[]> {
-    const since = calculateCutoff(input.range, now);
+    const since = calculateCutoff(input.range, now, input.timeZone);
     const entries = await this.progressRepository.getExerciseHistory(
       input.userId,
       input.exerciseId,
       since,
     );
-    return aggregateByDate(entries);
+    return aggregateByDate(entries, input.timeZone);
   }
 }
 
@@ -49,27 +48,29 @@ export class GetExerciseHistoryUseCase {
  *   `30d` → cutoff = start of (today - 29 days) → 30 calendar days inclusive
  *   `all` → no cutoff
  */
-export function calculateCutoff(range: DateRange, now: Date): Date | null {
+export function calculateCutoff(range: DateRange, now: Date, timeZone?: string): Date | null {
   if (range === 'all') {
     return null;
   }
-  const startOfToday = new Date(now);
-  startOfToday.setUTCHours(0, 0, 0, 0);
   const days = range === '7d' ? 7 : 30;
-  return new Date(startOfToday.getTime() - (days - 1) * MS_PER_DAY);
+  return instantOf(addDays(dayKey(now, timeZone), 1 - days), timeZone);
 }
 
 /**
- * Aggregate raw entries (per-set rows) into one chart point per UTC day.
+ * Aggregate raw entries (per-set rows) into one chart point per day on the person's calendar.
  * - `weight` = max weight lifted that day
  * - `volume` = sum of (reps × weight) for all completed sets that day
  *
  * Exported for unit testing.
  */
-export function aggregateByDate(entries: RawEntry[]): ChartDataPoint[] {
+export function aggregateByDate(entries: RawEntry[], timeZone?: string): ChartDataPoint[] {
   const byDate = new Map<string, { weight: number; volume: number }>();
+  // Every set of a workout shares its instant: its day is worked out once.
+  const days = new Map<number, string>();
   for (const entry of entries) {
-    const dateKey = entry.workoutDate.toISOString().split('T')[0];
+    const at = entry.workoutDate.getTime();
+    const dateKey = days.get(at) ?? dayKey(entry.workoutDate, timeZone);
+    days.set(at, dateKey);
     const existing = byDate.get(dateKey) ?? { weight: 0, volume: 0 };
     existing.weight = Math.max(existing.weight, entry.weight);
     // A unilateral set counts both sides (DR-0040).

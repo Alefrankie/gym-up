@@ -1,17 +1,21 @@
 ---
 id: DR-0046
 title: "A workout belongs to the day on the person's own calendar, not the UTC day"
-status: proposed
+status: implemented
 tier: 2
 date: 2026-12-24
 owner: "@alefrank"
 deciders: ["@alefrank"]
+decided_by: "@alefrank"
 scope: system
 reversibility: easy
 risk_flags: [privacy]
 depends_on: [DR-0025, DR-0032, DR-0044]
 links:
   code:
+    - "apps/api/src/lib/shared/calendar-day.ts"
+    - "apps/api/src/nest/common/time-zone.ts"
+    - "apps/app/src/lib/api/client.ts"
     - "apps/api/src/lib/contexts/progress/infrastructure/sqlite/sqlite-progress.repository.ts"
     - "apps/api/src/lib/contexts/workout-tracking/infrastructure/sqlite/sqlite-workout.repository.ts"
     - "apps/app/src/routes/progress/+page.svelte"
@@ -56,3 +60,9 @@ The same UTC day decides which workout is "today's", the calories of the day, th
 ## Log
 
 - 2026-12-24: Proposed after finding the problem in the improvement loop. Nothing built: it needs the owner's decision.
+- 2026-12-24: Accepted by the owner and built the same day. The dates of the Community follow the same rule, on the
+  calendar of the person looking.
+- 2026-12-24: A workout started with no signal and sent on a later day now keeps the day it was done; before, it took the
+  day it reached the server.
+- 2026-12-24: Cloudflare can record every request with its headers, so `invocation_logs` is off in `wrangler.jsonc` to
+  keep the promise that the zone is not logged. Errors written by the API are still kept.

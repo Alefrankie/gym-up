@@ -9,6 +9,7 @@ import type {
 import type { User } from '@/lib/contexts/auth/auth.types';
 import { CommunityUseCases } from '@/lib/contexts/community/application/community.use-cases';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
+import { TimeZone } from '../common/time-zone';
 
 interface ResponseLike {
   setHeader(name: string, value: string): void;
@@ -27,28 +28,28 @@ export class CommunityController {
   constructor(@Inject(CommunityUseCases) private readonly community: CommunityUseCases) {}
 
   @Get('feed')
-  feed(@CurrentUser() user: User, @Query('cursor') cursor?: string): Promise<CommunityPageDto> {
-    return this.community.feed(user.id, cursor);
+  feed(@CurrentUser() user: User, @TimeZone() timeZone: string, @Query('cursor') cursor?: string): Promise<CommunityPageDto> {
+    return this.community.feed(user.id, cursor, timeZone);
   }
 
   @Get('members')
-  async members(): Promise<CommunityMemberListDto> {
-    return { items: await this.community.members() };
+  async members(@TimeZone() timeZone: string): Promise<CommunityMemberListDto> {
+    return { items: await this.community.members(timeZone) };
   }
 
   @Get('members/:id')
-  profile(@CurrentUser() user: User, @Param('id') id: string, @Query('today') today?: string): Promise<CommunityProfileDto> {
-    return this.community.profile(user.id, id, today && DAY.test(today) ? today : undefined);
+  profile(@CurrentUser() user: User, @Param('id') id: string, @TimeZone() timeZone: string, @Query('today') today?: string): Promise<CommunityProfileDto> {
+    return this.community.profile(user.id, id, today && DAY.test(today) ? today : undefined, timeZone);
   }
 
   @Get('members/:id/workouts')
-  memberWorkouts(@CurrentUser() user: User, @Param('id') id: string, @Query('cursor') cursor?: string): Promise<CommunityPageDto> {
-    return this.community.memberWorkouts(user.id, id, cursor);
+  memberWorkouts(@CurrentUser() user: User, @Param('id') id: string, @TimeZone() timeZone: string, @Query('cursor') cursor?: string): Promise<CommunityPageDto> {
+    return this.community.memberWorkouts(user.id, id, cursor, timeZone);
   }
 
   @Get('workouts/:id')
-  workout(@CurrentUser() user: User, @Param('id') id: string): Promise<CommunityWorkoutDto> {
-    return this.community.workout(user.id, id);
+  workout(@CurrentUser() user: User, @Param('id') id: string, @TimeZone() timeZone: string): Promise<CommunityWorkoutDto> {
+    return this.community.workout(user.id, id, timeZone);
   }
 
   @Put('workouts/:id/like')

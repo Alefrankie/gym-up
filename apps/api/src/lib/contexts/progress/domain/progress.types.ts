@@ -63,18 +63,26 @@ export interface GetExerciseHistoryInput {
   userId: string;
   exerciseId: string;
   range: DateRange;
+  /** IANA name of the person's time zone, which decides the day (DR-0046); UTC when absent. */
+  timeZone?: string;
 }
 
 export interface GetCalendarDataInput {
   userId: string;
   /** Number of past days to return (default 28 per CalendarRules). */
   days?: number;
+  /** IANA name of the person's time zone, which decides the day (DR-0046); UTC when absent. */
+  timeZone?: string;
 }
 
 export interface GetStreakInput {
   userId: string;
+  /** IANA name of the person's time zone, which decides the day (DR-0046); UTC when absent. */
+  timeZone?: string;
 }
 
 export interface FreezeStreakInput {
   userId: string;
+  /** IANA name of the person's time zone, which decides the day (DR-0046); UTC when absent. */
+  timeZone?: string;
 }

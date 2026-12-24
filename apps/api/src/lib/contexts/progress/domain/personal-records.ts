@@ -1,3 +1,5 @@
+import { dayKey } from '@/lib/shared/calendar-day';
+
 // src/lib/contexts/progress/domain/personal-records.ts
 //
 // A person's best set of each exercise, derived on demand (DR-0020). Pure: no I/O.
@@ -22,7 +24,7 @@ export interface PersonalRecord {
   equipment: string | null;
   weight: number; // kg
   reps: number;
-  date: string; // YYYY-MM-DD (UTC), the first day it was reached
+  date: string; // YYYY-MM-DD, the first day it was reached
   /** Best estimated one-rep max over every set, in kg; null when no set allows an estimate. */
   e1rm: number | null;
   /** It beat an earlier mark; false the first day an exercise is done (DR-0020: the first exposure is no record). */
@@ -42,13 +44,13 @@ export function e1rm(weight: number, reps: number): number | null {
  * The best set of each exercise: the heaviest, with more reps deciding between equal weights and the first day
  * between equal sets. A unilateral set is as strong as its weaker side. Most recent record first.
  */
-export function computeRecords(sets: RecordCandidate[]): PersonalRecord[] {
+export function computeRecords(sets: RecordCandidate[], timeZone?: string): PersonalRecord[] {
   const best = new Map<string, PersonalRecord>();
   const firstDay = new Map<string, string>();
   for (const s of sets) {
     const reps = s.repsRight === null ? s.reps : Math.min(s.reps, s.repsRight);
     if (reps < 1) continue;
-    const date = s.firstDone.toISOString().slice(0, 10);
+    const date = dayKey(s.firstDone, timeZone);
     if (date < (firstDay.get(s.exerciseId) ?? '9')) firstDay.set(s.exerciseId, date);
     const estimate = e1rm(s.weight, reps);
     const current = best.get(s.exerciseId);

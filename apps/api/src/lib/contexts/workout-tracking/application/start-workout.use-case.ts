@@ -23,6 +23,8 @@ import type { RoutineRepository } from '../domain/routine.repository';
 
 export interface StartWorkoutInput {
   userId: string;
+  /** Decides which day `now` is (DR-0046); UTC when absent. */
+  timeZone?: string;
   /**
    * Client-generated id (ADR-025). When set, replaying the same command returns
    * the workout that already has this id instead of creating another one.
@@ -119,7 +121,7 @@ export class StartWorkoutUseCase {
     // Start path with idempotency (AC-2.2-04).
     const now = input.now ?? new Date();
     // One workout per routine per day: starting another routine the same day is a new workout.
-    const sameRoutineToday = (await this.workoutRepository.findAllByUserAndDate(input.userId, now)).find(
+    const sameRoutineToday = (await this.workoutRepository.findAllByUserAndDate(input.userId, now, input.timeZone)).find(
       (w) => w.routineDayId === input.routineDayId,
     );
     const existingToday = sameRoutineToday;
@@ -141,7 +143,7 @@ export class StartWorkoutUseCase {
       // findByUserAndDate and our create. Catch the UNIQUE violation and
       // re-query for the winning workout.
       if (isUniqueConstraintError(err)) {
-        const winner = (await this.workoutRepository.findAllByUserAndDate(input.userId, now)).find(
+        const winner = (await this.workoutRepository.findAllByUserAndDate(input.userId, now, input.timeZone)).find(
           (w) => w.routineDayId === input.routineDayId,
         );
         if (winner) {

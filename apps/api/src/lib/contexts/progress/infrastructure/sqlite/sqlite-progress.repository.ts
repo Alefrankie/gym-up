@@ -19,6 +19,8 @@ import {
   type RawEntry,
 } from '../../domain/ports/ProgressRepository';
 
+import { addDays, dayKey } from '@/lib/shared/calendar-day';
+
 export class SqliteProgressRepository implements ProgressRepository {
   constructor(private readonly db: Db) {}
 
@@ -76,7 +78,7 @@ export class SqliteProgressRepository implements ProgressRepository {
     return rows.flatMap((r) => (r.firstDone ? [{ ...r, firstDone: r.firstDone }] : []));
   }
 
-  async getCalendarData(userId: string, days: number): Promise<CalendarDay[]> {
+  async getCalendarData(userId: string, days: number, timeZone?: string): Promise<CalendarDay[]> {
     // Pull all distinct completed workout dates for the user.
     const dateRows = await this.db
       .select({ id: workouts.id, workoutDate: workouts.workoutDate })
@@ -88,18 +90,19 @@ export class SqliteProgressRepository implements ProgressRepository {
 
     // Date → workout id; the latest one of a day wins.
     const workoutDates = new Map(
-      dateRows.map((r) => [toDateKey(r.workoutDate), r.id] as const),
+      dateRows.map((r) => [dayKey(r.workoutDate, timeZone), r.id] as const),
     );
 
-    // Generate the last N calendar days ending today (UTC).
-    return lastNDateKeys(days).map((date) => ({
+    // The last N calendar days, oldest first, ending with the person's today.
+    const today = dayKey(new Date(), timeZone);
+    return Array.from({ length: days }, (_, i) => addDays(today, i - days + 1)).map((date) => ({
       date,
       hasWorkout: workoutDates.has(date),
       workoutId: workoutDates.get(date),
     }));
   }
 
-  async getStreak(userId: string): Promise<Streak> {
+  async getStreak(userId: string, timeZone?: string): Promise<Streak> {
     const [dateRows, freezeRows, plan] = await Promise.all([
       this.db
         .selectDistinct({ workoutDate: workouts.workoutDate })
@@ -111,12 +114,12 @@ export class SqliteProgressRepository implements ProgressRepository {
     ]);
     const { restDays } = plan;
 
-    const dateSet = new Set(dateRows.map((r) => toDateKey(r.workoutDate)));
+    const dateSet = new Set(dateRows.map((r) => dayKey(r.workoutDate, timeZone)));
     const total = dateSet.size;
     const frozen = new Set(freezeRows.map((r) => r.day));
     const frozenDays = [...frozen].sort();
-    const today = startOfTodayUtc();
-    const yesterday = addDays(today, -1);
+    const today = asDate(dayKey(new Date(), timeZone));
+    const yesterday = shiftDays(today, -1);
 
     // Planned rest days and frozen days are neutral; a missed planned training day breaks the streak.
     const neutral = (d: Date) => restDays.has(d.getUTCDay()) || frozen.has(toDateKey(d));
@@ -124,7 +127,7 @@ export class SqliteProgressRepository implements ProgressRepository {
       let n = 0;
       // Neutral days never end the walk alone, so stop once we pass the oldest record.
       const oldest = Math.min(...[...dateSet, ...frozen].map((k) => Date.parse(k)));
-      for (let c = start; c.getTime() >= oldest; c = addDays(c, -1)) {
+      for (let c = start; c.getTime() >= oldest; c = shiftDays(c, -1)) {
         if (dateSet.has(toDateKey(c))) n++;
         else if (!neutral(c)) break;
       }
@@ -139,10 +142,10 @@ export class SqliteProgressRepository implements ProgressRepository {
 
     // One freeze per ISO week (Mon–Sun) of yesterday, only for a missed training day with a streak to save.
     const monday = mondayOf(yesterday);
-    const weekUsed = [0, 1, 2, 3, 4, 5, 6].some((i) => frozen.has(toDateKey(addDays(monday, i))));
+    const weekUsed = [0, 1, 2, 3, 4, 5, 6].some((i) => frozen.has(toDateKey(shiftDays(monday, i))));
     // A program without weekdays has no missed day: any other day of the week can make up for it.
     const canFreeze =
-      !plan.anyDay && !dateSet.has(toDateKey(yesterday)) && !neutral(yesterday) && !weekUsed && countFrom(addDays(yesterday, -1)) > 0;
+      !plan.anyDay && !dateSet.has(toDateKey(yesterday)) && !neutral(yesterday) && !weekUsed && countFrom(shiftDays(yesterday, -1)) > 0;
 
     // Training days per week, keyed by its Monday. A frozen day stands in for the one missed.
     const perWeek = new Map<number, number>();
@@ -153,7 +156,7 @@ export class SqliteProgressRepository implements ProgressRepository {
     const reached = (week: Date) => (perWeek.get(week.getTime()) ?? 0) >= (plan.target ?? 1);
     const thisWeek = mondayOf(today);
     let weeks = reached(thisWeek) ? 1 : 0;
-    for (let w = addDays(thisWeek, -7); reached(w); w = addDays(w, -7)) weeks++;
+    for (let w = shiftDays(thisWeek, -7); reached(w); w = shiftDays(w, -7)) weeks++;
 
     return { current, total, weeks, weekTarget: plan.target, canFreeze, frozenDays };
   }
@@ -194,38 +197,12 @@ export class SqliteProgressRepository implements ProgressRepository {
 
 // ---------- local helpers ----------
 
-/** YYYY-MM-DD key in UTC. */
-function toDateKey(d: Date): string {
-  return d.toISOString().split('T')[0];
-}
+/** A calendar day as midnight UTC, so that whole days can be added to it. */
+const asDate = (key: string): Date => new Date(Date.parse(key));
 
-/** `d` shifted by whole UTC days. */
-function addDays(d: Date, days: number): Date {
-  return new Date(d.getTime() + days * 86_400_000);
-}
+const toDateKey = (d: Date): string => d.toISOString().slice(0, 10);
 
-/** Monday (midnight UTC) of the day's week. */
-function mondayOf(d: Date): Date {
-  return addDays(d, -((d.getUTCDay() + 6) % 7));
-}
+const shiftDays = (d: Date, days: number): Date => new Date(d.getTime() + days * 86_400_000);
 
-/** Midnight UTC of the current calendar day. */
-function startOfTodayUtc(): Date {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
-}
-
-/**
- * Build the most-recent N date keys (oldest first → today last), in UTC.
- * E.g. lastNDateKeys(3) when today is 2026-08-04 →
- *   ['2026-08-02', '2026-08-03', '2026-08-04']
- */
-function lastNDateKeys(n: number): string[] {
-  const today = startOfTodayUtc();
-  const out: string[] = [];
-  for (let i = n - 1; i >= 0; i--) {
-    out.push(toDateKey(new Date(today.getTime() - i * 86_400_000)));
-  }
-  return out;
-}
+/** Monday of the day's week. */
+const mondayOf = (d: Date): Date => shiftDays(d, -((d.getUTCDay() + 6) % 7));

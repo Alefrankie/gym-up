@@ -4,6 +4,7 @@
 // active supplement names and weekly totals. Writes are limited to likes (never on your own workout) and one
 // shared photo per own completed workout. Photo failures never touch the workout itself.
 
+import { addDays, dayKey, instantOf, mondayOf } from '@/lib/shared/calendar-day';
 import type {
   CommunityExerciseDto,
   CommunityMemberDto,
@@ -19,7 +20,6 @@ import { EmptyPhotoBytesError, PhotoSizeExceededError, UnsupportedPhotoFormatErr
 import type { CommunityMember, CommunityRepository, CommunityWorkout, WorkoutCursor } from '../domain/community.repository';
 
 export const COMMUNITY_PAGE_SIZE = 20;
-const DAY_MS = 86_400_000;
 
 export class CommunityNotFoundError extends Error {
   constructor(what: string) {
@@ -42,8 +42,6 @@ export class NotWorkoutOwnerError extends Error {
   }
 }
 
-const dateKey = (d: Date) => d.toISOString().slice(0, 10);
-
 export function encodeCursor(c: WorkoutCursor): string {
   return btoa(`${c.workoutDateMs}|${c.id}`).replace(/=+$/, '');
 }
@@ -61,7 +59,7 @@ export function decodeCursor(raw: string | undefined): WorkoutCursor | null {
   }
 }
 
-function toDto(w: CommunityWorkout, viewerId: string): CommunityWorkoutDto {
+function toDto(w: CommunityWorkout, viewerId: string, timeZone?: string): CommunityWorkoutDto {
   let durationMinutes: number | null = null;
   if (w.startedAt && w.completedAt) {
     const mins = Math.round((w.completedAt.getTime() - w.startedAt.getTime()) / 60_000);
@@ -71,7 +69,7 @@ function toDto(w: CommunityWorkout, viewerId: string): CommunityWorkoutDto {
   return {
     id: w.id,
     author: { id: w.authorId, displayName: w.authorName },
-    workoutDate: dateKey(w.workoutDate),
+    workoutDate: dayKey(w.workoutDate, timeZone),
     dayName: w.dayName,
     routineName: w.routineName,
     durationMinutes,
@@ -85,27 +83,20 @@ function toDto(w: CommunityWorkout, viewerId: string): CommunityWorkoutDto {
   };
 }
 
-function page(items: CommunityWorkout[], viewerId: string): CommunityPageDto {
+function page(items: CommunityWorkout[], viewerId: string, timeZone?: string): CommunityPageDto {
   const last = items.length === COMMUNITY_PAGE_SIZE ? items[items.length - 1] : undefined;
   return {
-    items: items.map((w) => toDto(w, viewerId)),
+    items: items.map((w) => toDto(w, viewerId, timeZone)),
     nextCursor: last ? encodeCursor({ workoutDateMs: last.workoutDate.getTime(), id: last.id }) : null,
   };
 }
 
-const memberDto = (m: CommunityMember): CommunityMemberDto => ({
+const memberDto = (m: CommunityMember, timeZone?: string): CommunityMemberDto => ({
   id: m.id,
   displayName: m.displayName,
   totalWorkouts: m.totalWorkouts,
-  lastWorkout: m.lastWorkout ? dateKey(m.lastWorkout) : null,
+  lastWorkout: m.lastWorkout ? dayKey(m.lastWorkout, timeZone) : null,
 });
-
-/** Monday 00:00 UTC of the calendar week containing `day` (YYYY-MM-DD). */
-export function weekStartMs(day: string): number {
-  const ms = Date.parse(`${day}T00:00:00Z`);
-  const weekday = (new Date(ms).getUTCDay() + 6) % 7; // Monday = 0
-  return ms - weekday * DAY_MS;
-}
 
 export class CommunityUseCases {
   constructor(
@@ -115,44 +106,45 @@ export class CommunityUseCases {
   ) {}
 
   /** Everyone else's completed workouts, whole history included. Your own live on your profile. */
-  async feed(viewerId: string, cursor?: string): Promise<CommunityPageDto> {
+  async feed(viewerId: string, cursor?: string, timeZone?: string): Promise<CommunityPageDto> {
     const items = await this.repo.listWorkouts({ viewerId, excludeAuthorId: viewerId, cursor: decodeCursor(cursor), limit: COMMUNITY_PAGE_SIZE });
-    return page(items, viewerId);
+    return page(items, viewerId, timeZone);
   }
 
-  async memberWorkouts(viewerId: string, memberId: string, cursor?: string): Promise<CommunityPageDto> {
+  async memberWorkouts(viewerId: string, memberId: string, cursor?: string, timeZone?: string): Promise<CommunityPageDto> {
     await this.requireMember(memberId);
     const items = await this.repo.listWorkouts({ viewerId, authorId: memberId, cursor: decodeCursor(cursor), limit: COMMUNITY_PAGE_SIZE });
-    return page(items, viewerId);
+    return page(items, viewerId, timeZone);
   }
 
-  async workout(viewerId: string, workoutId: string): Promise<CommunityWorkoutDto> {
+  async workout(viewerId: string, workoutId: string, timeZone?: string): Promise<CommunityWorkoutDto> {
     const w = await this.repo.findWorkout(viewerId, workoutId);
     if (!w) throw new CommunityNotFoundError('Workout');
-    return toDto(w, viewerId);
+    return toDto(w, viewerId, timeZone);
   }
 
-  async members(): Promise<CommunityMemberDto[]> {
-    return (await this.repo.listMembers()).map(memberDto);
+  async members(timeZone?: string): Promise<CommunityMemberDto[]> {
+    return (await this.repo.listMembers()).map((m) => memberDto(m, timeZone));
   }
 
-  /** `today` is the viewer's local calendar day, so the week matches what they see; defaults to UTC today. */
-  async profile(viewerId: string, memberId: string, today?: string): Promise<CommunityProfileDto> {
+  /** `today` is the viewer's local calendar day, so the week matches what they see; defaults to today in the zone. */
+  async profile(viewerId: string, memberId: string, today?: string, timeZone?: string): Promise<CommunityProfileDto> {
     const member = await this.requireMember(memberId);
-    const start = weekStartMs(today ?? dateKey(this.now()));
-    const week = (from: number) => ({ start: dateKey(new Date(from)), end: dateKey(new Date(from + 6 * DAY_MS)) });
+    const start = mondayOf(today ?? dayKey(this.now(), timeZone));
+    const before = addDays(start, -7);
+    const totalsOf = (monday: string) => this.repo.totals(memberId, instantOf(monday, timeZone).getTime(), instantOf(addDays(monday, 7), timeZone).getTime());
     const [routine, supplements, thisWeek, lastWeek] = await Promise.all([
       this.repo.activeRoutine(memberId),
       this.repo.activeSupplementNames(memberId),
-      this.repo.totals(memberId, start, start + 7 * DAY_MS),
-      this.repo.totals(memberId, start - 7 * DAY_MS, start),
+      totalsOf(start),
+      totalsOf(before),
     ]);
-    const totals = (t: typeof thisWeek, from: number): WeekTotalsDto => ({ ...week(from), ...t, volumeKg: Math.round(t.volumeKg) });
+    const totals = (t: typeof thisWeek, monday: string): WeekTotalsDto => ({ start: monday, end: addDays(monday, 6), ...t, volumeKg: Math.round(t.volumeKg) });
     return {
-      member: memberDto(member),
+      member: memberDto(member, timeZone),
       isMe: memberId === viewerId,
       thisWeek: totals(thisWeek, start),
-      lastWeek: totals(lastWeek, start - 7 * DAY_MS),
+      lastWeek: totals(lastWeek, before),
       routine,
       supplements,
     };

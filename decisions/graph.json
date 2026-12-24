@@ -364,7 +364,7 @@
     {
       "id": "DR-0046",
       "title": "A workout belongs to the day on the person's own calendar, not the UTC day",
-      "status": "proposed",
+      "status": "implemented",
       "tier": 2,
       "scope": "system",
       "owner": "@alefrank"

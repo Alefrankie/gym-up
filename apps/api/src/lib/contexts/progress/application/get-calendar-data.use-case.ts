@@ -16,6 +16,6 @@ export class GetCalendarDataUseCase {
 
   async execute(input: GetCalendarDataInput): Promise<CalendarDay[]> {
     const days = input.days ?? CalendarRules.DisplayDays;
-    return this.progressRepository.getCalendarData(input.userId, days);
+    return this.progressRepository.getCalendarData(input.userId, days, input.timeZone);
   }
 }

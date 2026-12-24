@@ -8,7 +8,9 @@
 //   - getCalendarData: N days, hasWorkout binary
 //   - getStreak: consecutive days, gap, today vs yesterday, total
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import { FreezeStreakUseCase } from '@/lib/contexts/progress/application/freeze-streak.use-case';
+import { aggregateByDate, calculateCutoff } from '@/lib/contexts/progress/application/get-exercise-history.use-case';
 import { eq } from 'drizzle-orm';
 import { SqliteProgressRepository } from '@/lib/contexts/progress/infrastructure/sqlite/sqlite-progress.repository';
 import { createTestDb, type TestDbHandle } from './test-db';
@@ -335,5 +337,57 @@ describe('SqliteProgressRepository — getStreak', () => {
     await seedCompletedWorkout(otherUserId, today, 'completed');
     const streak = await repo.getStreak(userId);
     expect(streak.total).toBe(1);
+  });
+});
+
+// ============================================================================
+// The person's calendar (DR-0046)
+// ============================================================================
+
+describe('SqliteProgressRepository — days on the person\'s calendar', () => {
+  const MEXICO = 'America/Mexico_City';
+  // 20:30 on Thursday 24 in Mexico City; already Friday 25 in UTC.
+  const evening = new Date('2026-12-25T02:30:00Z');
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(evening);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('an evening workout marks that day, which is the last one of the calendar', async () => {
+    const id = await seedCompletedWorkout(userId, evening);
+    expect(await repo.getCalendarData(userId, 2, MEXICO)).toEqual([
+      { date: '2026-12-23', hasWorkout: false, workoutId: undefined },
+      { date: '2026-12-24', hasWorkout: true, workoutId: id },
+    ]);
+    expect((await repo.getCalendarData(userId, 1)).map((d) => d.date)).toEqual(['2026-12-25']);
+  });
+
+  it('two evenings and a morning are three days in a row, not two and a gap', async () => {
+    // 21:00 on the 22nd, 08:00 on the 23rd and 20:30 on the 24th in Mexico City.
+    for (const at of ['2026-12-23T03:00:00Z', '2026-12-23T14:00:00Z', '2026-12-25T02:30:00Z']) await seedCompletedWorkout(userId, new Date(at));
+    expect(await repo.getStreak(userId, MEXICO)).toMatchObject({ current: 3, total: 3 });
+    expect(await repo.getStreak(userId)).toMatchObject({ current: 1, total: 2 });
+  });
+
+  it('a Sunday evening counts for the week that ends, not the next one', async () => {
+    vi.setSystemTime(new Date('2026-12-28T18:00:00Z')); // Monday
+    await seedCompletedWorkout(userId, new Date('2026-12-28T03:00:00Z')); // Sunday 21:00
+    const calendar = await repo.getCalendarData(userId, 2, MEXICO);
+    expect(calendar.map((d) => [d.date, d.hasWorkout])).toEqual([['2026-12-27', true], ['2026-12-28', false]]);
+  });
+
+  it('freezing saves the day the person calls yesterday', async () => {
+    const frozen: string[] = [];
+    const port = { getStreak: async () => ({ canFreeze: true }), addFreeze: async (_: string, day: string) => void frozen.push(day) };
+    await new FreezeStreakUseCase(port as never).execute({ userId, timeZone: MEXICO });
+    await new FreezeStreakUseCase(port as never).execute({ userId });
+    expect(frozen).toEqual(['2026-12-23', '2026-12-24']);
+  });
+
+  it('the exercise history starts and groups by the same days', () => {
+    expect(calculateCutoff('7d', evening, MEXICO)?.toISOString()).toBe('2026-12-18T06:00:00.000Z');
+    const at = (iso: string) => ({ workoutDate: new Date(iso), reps: 10, weight: 50 });
+    expect(aggregateByDate([at('2026-12-24T15:00:00Z'), at('2026-12-25T02:30:00Z')], MEXICO)).toEqual([{ date: '2026-12-24', weight: 50, volume: 1000 }]);
   });
 });

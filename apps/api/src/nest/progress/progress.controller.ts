@@ -15,6 +15,7 @@ import { GetExerciseHistoryUseCase } from '@/lib/contexts/progress/application/g
 import { GetExerciseListUseCase } from '@/lib/contexts/progress/application/get-exercise-list.use-case';
 import { GetPersonalRecordsUseCase } from '@/lib/contexts/progress/application/get-personal-records.use-case';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
+import { TimeZone } from '../common/time-zone';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 
 @Controller('progress')
@@ -39,29 +40,30 @@ export class ProgressController {
   @Get('exercises/:id/history')
   async exerciseHistory(
     @CurrentUser() user: User,
+    @TimeZone() timeZone: string,
     @Param('id') exerciseId: string,
     @Query('range', new ZodValidationPipe(dateRangeSchema.default('30d'))) range: '7d' | '30d' | 'all',
   ): Promise<ChartPointDto[]> {
-    return this.history.execute({ userId: user.id, exerciseId, range });
+    return this.history.execute({ userId: user.id, exerciseId, range, timeZone });
   }
 
   /** The best set of each exercise, most recent record first (DR-0020). */
   @Get('records')
-  async records(@CurrentUser() user: User): Promise<PersonalRecordDto[]> {
-    return this.personalRecords.execute({ userId: user.id });
+  async records(@CurrentUser() user: User, @TimeZone() timeZone: string): Promise<PersonalRecordDto[]> {
+    return this.personalRecords.execute({ userId: user.id, timeZone });
   }
 
   @Get('streak')
-  async currentStreak(@CurrentUser() user: User): Promise<StreakDto> {
-    return this.streak.execute({ userId: user.id });
+  async currentStreak(@CurrentUser() user: User, @TimeZone() timeZone: string): Promise<StreakDto> {
+    return this.streak.execute({ userId: user.id, timeZone });
   }
 
   /** Freeze yesterday's missed training day (1 per week). 409 when not allowed. Per DR-0032. */
   @Post('streak/freeze')
   @HttpCode(200)
-  async freezeStreak(@CurrentUser() user: User): Promise<StreakDto> {
+  async freezeStreak(@CurrentUser() user: User, @TimeZone() timeZone: string): Promise<StreakDto> {
     try {
-      return await this.freeze.execute({ userId: user.id });
+      return await this.freeze.execute({ userId: user.id, timeZone });
     } catch (e) {
       if (e instanceof StreakFreezeNotAllowedError) throw new ConflictException(e.message);
       throw e;
@@ -69,9 +71,9 @@ export class ProgressController {
   }
 
   @Get('calendar')
-  async calendarDays(@CurrentUser() user: User, @Query('days') days?: string): Promise<CalendarDayDto[]> {
+  async calendarDays(@CurrentUser() user: User, @TimeZone() timeZone: string, @Query('days') days?: string): Promise<CalendarDayDto[]> {
     // 28 by default; the year heatmap asks for up to 53 weeks.
     const n = Number.parseInt(days ?? '', 10);
-    return this.calendar.execute({ userId: user.id, days: Number.isFinite(n) ? Math.min(371, Math.max(1, n)) : undefined });
+    return this.calendar.execute({ userId: user.id, timeZone, days: Number.isFinite(n) ? Math.min(371, Math.max(1, n)) : undefined });
   }
 }

@@ -12,6 +12,6 @@ export class CalculateStreakUseCase {
   constructor(private readonly progressRepository: ProgressRepository) {}
 
   async execute(input: GetStreakInput): Promise<Streak> {
-    return this.progressRepository.getStreak(input.userId);
+    return this.progressRepository.getStreak(input.userId, input.timeZone);
   }
 }

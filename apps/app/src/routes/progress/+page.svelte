@@ -28,6 +28,7 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet } from '#lib/offline/cache';
   import { inSteps } from '#lib/in-steps.svelte';
+  import { localDay } from '#lib/dates';
   import { yearGrid } from '#lib/year-grid';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -65,26 +66,22 @@
     if (done) void goto(`/workout/${done}`);
     else logDay = date;
   }
-  const sixtyDaysAgo = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+  const sixtyDaysAgo = localDay(new Date(Date.now() - 60 * 86_400_000));
 
   const monthName = (m: number, month: 'short' | 'long') => new Date(2000, m, 1).toLocaleDateString(dateLocale(), { month });
   const DAYS = $derived(t('progress.dayLabels').split(','));
   const now = new Date();
-  const ymd = (d: Date) => d.toISOString().slice(0, 10);
-  const monthKey = ymd(now).slice(0, 7);
-  const yearKey = ymd(now).slice(0, 4);
+  // The person's calendar, as the server counts it (DR-0046).
+  const today = localDay(now);
+  const monthKey = today.slice(0, 7);
+  const yearKey = today.slice(0, 4);
 
   const done = $derived(new Set(calendar.filter((d) => d.hasWorkout).map((d) => d.date)));
   const thisMonth = $derived([...done].filter((d) => d.startsWith(monthKey)).length);
   const thisYear = $derived([...done].filter((d) => d.startsWith(yearKey)).length);
-  const thisWeek = $derived.by(() => {
-    const monday = new Date(now);
-    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-    const from = ymd(monday);
-    return [...done].filter((d) => d >= from).length;
-  });
 
-  const weeks = yearGrid(ymd(now));
+  const weeks = yearGrid(today);
+  const thisWeek = $derived(weeks.at(-1)!.filter((d) => done.has(d.date)).length);
   /** Month name over the first week column that starts in that month. */
   const monthLabels = $derived(
     weeks.map((col, i) => {

@@ -1,3 +1,4 @@
+import { addDays, dayBounds, dayKey, instantOf, mondayOf } from '@/lib/shared/calendar-day';
 import type { Exercise, RoutineDay, RoutineExercise, Workout } from '@db/schema';
 import type { WorkoutRepository } from '@/lib/contexts/workout-tracking/domain/workout.repository';
 import type { LastPerformance, ProgramRepository, ProgramRoutine, ProgramTree } from '../domain/program.repository';
@@ -31,7 +32,7 @@ export class GetNextWorkoutUseCase {
     private readonly adopt: AdoptProgramUseCase,
   ) {}
 
-  async execute(input: { userId: string; routineType: 'hombre' | 'mujer' | null; now?: Date }): Promise<NextWorkoutResult> {
+  async execute(input: { userId: string; routineType: 'hombre' | 'mujer' | null; now?: Date; timeZone?: string }): Promise<NextWorkoutResult> {
     let programId = await this.programs.getActiveProgramId(input.userId);
     if (programId) {
       const current = await this.programs.findById(programId);
@@ -47,7 +48,7 @@ export class GetNextWorkoutUseCase {
     const tree = await this.programs.findTree(programId);
     if (!tree || tree.routines.length === 0) return { kind: 'no_routine' };
 
-    const todaysWorkouts = await this.workouts.findAllByUserAndDate(input.userId, input.now ?? new Date());
+    const todaysWorkouts = await this.workouts.findAllByUserAndDate(input.userId, input.now ?? new Date(), input.timeZone);
     // Several routines can be done on one day: an unfinished one wins, then the latest finished one.
     const inProgram = todaysWorkouts.filter((w) => tree.routines.some((r) => r.day.id === w.routineDayId));
     const today = inProgram.find((w) => w.status === 'in_progress') ?? inProgram[0];
@@ -60,11 +61,11 @@ export class GetNextWorkoutUseCase {
       chosen = tree.routines[index === -1 ? 0 : index]!;
     }
 
-    return this.describe(input.userId, tree, chosen, today, todays, input.now);
+    return this.describe(input.userId, tree, chosen, today, todays, input.now, input.timeZone);
   }
 
   /** Any routine of a program the user can see, to start it on any day (not only the one the rotation says). */
-  async forRoutine(input: { userId: string; routineDayId: string; now?: Date }): Promise<NextWorkoutResult> {
+  async forRoutine(input: { userId: string; routineDayId: string; now?: Date; timeZone?: string }): Promise<NextWorkoutResult> {
     const programId = await this.programs.findProgramIdOfRoutine(input.routineDayId);
     if (!programId) return { kind: 'no_routine' };
     const tree = await this.programs.findTree(programId);
@@ -72,10 +73,10 @@ export class GetNextWorkoutUseCase {
     if (!tree.program.isTemplate && tree.program.ownerId !== input.userId) return { kind: 'no_routine' };
     const chosen = tree.routines.find((r) => r.day.id === input.routineDayId);
     if (!chosen) return { kind: 'no_routine' };
-    const todays = (await this.workouts.findAllByUserAndDate(input.userId, input.now ?? new Date())).find(
+    const todays = (await this.workouts.findAllByUserAndDate(input.userId, input.now ?? new Date(), input.timeZone)).find(
       (w) => w.routineDayId === input.routineDayId,
     );
-    return this.describe(input.userId, tree, chosen, todays, todays ? chosen : undefined, input.now);
+    return this.describe(input.userId, tree, chosen, todays, todays ? chosen : undefined, input.now, input.timeZone);
   }
 
   private async describe(
@@ -84,16 +85,13 @@ export class GetNextWorkoutUseCase {
     chosen: ProgramRoutine,
     today: Workout | undefined,
     todays: ProgramRoutine | undefined,
-    now?: Date,
+    now: Date = new Date(),
+    timeZone?: string,
   ): Promise<NextWorkoutResult> {
-    const last = await this.exerciseHistory(userId, chosen.slots.map((s) => s.exerciseId), now ?? new Date());
-    // ISO week: Monday 00:00 UTC up to the next Monday.
-    const monday = new Date(now ?? new Date());
-    monday.setUTCHours(0, 0, 0, 0);
-    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-    const nextMonday = new Date(monday);
-    nextMonday.setUTCDate(nextMonday.getUTCDate() + 7);
-    const done = await this.workouts.countCompletedBetween(userId, monday, nextMonday);
+    const last = await this.exerciseHistory(userId, chosen.slots.map((s) => s.exerciseId), now, timeZone);
+    // Monday to Sunday on the person's calendar.
+    const monday = mondayOf(dayKey(now, timeZone));
+    const done = await this.workouts.countCompletedBetween(userId, instantOf(monday, timeZone), instantOf(addDays(monday, 7), timeZone));
 
     return {
       kind: 'workout_day',
@@ -113,9 +111,8 @@ export class GetNextWorkoutUseCase {
     };
   }
 
-  async exerciseHistory(userId: string, exerciseIds: string[], day: Date): Promise<Map<string, LastPerformance>> {
-    const cutoff = new Date(day);
-    cutoff.setUTCHours(0, 0, 0, 0);
-    return this.programs.lastPerformance(userId, exerciseIds, cutoff);
+  /** The last time each exercise was done before the day `at` falls on. */
+  async exerciseHistory(userId: string, exerciseIds: string[], at: Date, timeZone?: string): Promise<Map<string, LastPerformance>> {
+    return this.programs.lastPerformance(userId, exerciseIds, dayBounds(at, timeZone).from);
   }
 }

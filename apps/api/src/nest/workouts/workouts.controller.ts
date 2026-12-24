@@ -38,6 +38,8 @@ import { GetWorkoutHistoryUseCase } from '@/lib/contexts/workout-tracking/applic
 import { LogSetUseCase } from '@/lib/contexts/workout-tracking/application/log-set.use-case';
 import { StartWorkoutUseCase } from '@/lib/contexts/workout-tracking/application/start-workout.use-case';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
+import { TimeZone } from '../common/time-zone';
+import { instantOf } from '@/lib/shared/calendar-day';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { toWorkoutDto, toWorkoutEntryDto } from '../mappers';
 
@@ -51,14 +53,14 @@ const parseMuscles = (json: string): string[] => {
 };
 
 /**
- * A workout done on an earlier day is dated at noon UTC of that day, so it lands on that calendar day for
- * every time zone the app is used in. Future days and days older than 60 are refused.
+ * A workout done on an earlier day is dated at noon of that day on the person's clock (DR-0046). Future days and days older than 60 are refused.
  */
-function pastDay(day: string | undefined): Date | undefined {
+function pastDay(day: string | undefined, timeZone: string): Date | undefined {
   if (!day) return undefined;
-  const at = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(Date.parse(day))) throw new BadRequestException('date must be a real day');
+  const at = instantOf(day, timeZone, 12);
   const ageDays = (Date.now() - at.getTime()) / 86_400_000;
-  if (Number.isNaN(at.getTime()) || ageDays < -1 || ageDays > 60) {
+  if (ageDays < -1 || ageDays > 60) {
     throw new BadRequestException('date must be a day within the last 60 days');
   }
   return at;
@@ -80,19 +82,20 @@ export class WorkoutsController {
 
   /** What the dashboard shows for today. */
   @Get('today')
-  async today(@CurrentUser() user: User): Promise<TodayWorkoutResponse> {
-    return this.toResponse(user, await this.getToday.execute({ userId: user.id, routineType: user.routineType }));
+  async today(@CurrentUser() user: User, @TimeZone() timeZone: string): Promise<TodayWorkoutResponse> {
+    return this.toResponse(user, await this.getToday.execute({ userId: user.id, routineType: user.routineType, timeZone }));
   }
 
   /** Any routine of a program the caller can see, to start it on any day. */
   @Get('routine/:routineDayId')
-  async routine(@CurrentUser() user: User, @Param('routineDayId') routineDayId: string): Promise<TodayWorkoutResponse> {
-    return this.toResponse(user, await this.getToday.forRoutine({ userId: user.id, routineDayId }));
+  async routine(@CurrentUser() user: User, @TimeZone() timeZone: string, @Param('routineDayId') routineDayId: string): Promise<TodayWorkoutResponse> {
+    return this.toResponse(user, await this.getToday.forRoutine({ userId: user.id, routineDayId, timeZone }));
   }
 
   @Get('exercise/:exerciseId/last')
   async lastExercise(
     @CurrentUser() user: User,
+    @TimeZone() timeZone: string,
     @Param('exerciseId') exerciseId: string,
     @Query('day') day: string | undefined,
   ) {
@@ -100,7 +103,7 @@ export class WorkoutsController {
     if (!at || !Number.isFinite(at.getTime()) || at.toISOString().slice(0, 10) !== day) {
       throw new BadRequestException('day must be a valid YYYY-MM-DD date');
     }
-    const last = await this.getToday.exerciseHistory(user.id, [exerciseId], at);
+    const last = await this.getToday.exerciseHistory(user.id, [exerciseId], instantOf(day!, timeZone), timeZone);
     return { last: last.get(exerciseId) ?? null };
   }
 
@@ -159,6 +162,7 @@ export class WorkoutsController {
   @HttpCode(200)
   async start(
     @CurrentUser() user: User,
+    @TimeZone() timeZone: string,
     @Body(new ZodValidationPipe(startWorkoutRequestSchema)) body: StartWorkoutRequest,
   ): Promise<StartWorkoutResponse> {
     const result = await this.startWorkout.execute({
@@ -166,7 +170,8 @@ export class WorkoutsController {
       id: body.id,
       routineDayId: body.routineDayId,
       existingWorkoutId: body.existingWorkoutId,
-      now: pastDay(body.date),
+      now: pastDay(body.date, timeZone),
+      timeZone,
     });
     return { kind: result.kind, workout: toWorkoutDto(result.workout) };
   }
