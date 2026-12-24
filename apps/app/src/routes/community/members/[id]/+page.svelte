@@ -7,7 +7,7 @@
   import { t } from '#lib/i18n';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
-  import { communityPageSchema, communityProfileSchema, type CommunityProfileDto, type CommunityWorkoutDto } from '@gym-up/contracts';
+  import { communityPageSchema, communityProfileSchema, type CommunityPageDto, type CommunityProfileDto, type CommunityWorkoutDto } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet } from '#lib/offline/cache';
   import { session } from '#lib/session';
@@ -29,13 +29,12 @@
   onMount(async () => {
     if (!(await session.require())) return;
     try {
-      const [p, w] = await Promise.all([
-        cachedGet(`/community/members/${id}?today=${today()}`, communityProfileSchema, { onCached: (c) => (profile = c.data) }),
-        cachedGet(`/community/members/${id}/workouts`, communityPageSchema, { onCached: (c) => ((workouts = c.data.items), (next = c.data.nextCursor)) }),
+      const showWorkouts = (list: CommunityPageDto) => ((workouts = list.items), (next = list.nextCursor));
+      // Each part shows as soon as it arrives.
+      await Promise.all([
+        cachedGet(`/community/members/${id}?today=${today()}`, communityProfileSchema, { onCached: (c) => (profile = c.data) }).then((r) => (profile = r.data)),
+        cachedGet(`/community/members/${id}/workouts`, communityPageSchema, { onCached: (c) => showWorkouts(c.data) }).then((r) => showWorkouts(r.data)),
       ]);
-      profile = p.data;
-      workouts = w.data.items;
-      next = w.data.nextCursor;
     } catch (e) {
       error =
         e instanceof NetworkError

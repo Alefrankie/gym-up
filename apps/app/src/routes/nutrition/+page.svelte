@@ -42,6 +42,10 @@
 
   let summary = $state<DailySummaryDto | null>(null);
   let entries = $state<NutritionEntryDto[]>([]);
+  /** Until the meals arrive, their sum and "none yet" are not known. */
+  let entriesReady = $state(false);
+  /** Something on the screen is missing because it could not be loaded. */
+  const incomplete = $derived(!summary || !entriesReady);
   let draft = $state<Draft | null>(null);
   let goalInput = $state('');
   let error = $state<string | null>(null);
@@ -62,22 +66,19 @@
   function describe(e: unknown, fallback: string): string {
     if (e instanceof NetworkError) return t('nutrition.needsConnection');
     if (e instanceof ApiRequestError) {
-      if (e.status === 503) return t('nutrition.aiDisabled');
-      if (e.status === 422) return t('nutrition.noFood');
       return e.message;
     }
     return fallback;
   }
 
   async function load() {
+    const showEntries = (list: NutritionEntryDto[]) => ((entries = list), (entriesReady = true));
     try {
-      const [s, h] = await Promise.all([
-        cachedGet('/nutrition/summary', dailySummarySchema, { onCached: (c) => ((summary = c.data), (goalInput = c.data.goal ? String(c.data.goal) : '')) }),
-        cachedGet('/nutrition/entries?limit=30', nutritionHistoryResponseSchema, { onCached: (c) => (entries = c.data) }),
+      // Each part shows as soon as it arrives.
+      await Promise.all([
+        cachedGet('/nutrition/summary', dailySummarySchema, { onCached: (c) => (summary = c.data) }).then((r) => (summary = r.data)),
+        cachedGet('/nutrition/entries?limit=30', nutritionHistoryResponseSchema, { onCached: (c) => showEntries(c.data) }).then((r) => showEntries(r.data)),
       ]);
-      summary = s.data;
-      entries = h.data;
-      goalInput = s.data.goal ? String(s.data.goal) : '';
     } catch (e) {
       error = describe(e, t('nutrition.loadError'));
     }
@@ -105,7 +106,10 @@
       });
       draft = { ...result, id: crypto.randomUUID(), userEdited: false, image };
     } catch (e) {
-      error = describe(e, t('nutrition.analyzeError'));
+      const status = e instanceof ApiRequestError ? e.status : 0;
+      if (status === 503) error = t('nutrition.aiDisabled');
+      else if (status === 422) error = t('nutrition.noFood');
+      else error = describe(e, t('nutrition.analyzeError'));
     } finally {
       busy = false;
     }
@@ -216,7 +220,7 @@
   />
 
   {#if tab === 'today'}
-    {#if error}<LoadError message={error} retry={!summary} />{/if}
+    {#if error}<LoadError message={error} retry={incomplete} />{/if}
     {#if notice}<p class="ok" role="status">{notice}</p>{/if}
 
   <!-- Logging the meal comes first; the day's totals and the goal follow. -->
@@ -268,9 +272,9 @@
         <p class="muted left">{t('nutrition.noGoal')}</p>
       {/if}
       <div class="macros">
-        <div><span class="big-number">{Math.round(todayMacros.p)}</span><span class="muted">{t('nutrition.proteinG')}</span></div>
-        <div><span class="big-number">{Math.round(todayMacros.c)}</span><span class="muted">{t('nutrition.carbsG')}</span></div>
-        <div><span class="big-number">{Math.round(todayMacros.g)}</span><span class="muted">{t('nutrition.fatG')}</span></div>
+        <div><span class="big-number">{entriesReady ? Math.round(todayMacros.p) : '–'}</span><span class="muted">{t('nutrition.proteinG')}</span></div>
+        <div><span class="big-number">{entriesReady ? Math.round(todayMacros.c) : '–'}</span><span class="muted">{t('nutrition.carbsG')}</span></div>
+        <div><span class="big-number">{entriesReady ? Math.round(todayMacros.g) : '–'}</span><span class="muted">{t('nutrition.fatG')}</span></div>
       </div>
       {#if editingGoal}
         <form class="goal" onsubmit={saveGoal}>
@@ -278,7 +282,7 @@
           <button type="submit" aria-disabled={savingGoal} aria-busy={savingGoal} aria-label={savingGoal ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if savingGoal}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
         </form>
       {:else}
-        <button type="button" class="goal-toggle ghost" onclick={() => (editingGoal = true)}>{goal ? t('nutrition.editGoal') : t('nutrition.setGoal')}</button>
+        <button type="button" class="goal-toggle ghost" onclick={() => ((goalInput = goal ? String(goal) : ''), (editingGoal = true))}>{goal ? t('nutrition.editGoal') : t('nutrition.setGoal')}</button>
       {/if}
     </section>
   {:else if !error}
@@ -288,7 +292,7 @@
 
   {#if entries.length === 0}
     <!-- Only once the day has loaded: before that, "none yet" may not be true. -->
-    {#if summary}<FirstStep icon="utensils" title={t('nutrition.empty')} text={t('nutrition.emptyText')} />{/if}
+    {#if summary && entriesReady}<FirstStep icon="utensils" title={t('nutrition.empty')} text={t('nutrition.emptyText')} />{/if}
   {:else}
     <SectionHeader title={t('nutrition.recent')} />
     <ul class="list">
