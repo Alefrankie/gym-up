@@ -178,6 +178,32 @@ describe('CompleteWorkoutUseCase — re-completion allowed (AC-2.6-05)', () => {
   });
 });
 
+describe('CompleteWorkoutUseCase — corrected duration', () => {
+  const started = new Date('2026-06-15T10:00:00Z');
+  const at = (hm: string) => new Date(`2026-06-15T${hm}:00Z`);
+  const times = (w: { startedAt: Date; completedAt: Date | null }) => [w.startedAt.toISOString().slice(11, 16), w.completedAt?.toISOString().slice(11, 16)];
+
+  async function finish(minutes: number, ...answers: Date[]) {
+    const workout = await workoutRepo.create({ userId, routineDayId, workoutDate: started, startedAt: started, status: 'in_progress' });
+    await workoutRepo.addEntry(workout.id, { exerciseId, setNumber: 1, reps: 10, weight: 50, completed: true }, userId);
+    const results = [];
+    for (const now of answers) results.push((await useCase.execute({ userId, workoutId: workout.id, now, durationSeconds: minutes * 60 })).workout);
+    return results.map(times);
+  }
+
+  it('ends before now when the timer was left running', async () => {
+    expect(await finish(50, at('13:00'))).toEqual([['10:00', '10:50']]);
+  });
+
+  it('moves the start back, not the end into the future, when it began before the app was opened', async () => {
+    expect(await finish(45, at('10:05'))).toEqual([['09:20', '10:05']]);
+  });
+
+  it('stays the same when the request is repeated later', async () => {
+    expect(await finish(45, at('10:05'), at('10:20'))).toEqual([['09:20', '10:05'], ['09:20', '10:05']]);
+  });
+});
+
 describe('CompleteWorkoutUseCase — validation: no entries (AC-2.6-06)', () => {
   it('throws NoEntriesError when the workout has no entries', async () => {
     const workout = await workoutRepo.create({

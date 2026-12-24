@@ -32,7 +32,8 @@ export interface CompleteWorkoutInput {
   now?: Date;
   /**
    * How long the session really took, when the user corrects the clock (forgot to tap finish,
-   * or logged an earlier day). `completedAt` becomes start + duration instead of now.
+   * or logged an earlier day). `completedAt` becomes start + duration instead of now. When that is
+   * still to come, the session began before the app was opened: it ends now and the start moves back.
    */
   durationSeconds?: number;
 }
@@ -88,13 +89,16 @@ export class CompleteWorkoutUseCase {
 
     // 3. Update workout status to 'completed' and set completedAt.
     const now = input.now ?? new Date();
-    const completedAt =
-      input.durationSeconds != null
-        ? new Date(workout.startedAt.getTime() + Math.min(Math.max(input.durationSeconds, 60), MAX_DURATION_SECONDS) * 1000)
-        : now;
+    let { startedAt } = workout;
+    let completedAt = now;
+    if (input.durationSeconds != null) {
+      const ms = Math.min(Math.max(input.durationSeconds, 60), MAX_DURATION_SECONDS) * 1000;
+      completedAt = new Date(Math.min(startedAt.getTime() + ms, now.getTime()));
+      startedAt = new Date(completedAt.getTime() - ms);
+    }
     const updated = await this.workoutRepository.update(
       input.workoutId,
-      { status: 'completed', completedAt },
+      { status: 'completed', startedAt, completedAt },
       input.userId,
     );
 
