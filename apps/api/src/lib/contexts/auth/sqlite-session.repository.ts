@@ -3,10 +3,10 @@
 // SQLite implementation of SessionRepository.
 // Handles session storage operations using Drizzle ORM.
 
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, isNull } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
-import { sessions } from '@db/schema';
-import type { SessionRepository } from './auth.types';
+import { profiles, sessions } from '@db/schema';
+import type { SessionRepository, User } from './auth.types';
 
 /**
  * SQLite implementation of SessionRepository.
@@ -27,26 +27,32 @@ export class SqliteSessionRepository implements SessionRepository {
   }
 
   /**
-   * Find a session by ID.
-   * Returns undefined if session doesn't exist or has expired.
+   * The session and its user in one query: undefined if it is missing, expired, or of a deleted profile.
    */
-  async findById(sessionId: string): Promise<{ userId: string; expiresAt: Date } | undefined> {
-    const now = new Date();
-    const result = await this.db
+  async findActive(sessionId: string): Promise<{ expiresAt: Date; user: User } | undefined> {
+    const rows = await this.db
       .select({
-        userId: sessions.userId,
         expiresAt: sessions.expiresAt,
+        user: {
+          id: profiles.id,
+          email: profiles.email,
+          displayName: profiles.displayName,
+          routineType: profiles.routineType,
+          weightUnit: profiles.weightUnit,
+          bodyWeightKg: profiles.bodyWeightKg,
+          coachTone: profiles.coachTone,
+          addressForm: profiles.addressForm,
+          addressFormChosen: profiles.addressFormChosen,
+          createdAt: profiles.createdAt,
+          lastAccessAt: profiles.lastAccessAt,
+        },
       })
       .from(sessions)
-      .where(
-        and(
-          eq(sessions.id, sessionId),
-          gt(sessions.expiresAt, now)
-        )
-      )
+      .innerJoin(profiles, eq(sessions.userId, profiles.id))
+      .where(and(eq(sessions.id, sessionId), gt(sessions.expiresAt, new Date()), isNull(profiles.deletedAt)))
       .limit(1);
-
-    return result[0] || undefined;
+    const row = rows[0];
+    return row && { expiresAt: row.expiresAt, user: row.user as User };
   }
 
   /**

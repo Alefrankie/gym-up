@@ -21,6 +21,8 @@ export interface User {
   addressForm?: Profile['addressForm'];
   addressFormChosen?: boolean;
   createdAt: Date;
+  /** Last recorded use of the app; only on a user resolved from a session. */
+  lastAccessAt?: Date | null;
 }
 
 /**
@@ -98,9 +100,10 @@ export interface SessionRepository {
   create(sessionId: string, userId: string, expiresAt: Date): Promise<void>;
 
   /**
-   * Find a session by ID.
+   * The live session and its user, read together: this runs before every request.
+   * Undefined when the session does not exist or has expired, or the profile was deleted.
    */
-  findById(sessionId: string): Promise<{ userId: string; expiresAt: Date } | undefined>;
+  findActive(sessionId: string): Promise<{ expiresAt: Date; user: User } | undefined>;
 
   /**
    * Move an existing session's expiry to a new date (sliding renewal, DR-0039).

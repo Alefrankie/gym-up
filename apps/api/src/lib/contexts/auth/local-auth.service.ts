@@ -223,47 +223,13 @@ export class LocalAuthService implements AuthService {
    * Returns null if no valid session exists.
    */
   async getCurrentUser(sessionId: string): Promise<User | null> {
-    const session = await this.sessionRepository.findById(sessionId);
+    const session = await this.sessionRepository.findActive(sessionId);
     if (!session) {
       return null;
     }
 
-    // Get user from profiles table
-    const userResult = await this.db
-      .select({
-        id: profiles.id,
-        email: profiles.email,
-        displayName: profiles.displayName,
-        routineType: profiles.routineType,
-        weightUnit: profiles.weightUnit,
-        bodyWeightKg: profiles.bodyWeightKg,
-        coachTone: profiles.coachTone,
-        addressForm: profiles.addressForm,
-        addressFormChosen: profiles.addressFormChosen,
-        createdAt: profiles.createdAt,
-      })
-      .from(profiles)
-      .where(and(eq(profiles.id, session.userId), isNull(profiles.deletedAt)))
-      .limit(1);
-
-    if (userResult.length === 0) {
-      return null;
-    }
-
-    const user = userResult[0];
     await this.renewIfAging(sessionId, session.expiresAt);
-    return {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      routineType: user.routineType as 'hombre' | 'mujer',
-      weightUnit: user.weightUnit as 'kg' | 'lbs',
-      bodyWeightKg: user.bodyWeightKg,
-      coachTone: user.coachTone,
-      addressForm: user.addressForm,
-      addressFormChosen: user.addressFormChosen,
-      createdAt: user.createdAt,
-    };
+    return session.user;
   }
 
   /**

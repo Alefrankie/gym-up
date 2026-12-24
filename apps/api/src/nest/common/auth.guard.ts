@@ -34,9 +34,18 @@ export class AuthGuard implements CanActivate {
     const user = await this.auth.getCurrentUser(token);
     if (!user) throw new UnauthorizedException('Invalid or expired session');
 
+    await this.recordAccess(user);
+
+    req.user = user;
+    return true;
+  }
+
+  /** At most one write every few minutes: the other requests go on without a trip to the database. */
+  private async recordAccess(user: User): Promise<void> {
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - ACCESS_WRITE_INTERVAL_MS);
+    if (user.lastAccessAt && user.lastAccessAt >= cutoff) return;
     try {
-      const now = new Date();
-      const cutoff = new Date(now.getTime() - ACCESS_WRITE_INTERVAL_MS);
       await this.db
         .update(profiles)
         .set({ lastAccessAt: now })
@@ -44,9 +53,6 @@ export class AuthGuard implements CanActivate {
     } catch (error) {
       console.error('Failed to record last authenticated app access', error);
     }
-
-    req.user = user;
-    return true;
   }
 }
 

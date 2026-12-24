@@ -45,7 +45,7 @@ function createTestDb() {
 // Mock implementations
 const mockSessionRepository: SessionRepository = {
   create: async () => {},
-  findById: async () => undefined,
+  findActive: async () => undefined,
   extend: async () => {},
   delete: async () => {},
   deleteByUserId: async () => {},
@@ -168,7 +168,7 @@ describe('LocalAuthService', () => {
       const extended: Array<{ sessionId: string; expiresAt: Date }> = [];
       const repo: SessionRepository = {
         ...mockSessionRepository,
-        findById: async () => ({ userId, expiresAt: new Date(Date.now() + expiresInMs) }),
+        findActive: async () => ({ user, expiresAt: new Date(Date.now() + expiresInMs) }),
         extend: extendImpl ?? (async (sessionId, expiresAt) => { extended.push({ sessionId, expiresAt }); }),
       };
       const registrar = new LocalAuthService(mockSessionRepository, mockPasswordHasher, DURATION, testDb.db);

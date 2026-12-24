@@ -27,12 +27,14 @@ export function minusDays(day: string, n: number): string {
 export class GetSupplementsUseCase {
   constructor(private readonly repo: SupplementRepository) {}
   async execute(input: { userId: string; day: string; window: number }): Promise<SupplementDay[]> {
-    if (!(await this.repo.hasAny(input.userId))) {
+    let list = await this.repo.listActive(input.userId);
+    // Empty is either a first visit or a list the user emptied: only the first gets the defaults.
+    if (list.length === 0 && !(await this.repo.hasAny(input.userId))) {
       for (const [i, name] of DEFAULT_SUPPLEMENTS.entries()) {
         await this.repo.create({ id: crypto.randomUUID(), userId: input.userId, name, sortOrder: i });
       }
+      list = await this.repo.listActive(input.userId);
     }
-    const list = await this.repo.listActive(input.userId);
     const days = await this.repo.takenDays(list.map((s) => s.id), minusDays(input.day, input.window - 1), input.day);
     return list.map((supplement) => ({ supplement, days: days.get(supplement.id) ?? [] }));
   }
