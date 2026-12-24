@@ -53,3 +53,6 @@ does not open without a connection. The saved `/index.html` was also a redirect,
 - 2026-12-24: Proposed with the change, committed to `main`. Checked in Chromium against a local copy of the
   build: the home screen opened offline in 248 ms, a workout started offline, and the previous worker was replaced.
   Not checked on a phone.
+- 2026-12-24: The install asks for 8 files at a time, gives each 20 s and tries it twice. One answer that never came
+  used to leave it half done. Checked in Chromium with a local server that hangs on one file: it finished and the app
+  opened offline.

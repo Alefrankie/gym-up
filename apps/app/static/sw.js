@@ -11,19 +11,31 @@ const SHELL = '/';
 // Stored under a script's name it would break the app for good.
 const isFile = (response) => response.ok && !(response.headers.get('content-type') ?? '').includes('text/html');
 
+/** Files asked for at once: the install must not take the whole connection from the screen being used. */
+const AT_ONCE = 8;
+/** Without a limit, one answer that never comes would leave the install half done for good. */
+const FILE_TIMEOUT_MS = 20_000;
+
+async function save(cache, path) {
+  const response = (await caches.match(path)) ?? (await fetch(path, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) }));
+  if (!isFile(response)) throw new Error(`Could not save ${path}`);
+  await cache.put(path, response);
+}
+
 async function precache() {
   const cache = await caches.open(CACHE_NAME);
-  // File names carry their hash: what an earlier version already saved is copied instead of downloaded again.
-  await Promise.all(
-    PRECACHE.map(async (path) => {
-      const saved = await caches.match(path);
-      const response = saved ?? (await fetch(path));
-      if (!isFile(response)) throw new Error(`Could not save ${path}`);
-      await cache.put(path, response);
-    }),
-  );
+  // File names carry their hash: what an earlier version, or an install cut short, already saved is copied instead
+  // of downloaded again.
+  const waiting = [...PRECACHE];
+  const next = async () => {
+    for (let path = waiting.shift(); path; path = waiting.shift()) {
+      const file = path;
+      await save(cache, file).catch(() => save(cache, file));
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
   // Last, so a saved page always has its files.
-  const page = await fetch(SHELL, { cache: 'no-cache' });
+  const page = await fetch(SHELL, { cache: 'no-cache', signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   if (!page.ok) throw new Error('Could not save the app page');
   await cache.put(SHELL, page);
 }
