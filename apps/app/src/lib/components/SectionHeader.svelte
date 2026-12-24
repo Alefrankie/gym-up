@@ -30,9 +30,11 @@
 <style>
   .section-header {
     display: flex;
+    /* Only with very large text: the action goes under the title. */
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0 0.75rem;
     min-height: 40px;
     margin: 1.5rem 0 0.625rem;
   }
@@ -41,7 +43,7 @@
     margin-top: 0;
   }
   .text {
-    flex: 1;
+    flex: 1 1 5.5rem;
     min-width: 0;
     display: grid;
     gap: 0.15rem;
