@@ -108,6 +108,46 @@ describe('Outbox', () => {
     expect(await outbox.failed()).toHaveLength(0);
   });
 
+  it('a favorite the server cannot take does not hold back the workout, and waits its own turn', async () => {
+    const sent: string[] = [];
+    const outbox = new Outbox(async (c) => {
+      if (c.type === 'favorite-exercise') throw new ApiRequestError(500, 'boom');
+      sent.push(c.type);
+    }, now);
+    await outbox.enqueue({ type: 'favorite-exercise', exerciseId: 'e1', favorite: true });
+    await outbox.enqueue(upsert(W1, 'a'));
+    await outbox.enqueue(finish(W1));
+
+    expect(await outbox.drain()).toMatchObject({ sent: 2, remaining: 1, stoppedBy: 'server' });
+    expect(sent).toEqual(['upsert-set', 'finish-workout']);
+    expect(await outbox.drain()).toMatchObject({ sent: 0, remaining: 1, stoppedBy: 'backoff' });
+  });
+
+  it('never sends a later workout command past one that is waiting', async () => {
+    const tried: string[] = [];
+    const outbox = new Outbox(async (c) => {
+      tried.push(c.type);
+      if (c.type === 'upsert-set') throw new ApiRequestError(500, 'boom');
+    }, now);
+    await outbox.enqueue(upsert(W1, 'a'));
+    await outbox.enqueue(finish(W1));
+    await outbox.enqueue({ type: 'start-workout', id: W2, routineDayId: 'd1' });
+    await outbox.enqueue({ type: 'mark-supplement', supplementId: 's1', day: '2026-01-01', taken: true });
+
+    expect(await outbox.drain()).toMatchObject({ sent: 1, remaining: 3 });
+    expect(tried).toEqual(['upsert-set', 'mark-supplement']);
+  });
+
+  it('stops at once when the whole service is unavailable', async () => {
+    let calls = 0;
+    const outbox = new Outbox(async () => { calls++; throw new ApiRequestError(503, 'down'); }, now);
+    await outbox.enqueue({ type: 'favorite-exercise', exerciseId: 'e1', favorite: true });
+    await outbox.enqueue(finish(W1));
+
+    await outbox.drain();
+    expect(calls).toBe(1);
+  });
+
   it('moves a rejected command to failed and keeps draining the rest', async () => {
     const sent: string[] = [];
     const outbox = new Outbox(async (c) => {

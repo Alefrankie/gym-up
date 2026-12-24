@@ -7,6 +7,7 @@
 // Outcomes of a send attempt:
 //   ok            the command is removed
 //   network / 5xx / 408 / 429   it stays; attempts grows and the next try is delayed (exponential, max 5 min)
+//                 after a plain 500 the other lanes go on: that command is the problem, not the server
 //   401           it stays and draining stops (the user must sign in again); attempts do not grow
 //   other 4xx     the server rejected it for good: it moves to `failed` and draining continues
 //
@@ -53,7 +54,7 @@ export interface DrainResult {
   sent: number;
   failed: number;
   remaining: number;
-  /** Why draining stopped early, if it did. */
+  /** Why something is still waiting, if it is. */
   stoppedBy: 'network' | 'server' | 'auth' | 'backoff' | null;
   remaps: Remap[];
 }
@@ -69,6 +70,16 @@ function commandKey(c: Command): string | null {
   // Starring and unstarring the same exercise: only the last tap matters (DR-0041).
   if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
   return null;
+}
+
+/**
+ * Commands that must keep their order between them. All workouts share one: starting one may answer with another that a
+ * queued command still has to finish or cancel. A supplement or a favorite depends on nothing else.
+ */
+function laneOf(c: Command): string {
+  if (c.type === 'mark-supplement') return `supplement:${c.supplementId}`;
+  if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
+  return 'workouts';
 }
 
 function retargeted(c: Command, remap: Remap): Command {
@@ -208,7 +219,7 @@ export class Outbox {
     await idb.clear('failed');
   }
 
-  /** Sends pending commands in order. Only one drain runs at a time. */
+  /** Sends pending commands, in order within each lane. Only one drain runs at a time. */
   async drain(options: { force?: boolean } = {}): Promise<DrainResult> {
     const result: DrainResult = { sent: 0, failed: 0, remaining: 0, stoppedBy: null, remaps: [] };
     if (this.draining) {
@@ -216,13 +227,15 @@ export class Outbox {
       return result;
     }
     this.draining = true;
+    const waiting = new Set<string>();
     try {
       for (;;) {
-        const item = (await this.items())[0];
+        const item = (await this.items()).find((i) => !waiting.has(laneOf(i.command)));
         if (!item) break;
         if (!options.force && item.nextAttemptAt > this.now()) {
-          result.stoppedBy = 'backoff';
-          break;
+          result.stoppedBy ??= 'backoff';
+          waiting.add(laneOf(item.command));
+          continue;
         }
         this.sending = item.seq!;
         try {
@@ -248,7 +261,9 @@ export class Outbox {
               if (current) await idb.put('outbox', { ...current, attempts, nextAttemptAt: this.now() + backoffMs(attempts) });
             });
             result.stoppedBy = err instanceof NetworkError ? 'network' : 'server';
-            break;
+            if (!(err instanceof ApiRequestError && err.status === 500)) break;
+            waiting.add(laneOf(item.command));
+            continue;
           }
           // The server rejected the command (validation, ownership, unknown workout): keep it for the user.
           const status = err instanceof ApiRequestError ? err.status : 0;
