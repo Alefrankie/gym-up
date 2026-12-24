@@ -103,7 +103,7 @@ describe('Outbox', () => {
       throw new ApiRequestError(503, 'unavailable');
     }, now);
     await outbox.enqueue(finish(W1));
-    expect((await outbox.drain()).stoppedBy).toBe('network');
+    expect((await outbox.drain()).stoppedBy).toBe('server');
     expect((await outbox.items())).toHaveLength(1);
     expect(await outbox.failed()).toHaveLength(0);
   });

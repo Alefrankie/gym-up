@@ -26,14 +26,14 @@
     const timer = setTimeout(() => (syncStuck = true), 5000);
     return () => clearTimeout(timer);
   });
-  const showSync = $derived((sync.pending > 0 && (sync.offline || syncStuck)) || sync.failed.length > 0);
+  const showSync = $derived((sync.pending > 0 && (sync.offline || sync.serverDown || syncStuck)) || sync.failed.length > 0);
   // During a workout the notice says it once and leaves: it would cover the exercise's name for the whole session.
   const inWorkout = $derived(page.route.id?.startsWith('/workout/') ?? false);
   let syncSeen = $state(false);
   $effect(() => {
     if (sync.pending === 0) syncSeen = false;
   });
-  const pendingStatus = $derived(sync.offline ? t('sync.offline') : sync.syncing ? t('sync.syncing') : t('sync.pending'));
+  const pendingStatus = $derived(sync.offline ? t('sync.offline') : sync.serverDown ? t('sync.serverDown') : sync.syncing ? t('sync.syncing') : t('sync.pending'));
 
   // Screen changes cross-fade with a slight slide (reversed when going back). Only a change of route animates:
   // a query or hash change on the same screen updates in place. Skipped when the API is missing or motion is reduced.
@@ -113,7 +113,7 @@
 
 {#if showSync}
   <div class="sync-dock">
-    {#if sync.pending > 0 && (sync.offline || syncStuck) && !(inWorkout && syncSeen)}
+    {#if sync.pending > 0 && (sync.offline || sync.serverDown || syncStuck) && !(inWorkout && syncSeen)}
       <FloatingNotice
         ms={inWorkout ? 6000 : undefined}
         autoDismiss={inWorkout}

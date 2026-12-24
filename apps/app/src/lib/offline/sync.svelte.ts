@@ -16,6 +16,8 @@ class SyncState {
   syncing = $state(false);
   /** True after the last attempt failed for lack of signal. */
   offline = $state(false);
+  /** True after the server was reached but could not take the change; it will be sent again. */
+  serverDown = $state(false);
 
   readonly outbox = new Outbox(sendCommand);
   private started = false;
@@ -63,7 +65,11 @@ class SyncState {
     this.syncing = true;
     try {
       const result = await this.outbox.drain({ force });
-      this.offline = result.stoppedBy === 'network';
+      // Waiting for the next turn tells nothing new about the last attempt.
+      if (result.stoppedBy !== 'backoff') {
+        this.offline = result.stoppedBy === 'network';
+        this.serverDown = result.stoppedBy === 'server';
+      }
       for (const remap of result.remaps) {
         await remapSnapshot(remap.from, remap.to);
         this.remapListeners.forEach((l) => l(remap));

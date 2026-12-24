@@ -471,6 +471,7 @@ export const pt: Record<keyof typeof es, string> = {
   'auth.error.server': 'O servidor teve um problema. Tenta outra vez daqui a pouco.',
 
   'sync.offline': 'Sem ligação',
+  'sync.serverDown': 'O servidor não responde',
   'sync.syncing': 'A sincronizar',
   'sync.pending': 'Pendente',
   'sync.changesToSend.one': '{n} alteração por enviar',

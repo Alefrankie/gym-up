@@ -51,7 +51,7 @@ export interface DrainResult {
   failed: number;
   remaining: number;
   /** Why draining stopped early, if it did. */
-  stoppedBy: 'network' | 'auth' | 'backoff' | null;
+  stoppedBy: 'network' | 'server' | 'auth' | 'backoff' | null;
   remaps: Remap[];
 }
 
@@ -216,7 +216,7 @@ export class Outbox {
           if (retryable) {
             const attempts = item.attempts + 1;
             await idb.put('outbox', { ...item, attempts, nextAttemptAt: this.now() + backoffMs(attempts) });
-            result.stoppedBy = 'network';
+            result.stoppedBy = err instanceof NetworkError ? 'network' : 'server';
             break;
           }
           // The server rejected the command (validation, ownership, unknown workout): keep it for the user.

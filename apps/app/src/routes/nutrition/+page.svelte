@@ -169,6 +169,7 @@
     }
     try {
       await api('/nutrition/goal', { method: 'PUT', body: parsed.data, schema: calorieGoalSchema });
+      editingGoal = false;
       await invalidateCache(['/nutrition']);
       await load();
     } catch (e) {
@@ -265,7 +266,7 @@
         <div><span class="big-number">{Math.round(todayMacros.g)}</span><span class="muted">{t('nutrition.fatG')}</span></div>
       </div>
       {#if editingGoal}
-        <form class="goal" onsubmit={(e) => { void saveGoal(e); editingGoal = false; }}>
+        <form class="goal" onsubmit={saveGoal}>
           <label>{t('nutrition.dailyGoal')}<!-- svelte-ignore a11y_autofocus --><input inputmode="numeric" bind:value={goalInput} placeholder={t('nutrition.noGoalPlaceholder')} autofocus /></label>
           <button type="submit">{t('common.save')}</button>
         </form>

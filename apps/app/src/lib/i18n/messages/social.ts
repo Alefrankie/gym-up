@@ -470,6 +470,7 @@ export const es = {
   'auth.error.server': 'El servidor tuvo un problema. Inténtalo otra vez en un momento.',
 
   'sync.offline': 'Sin conexión',
+  'sync.serverDown': 'El servidor no responde',
   'sync.syncing': 'Sincronizando',
   'sync.pending': 'Pendiente',
   'sync.changesToSend.one': '{n} cambio por enviar',
@@ -952,6 +953,7 @@ export const en: Record<keyof typeof es, string> = {
   'auth.error.server': 'The server had a problem. Try again in a moment.',
 
   'sync.offline': 'Offline',
+  'sync.serverDown': 'The server isn’t responding',
   'sync.syncing': 'Syncing',
   'sync.pending': 'Pending',
   'sync.changesToSend.one': '{n} change to send',
