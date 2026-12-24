@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
@@ -92,7 +93,7 @@
   <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('more.photos')}</h1>
   <p class="privacy muted"><Icon name="key" size={16} /> {t('photos.privacy')}</p>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!photos} />{/if}
 
   <div class="actions">
     <label class="cta" class:disabled={busy}>

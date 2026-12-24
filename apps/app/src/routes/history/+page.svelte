@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, dateLocale, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
@@ -90,7 +91,7 @@
 <main>
   <h1>{t('history.title')}</h1>
   {#if stale}<p class="muted">{t('history.stale')}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!pages.length} />{/if}
   {#if !pages.length && !error}
     <Skeleton rows={7} tile={44} height={68} />
   {:else if pages.length && items.length === 0}

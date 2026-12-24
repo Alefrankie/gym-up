@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import { dayLabel, focusLabel, programLabel } from '#lib/plan-names';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
@@ -65,7 +66,7 @@
 
 <main>
   <BackLink href="/community" label={t('common.back')} onclick={() => history.back()} />
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!profile && error !== t('community.profileMissing')} />{/if}
 
   {#if !profile && !error}
     <Skeleton variant="card" rows={3} height={120} />

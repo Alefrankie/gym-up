@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
@@ -203,7 +204,7 @@
   />
 
   {#if tab === 'today'}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}<LoadError message={error} retry={!summary} />{/if}
     {#if notice}<p class="ok" role="status">{notice}</p>{/if}
 
   <!-- Logging the meal comes first; the day's totals and the goal follow. -->

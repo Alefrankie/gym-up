@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t } from '#lib/i18n';
   import { onMount } from 'svelte';
@@ -70,7 +71,7 @@
   {/if}
 
   {#if stale}<p class="muted">{t('community.stale')}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!items} />{/if}
 
   {#if !items && !error}
     <Skeleton variant="card" rows={3} height={160} />

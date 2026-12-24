@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import Select from '#lib/components/Select.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { onMount } from 'svelte';
@@ -17,15 +18,17 @@
   let loading = $state(true);
   let canManage = $state(false);
   let error = $state('');
+  let loadError = $state('');
   let notice = $state('');
 
   async function refresh() {
+    loadError = '';
     try {
       await session.require();
       const result = await api('/feedback', { schema: feedbackListSchema });
       items = result.items; canManage = result.canManage;
     } catch (e) {
-      error = e instanceof NetworkError ? t('feedback.needsConnection') : t('feedback.loadError');
+      loadError = e instanceof NetworkError ? t('feedback.needsConnection') : t('feedback.loadError');
     } finally { loading = false; }
   }
   onMount(() => { void refresh(); });
@@ -87,12 +90,13 @@
   <section class="board" aria-label={t('feedback.title')}>
     <div class="filters" role="group" aria-label={t('feedback.filters')}>
       {#each ['pending', 'resolved', 'all'] as const as v (v)}
-        <button type="button" class="chip" class:on={view === v} aria-pressed={view === v} onclick={() => (view = v)}>{t(`feedback.view.${v}`)}{#if !loading}{' '}<span class="n">{count(v)}</span>{/if}</button>
+        <button type="button" class="chip" class:on={view === v} aria-pressed={view === v} onclick={() => (view = v)}>{t(`feedback.view.${v}`)}{#if !loading && !loadError}{' '}<span class="n">{count(v)}</span>{/if}</button>
       {/each}
       <div class="cat"><Select bind:value={categoryFilter} label={t('feedback.category')} options={[{ value: 'all', label: t('feedback.allCategories') }, { value: 'idea', label: t('feedback.idea') }, { value: 'bug', label: t('feedback.bug') }, { value: 'other', label: t('feedback.other') }]} /></div>
     </div>
     {#if items.some((i) => i.canDelete)}<p class="muted hint">{t('feedback.swipeHint')}</p>{/if}
     {#if loading}<Skeleton variant="card" rows={3} height={96} label={t('feedback.loading')} />
+    {:else if loadError}<LoadError message={loadError} retry={!items.length} onretry={refresh} />
     {:else if shown.length === 0}<p class="muted empty">{items.length ? t('feedback.emptyFilter') : t('feedback.empty')}</p>
     {:else}
       <SortableRows items={shown} key={(i) => i.id} reorderable={false} onreorder={() => {}} onremove={remove} removeConfirm={(i) => ({ message: t('feedback.deleteConfirm', { title: i.title }), confirmLabel: t('common.delete') })} canRemove={(i) => i.canDelete}>

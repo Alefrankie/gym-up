@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import { withNamedDays } from '#lib/weekday-routine';
   import { dayLabel, focusLabel, programAbout, programLabel, programNameToSave } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
@@ -165,7 +166,7 @@
 
 <main>
   <BackLink href="/programs" label={t('nav.train')} />
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!program && error !== t('programs.notFound')} />{/if}
   {#if !program && !error}
     <Skeleton rows={5} tile={44} height={68} />
   {:else if program}

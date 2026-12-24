@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -202,7 +203,7 @@
 {#if error}
   <main>
     <BackLink href="/nutrition?tab=recetas" label={t('recipes.tab.recipes')} />
-    <p class="error" role="alert">{error}</p>
+    <LoadError message={error} retry={error !== t('recipes.notFound')} />
   </main>
 {:else if !recipe}
   <main>

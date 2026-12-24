@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import { bigVolume } from '#lib/weight';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import StatTile from '#lib/components/StatTile.svelte';
@@ -414,10 +415,10 @@
   {/if}
 
   {#if stale}<p class="muted">{t('common.offline')}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!today} />{/if}
 
   <!-- Tablero (DR-0037): today's training leads in the large tile; the week and its volume follow as tiles. -->
-  <section class="today-tile" aria-label={t('common.today')}>
+  <section class="today-tile" class:failed={!!error && !today} aria-label={t('common.today')}>
   <ActiveWorkoutCard oncancelled={() => location.reload()} />
   {#if !live && serverLive}
     <!-- Started on another device: this one has no local copy, but the server knows it is under way. -->
@@ -733,6 +734,10 @@
     display: none;
   }
   /* The reserved height is for the routine card while it loads; a finished day is only as tall as its content. */
+  /* Nothing is on its way: the error above says so. */
+  .today-tile.failed:empty {
+    display: none;
+  }
   .today-tile:has(.done-card) {
     min-height: 0;
   }

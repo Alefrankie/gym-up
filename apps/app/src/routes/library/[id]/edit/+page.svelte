@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t } from '#lib/i18n';
@@ -65,7 +66,7 @@
   {#if exercise}
     <ExerciseForm initial={exercise} {busy} {error} submitLabel={t('common.saveChanges')} onsubmit={submit} />
   {:else if error}
-    <p class="error" role="alert">{error}</p>
+    <LoadError message={error} retry={error !== t('exercise.onlyOwn')} />
   {:else}
     <Skeleton variant="card" rows={4} height={56} />
   {/if}

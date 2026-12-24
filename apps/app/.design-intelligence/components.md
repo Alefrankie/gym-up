@@ -30,6 +30,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Acción principal fija | `ActionBar` / `SaveBar` | Ancho completo, reserva espacio, `dock` sobre AppNav. |
 | Cabecera de sección | `SectionHeader` | Título, subtítulo y acción. |
 | Pantalla sin datos todavía | `FirstStep` | Icono, qué saldrá aquí y un solo paso; sin botón si ese paso ya está en pantalla. |
+| Fallo al cargar | `LoadError` | Con `retry` (la pantalla no tiene nada que mostrar): tarjeta con el motivo y «Reintentar», y reintenta sola al volver la conexión. Sin `retry`: una línea. |
 | Botón redondo («+») | `IconButton` | `label` obligatorio. `pressed` para conmutadores (estrella de favorito): `aria-pressed` e icono relleno. |
 | Selector segmentado | `Segmented` | Botones, pestañas o radios. |
 | Lista desplegable | `Dropdown` | La única lista flotante (desplegables A): anclada a su disparador, en la capa superior (`popover`), abre abajo si cabe y si no arriba, se ajusta al viewport (8px + safe area) con scroll interno; filas de 48px, la elegida en `--surface-hi` con texto de acento y check, `sub`/`badge` o `lead` opcionales; flechas/Home/End/Enter/Escape y vuelta del foco. La usan `Select`, `SetTypeCell` (tipo de serie) y "Añadir serie" del ejercicio en curso. Nunca un popover propio. |

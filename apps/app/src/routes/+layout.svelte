@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { screenAttempt } from '#lib/reload-screen';
   import '../app.css';
   import { onMount } from 'svelte';
   import { navigating, page } from '$app/state';
@@ -97,7 +98,7 @@
 <!-- Immediate feedback for any screen change: a thin accent bar while the next screen loads. -->
 {#if navigating.to}<div class="nav-progress" role="progressbar" aria-label={t('common.loading')} aria-busy="true"></div>{/if}
 
-{@render children()}
+{#key $screenAttempt}{@render children()}{/key}
 
 {#if nudge.text}
   <FloatingNotice

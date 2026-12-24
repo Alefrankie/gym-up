@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import { programLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
@@ -67,7 +68,7 @@
     <IconButton label={t('programs.new')} onclick={() => (creating = true)} />
   </header>
   {#if stale}<p class="muted">{t('programs.stale')}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!data} />{/if}
 
   <label class="search">
     <Icon name="search" size={18} />

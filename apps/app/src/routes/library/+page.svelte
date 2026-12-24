@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
@@ -35,6 +36,7 @@
       const res = await cachedGet('/exercises', libraryExerciseListResponseSchema, { onCached: (c) => ((items = c.data.items), (loaded = true)) });
       // The saved copy is usually the same: drawing the whole list again would only cost time.
       if (JSON.stringify(res.data.items) !== JSON.stringify(items)) items = res.data.items;
+      loaded = true;
       stale = res.stale;
     } catch (e) {
       error =
@@ -44,7 +46,6 @@
             ? e.message
             : t('library.loadError');
     }
-    loaded = true;
   });
 
   const visible = $derived(
@@ -68,7 +69,7 @@
   <BackLink href="/programs" label={t('nav.train')} />
   <h1>{t('library.title')}</h1>
   {#if stale}<p class="muted">{t('library.stale')}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!loaded} />{/if}
 
   <ExerciseFilters bind:filter />
 
@@ -77,7 +78,9 @@
     <button type="button" class="chip" class:on={mineOnly} aria-pressed={mineOnly} onclick={() => (mineOnly = !mineOnly)}>{t('library.mineOnly')}</button>
   </div>
 
-  {#if !loaded}
+  {#if !loaded && error}
+    <!-- The reason and the way to try again are above. Nothing is known about the list: it is not "no match". -->
+  {:else if !loaded}
     <Skeleton rows={8} tile={64} height={88} />
   {:else if visible.length === 0}
     <section class="card empty">

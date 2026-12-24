@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
@@ -131,7 +132,7 @@
       </p>
     {/if}
   </header>
-  {#if error || $creatineReminderError}<p class="error" role="alert">{error ?? t('supplements.reminderError')}</p>{/if}
+  {#if error || $creatineReminderError}<LoadError message={error ?? t('supplements.reminderError')} retry={!!error && !list} />{/if}
 
   {#if list}
     <ul class="items">

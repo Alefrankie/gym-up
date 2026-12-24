@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
@@ -70,7 +71,7 @@
       />
     {/if}
   </div>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!exercise && error !== t('exercise.notFound')} />{/if}
   {#if exercise}
     {#if exercise.isArchived}<p class="muted">{t('exercise.archived')}</p>{/if}
 

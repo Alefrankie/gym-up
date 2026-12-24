@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
   import StatTile from '#lib/components/StatTile.svelte';
@@ -192,7 +193,7 @@
 <main>
   <h1>{t('nav.progress')}</h1>
   {#if stale}<p class="muted">{t('progress.stale')}</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!streak} />{/if}
 
   {#if streak}
     {#if fresh}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
@@ -45,11 +46,13 @@
   let seq = 0;
   async function load() {
     const mine = ++seq;
+    let saved = false;
     error = null;
     try {
       const res = await cachedGet(path(), recipePageSchema, {
         onCached: (c) => {
           if (mine !== seq) return;
+          saved = true;
           items = c.data.items;
           next = c.data.nextCursor;
         },
@@ -60,7 +63,7 @@
       stale = res.stale;
     } catch (e) {
       if (mine !== seq) return;
-      items = [];
+      if (!saved) items = null; // unknown, not "no recipes"
       error = message(e);
     }
   }
@@ -124,7 +127,7 @@
 </div>
 
 {#if stale}<p class="muted stale">{t('common.offline')}</p>{/if}
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if error}<LoadError message={error} retry={!items} onretry={load} />{/if}
 
 {#if !items && !error}
   <Skeleton variant="card" rows={4} height={120} />

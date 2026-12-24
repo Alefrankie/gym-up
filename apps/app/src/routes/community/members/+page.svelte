@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
@@ -32,7 +33,7 @@
 <main>
   <BackLink href="/community" label={t('common.back')} onclick={() => history.back()} />
   <h1>{t('community.members')}</h1>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!members} />{/if}
   {#if !members && !error}
     <Skeleton rows={8} tile={44} height={60} />
   {:else if members}

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './client';
+import { t } from '#lib/i18n';
 import { onSessionExpired, tokenStore } from './token';
 
 const store = new Map<string, string>();
@@ -58,6 +59,12 @@ describe('api() on 401', () => {
     await expect(api('/workouts/today')).rejects.toBeInstanceOf(ApiRequestError);
     expect(tokenStore.get()).toBe('new');
     expect(expired).toBe(0);
+  });
+
+  it('never passes on the server’s own words for a crash', async () => {
+    vi.stubGlobal('fetch', reply(500, { statusCode: 500, message: 'Internal server error' }));
+    const error = await api('/programs').catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 500, message: t('auth.error.server') });
   });
 
   it('passes the error code and field through', async () => {

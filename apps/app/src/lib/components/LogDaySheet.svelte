@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
@@ -24,7 +25,8 @@
   let error = $state<string | null>(null);
   let busy = $state<string | null>(null);
 
-  onMount(async () => {
+  async function load() {
+    error = null;
     try {
       const list = (await cachedGet('/programs', programListResponseSchema)).data;
       if (!list.activeProgramId) {
@@ -35,7 +37,8 @@
     } catch {
       error = t('logDay.loadError');
     }
-  });
+  }
+  onMount(load);
 
   async function pick(routineId: string, name: string) {
     busy = routineId;
@@ -58,7 +61,7 @@
 
 <Sheet title={day === localDay() ? t('logDay.titleToday') : t('logDay.title', { day: longDate(new Date(`${day}T12:00:00`)) })} {onclose}>
   <p class="muted hint">{day === localDay() ? t('logDay.hintToday') : t('logDay.hint')}</p>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!program && error !== t('logDay.noProgram')} onretry={load} />{/if}
   {#if program}
     <ul class="routines">
       {#each program.routines.filter((r) => r.exercises.length) as r (r.id)}

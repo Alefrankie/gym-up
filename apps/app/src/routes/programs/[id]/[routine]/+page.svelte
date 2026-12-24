@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadError from '#lib/components/LoadError.svelte';
   import { withNamedDays } from '#lib/weekday-routine';
   import { dayLabel, dayNameToSave, focusLabel, programLabel, renamedForDay } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
@@ -284,7 +285,7 @@
 
 <main>
   <BackLink href={`/programs/${programId}`} label={detail ? programLabel(detail.name) : t('routine.program')} />
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<LoadError message={error} retry={!detail && error !== t('programs.notFound')} />{/if}
   {#if !detail && !error}
     <Skeleton rows={6} tile={64} height={88} />
   {:else if detail}
