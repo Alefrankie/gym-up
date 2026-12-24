@@ -10,6 +10,7 @@
 //
 // Per ADR-006: weights are returned in KG. Display conversion at the UI layer.
 
+import type { RecordCandidate } from '../personal-records';
 import type { CalendarDay, Streak } from '../progress.types';
 
 /**
@@ -37,6 +38,12 @@ export abstract class ProgressRepository {
     exerciseId: string,
     since: Date | null,
   ): Promise<RawEntry[]>;
+
+  /**
+   * Every distinct weight and reps the user has done per exercise in completed
+   * workouts, warm-ups aside, with the first day of each (DR-0020).
+   */
+  abstract getRecordCandidates(userId: string): Promise<RecordCandidate[]>;
 
   /**
    * Fetch `days` calendar days (most recent), each annotated with

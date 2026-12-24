@@ -5,6 +5,7 @@ import { FreezeStreakUseCase } from '@/lib/contexts/progress/application/freeze-
 import { GetCalendarDataUseCase } from '@/lib/contexts/progress/application/get-calendar-data.use-case';
 import { GetExerciseHistoryUseCase } from '@/lib/contexts/progress/application/get-exercise-history.use-case';
 import { GetExerciseListUseCase } from '@/lib/contexts/progress/application/get-exercise-list.use-case';
+import { GetPersonalRecordsUseCase } from '@/lib/contexts/progress/application/get-personal-records.use-case';
 import { ExerciseQueryRepository } from '@/lib/contexts/progress/domain/ports/ExerciseQueryRepository';
 import { ProgressRepository } from '@/lib/contexts/progress/domain/ports/ProgressRepository';
 import { SqliteExerciseQueryRepository } from '@/lib/contexts/progress/infrastructure/sqlite/sqlite-exercise-query.repository';
@@ -21,6 +22,7 @@ import { ProgressController } from './progress.controller';
     { provide: GetExerciseHistoryUseCase, useFactory: (r: ProgressRepository) => new GetExerciseHistoryUseCase(r), inject: [ProgressRepository] },
     { provide: CalculateStreakUseCase, useFactory: (r: ProgressRepository) => new CalculateStreakUseCase(r), inject: [ProgressRepository] },
     { provide: FreezeStreakUseCase, useFactory: (r: ProgressRepository) => new FreezeStreakUseCase(r), inject: [ProgressRepository] },
+    { provide: GetPersonalRecordsUseCase, useFactory: (r: ProgressRepository) => new GetPersonalRecordsUseCase(r), inject: [ProgressRepository] },
     { provide: GetCalendarDataUseCase, useFactory: (r: ProgressRepository) => new GetCalendarDataUseCase(r), inject: [ProgressRepository] },
   ],
   exports: [CalculateStreakUseCase],

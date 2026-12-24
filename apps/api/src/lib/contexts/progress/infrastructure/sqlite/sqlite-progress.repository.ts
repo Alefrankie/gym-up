@@ -9,9 +9,10 @@
 // Per golden-rules (Cross-Context Isolation): reads from the same tables
 // as workout-tracking but does NOT import any workout-tracking repository.
 
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, min, ne } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
-import { profiles, routineDays, routineDayWeekdays, streakFreezes, workoutEntries, workouts } from '@db/schema';
+import { exercises, profiles, routineDays, routineDayWeekdays, streakFreezes, workoutEntries, workouts } from '@db/schema';
+import type { RecordCandidate } from '../../domain/personal-records';
 import type { CalendarDay, Streak } from '../../domain/progress.types';
 import {
   type ProgressRepository,
@@ -46,6 +47,33 @@ export class SqliteProgressRepository implements ProgressRepository {
       )
       .orderBy(asc(workouts.workoutDate));
     return rows;
+  }
+
+  async getRecordCandidates(userId: string): Promise<RecordCandidate[]> {
+    const rows = await this.db
+      .select({
+        exerciseId: exercises.id,
+        name: exercises.name,
+        muscleGroup: exercises.muscleGroup,
+        equipment: exercises.equipment,
+        weight: workoutEntries.weight,
+        reps: workoutEntries.reps,
+        repsRight: workoutEntries.repsRight,
+        firstDone: min(workouts.workoutDate),
+      })
+      .from(workoutEntries)
+      .innerJoin(workouts, eq(workouts.id, workoutEntries.workoutId))
+      .innerJoin(exercises, eq(exercises.id, workoutEntries.exerciseId))
+      .where(
+        and(
+          eq(workouts.userId, userId),
+          eq(workouts.status, 'completed'),
+          eq(workoutEntries.completed, true),
+          ne(workoutEntries.setType, 'warmup'),
+        ),
+      )
+      .groupBy(exercises.id, workoutEntries.weight, workoutEntries.reps, workoutEntries.repsRight);
+    return rows.flatMap((r) => (r.firstDone ? [{ ...r, firstDone: r.firstDone }] : []));
   }
 
   async getCalendarData(userId: string, days: number): Promise<CalendarDay[]> {

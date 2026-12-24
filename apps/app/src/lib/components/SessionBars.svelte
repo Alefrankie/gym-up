@@ -50,7 +50,7 @@
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.875rem), 1fr));
     gap: 0.5rem;
     margin: 0.5rem 0 0.75rem;
   }

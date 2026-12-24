@@ -4,6 +4,7 @@ import {
   type CalendarDayDto,
   type ChartPointDto,
   type ExerciseDto,
+  type PersonalRecordDto,
   type StreakDto,
 } from '@gym-up/contracts';
 import type { User } from '@/lib/contexts/auth/auth.types';
@@ -12,6 +13,7 @@ import { FreezeStreakUseCase, StreakFreezeNotAllowedError } from '@/lib/contexts
 import { GetCalendarDataUseCase } from '@/lib/contexts/progress/application/get-calendar-data.use-case';
 import { GetExerciseHistoryUseCase } from '@/lib/contexts/progress/application/get-exercise-history.use-case';
 import { GetExerciseListUseCase } from '@/lib/contexts/progress/application/get-exercise-list.use-case';
+import { GetPersonalRecordsUseCase } from '@/lib/contexts/progress/application/get-personal-records.use-case';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 
@@ -24,6 +26,7 @@ export class ProgressController {
     @Inject(CalculateStreakUseCase) private readonly streak: CalculateStreakUseCase,
     @Inject(GetCalendarDataUseCase) private readonly calendar: GetCalendarDataUseCase,
     @Inject(FreezeStreakUseCase) private readonly freeze: FreezeStreakUseCase,
+    @Inject(GetPersonalRecordsUseCase) private readonly personalRecords: GetPersonalRecordsUseCase,
   ) {}
 
   /** Exercises the user has logged at least once. */
@@ -40,6 +43,12 @@ export class ProgressController {
     @Query('range', new ZodValidationPipe(dateRangeSchema.default('30d'))) range: '7d' | '30d' | 'all',
   ): Promise<ChartPointDto[]> {
     return this.history.execute({ userId: user.id, exerciseId, range });
+  }
+
+  /** The best set of each exercise, most recent record first (DR-0020). */
+  @Get('records')
+  async records(@CurrentUser() user: User): Promise<PersonalRecordDto[]> {
+    return this.personalRecords.execute({ userId: user.id });
   }
 
   @Get('streak')

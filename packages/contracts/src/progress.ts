@@ -21,6 +21,25 @@ export const chartPointSchema = z.object({
 });
 export type ChartPointDto = z.infer<typeof chartPointSchema>;
 
+/** The best set of an exercise (DR-0020): the heaviest, or the one with most reps when it was done without weight. */
+export const personalRecordSchema = z.object({
+  exerciseId: z.string(),
+  name: z.string(),
+  muscleGroup: z.string(),
+  equipment: z.string().nullable(),
+  /** kg; 0 for a set done without added weight. */
+  weight: z.number(),
+  reps: z.number().int(),
+  /** First day it was reached, YYYY-MM-DD (UTC). */
+  date: z.string(),
+  /** Best estimated one-rep max, kg (Epley, sets of 12 reps or fewer). */
+  e1rm: z.number().nullable(),
+  /** It beat an earlier mark; false the first day an exercise is done, when everything would be a record. */
+  improved: z.boolean(),
+});
+export type PersonalRecordDto = z.infer<typeof personalRecordSchema>;
+export const personalRecordsResponseSchema = z.array(personalRecordSchema);
+
 export const streakSchema = z.object({
   /** Consecutive days with a workout, ending today (or yesterday if none today). */
   current: z.number().int(),

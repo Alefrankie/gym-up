@@ -2,6 +2,7 @@
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
   import StatTile from '#lib/components/StatTile.svelte';
+  import RecordsList from '#lib/components/RecordsList.svelte';
   import SessionBars from '#lib/components/SessionBars.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
@@ -15,11 +16,13 @@
     calendarResponseSchema,
     exerciseHistoryResponseSchema,
     exerciseListResponseSchema,
+    personalRecordsResponseSchema,
     streakSchema,
     type CalendarDayDto,
     type ChartPointDto,
     type DateRange,
     type ExerciseDto,
+    type PersonalRecordDto,
     type StreakDto,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
@@ -109,6 +112,7 @@
     if (heat && weeks.length) heat.scrollLeft = heat.scrollWidth;
   });
   let exercises = $state<ExerciseDto[]>([]);
+  let records = $state<PersonalRecordDto[]>([]);
   const requestedExercise = $derived(page.params.exercise);
   let historyReady = $state(false);
   let exerciseId = $state('');
@@ -167,6 +171,10 @@
       }
       return;
     }
+    // On its own: without its answer the rest of the screen is still useful.
+    cachedGet('/progress/records', personalRecordsResponseSchema, { onCached: (r) => (records = r.data) })
+      .then((r) => (records = r.data))
+      .catch(() => {});
     try {
       const [s, c, x] = await Promise.all([
         cachedGet('/progress/streak', streakSchema, { onCached: (c) => (streak = c.data) }),
@@ -243,6 +251,7 @@
       />
     </section>
 
+    {#if records.length}<RecordsList {records} />{/if}
   {/if}
 
   {#if requestedExercise ? historyReady : streak}

@@ -52,6 +52,7 @@
 <style>
   .seg {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 2px;
     border-radius: var(--radius-sm);

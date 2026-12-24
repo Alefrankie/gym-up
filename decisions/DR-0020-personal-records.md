@@ -18,7 +18,9 @@ superseded_by: null
 conflicts_with: []
 
 links:
-  code: []
+  code:
+    - "apps/api/src/lib/contexts/progress/domain/personal-records.ts"
+    - "apps/app/src/lib/components/RecordsList.svelte"
   issues:
     - "docs/stories/phase-2/readme.md"
   prs: []
@@ -112,3 +114,4 @@ Records are derived from `workout_entries`. There is no `personal_records` table
 - 2026-11-04 migrated to DDE from docs/architecture/decisions/020-personal-records.md; status mapped to the code as of today: accepted. Tier computed from reversibility x scope (+ risk overrides). Deciders inferred from repo ownership.
 - 2026-11-04 T1: no validation.criteria required.
 - 2026-11-04 note: Rules give T0 (easy x local); kept as T1. Not built on 2026-11-04 (no PR/e1RM code found).
+- 2026-12-24 partly built: `heaviest_weight` and `best_1rm` per exercise (`GET /progress/records`, "Your records" on Progress). An exercise done without added weight lists its most reps instead. The other record types, the rep table and the shared `detectPrs` are not built, so the status stays accepted.

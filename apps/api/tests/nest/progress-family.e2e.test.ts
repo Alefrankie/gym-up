@@ -26,6 +26,7 @@ import {
   communityWorkoutSchema,
   likeStateSchema,
   sessionResponseSchema,
+  personalRecordsResponseSchema,
   streakSchema,
 } from '@gym-up/contracts';
 
@@ -91,7 +92,7 @@ afterAll(async () => {
 
 describe('progress', () => {
   it('requires authentication', async () => {
-    for (const path of ['/progress/streak', '/progress/calendar', '/progress/exercises']) {
+    for (const path of ['/progress/streak', '/progress/calendar', '/progress/exercises', '/progress/records']) {
       expect((await http('GET', path)).status).toBe(401);
     }
   });
@@ -125,6 +126,11 @@ describe('progress', () => {
     expect(history).toHaveLength(1);
     expect(history[0]).toMatchObject({ weight: 70, volume: 10 * 60 + 8 * 70 });
 
+    const records = personalRecordsResponseSchema.parse((await http('GET', '/progress/records', { token })).json);
+    expect(records).toMatchObject([{ exerciseId: exercise.id, weight: 70, reps: 8, date: history[0]!.date }]);
+    // 8 × 70 kg estimates more than 10 × 60 kg.
+    expect(records[0]!.e1rm).toBeCloseTo(70 * (1 + 8 / 30));
+
     // The default range is 30 days, and an unknown range is rejected by the shared contract.
     expect((await http('GET', `/progress/exercises/${exercise.id}/history`, { token })).status).toBe(200);
     expect((await http('GET', `/progress/exercises/${exercise.id}/history?range=1y`, { token })).status).toBe(400);
@@ -141,6 +147,7 @@ describe('progress', () => {
       (await http('GET', `/progress/exercises/${a.exercise.id}/history?range=all`, { token: b.token })).json,
     );
     expect(history).toEqual([]);
+    expect((await http('GET', '/progress/records', { token: b.token })).json).toEqual([]);
   });
 });
 
