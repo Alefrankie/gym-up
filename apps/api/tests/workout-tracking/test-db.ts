@@ -30,6 +30,11 @@ const DDL = readdirSync(MIGRATIONS_DIR)
   .map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf8'))
   .join(';\n');
 
+/** SQLite here takes thousands of parameters; D1 refuses a statement with more than 100, so the tests do too. */
+function assertFitsD1(query: string, params: unknown[]) {
+  if (params.length > 100) throw new Error(`D1 would refuse ${params.length} parameters: ${query.slice(0, 80)}`);
+}
+
 /**
  * Create a fresh in-memory SQLite + Drizzle client with the full migrated schema.
  * Caller must `close()` to free the handle (Vitest `afterAll`).
@@ -38,7 +43,7 @@ export function createTestDb(): TestDbHandle {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(DDL);
-  const db = drizzle(sqlite, { schema }) as TestDb;
+  const db = drizzle(sqlite, { schema, logger: { logQuery: assertFitsD1 } }) as TestDb;
   return {
     db,
     sqlite,

@@ -28,6 +28,7 @@ import {
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { workoutEntries, workouts } from '@db/schema';
 import type { Db } from '@/lib/db/client';
+import { writeTogether } from '@/lib/db/write';
 import type { User } from '@/lib/contexts/auth/auth.types';
 import { DB } from '../tokens';
 import { DiscardWorkoutUseCase } from '@/lib/contexts/workout-tracking/application/discard-workout.use-case';
@@ -238,12 +239,16 @@ export class WorkoutsController {
     const sameExercise = and(eq(workoutEntries.workoutId, id), eq(workoutEntries.exerciseId, exerciseId));
     if (drop !== null) {
       const sameSet = and(sameExercise, eq(workoutEntries.setNumber, setNumber));
-      await this.db.delete(workoutEntries).where(and(sameSet, eq(workoutEntries.dropIndex, drop)));
-      await this.db.update(workoutEntries).set({ dropIndex: sql`${workoutEntries.dropIndex} - 1` }).where(and(sameSet, gt(workoutEntries.dropIndex, drop)));
+      await writeTogether(this.db, [
+        this.db.delete(workoutEntries).where(and(sameSet, eq(workoutEntries.dropIndex, drop))),
+        this.db.update(workoutEntries).set({ dropIndex: sql`${workoutEntries.dropIndex} - 1` }).where(and(sameSet, gt(workoutEntries.dropIndex, drop))),
+      ]);
       return;
     }
-    await this.db.delete(workoutEntries).where(and(sameExercise, eq(workoutEntries.setNumber, setNumber)));
-    await this.db.update(workoutEntries).set({ setNumber: sql`${workoutEntries.setNumber} - 1` }).where(and(sameExercise, gt(workoutEntries.setNumber, setNumber)));
+    await writeTogether(this.db, [
+      this.db.delete(workoutEntries).where(and(sameExercise, eq(workoutEntries.setNumber, setNumber))),
+      this.db.update(workoutEntries).set({ setNumber: sql`${workoutEntries.setNumber} - 1` }).where(and(sameExercise, gt(workoutEntries.setNumber, setNumber))),
+    ]);
   }
 
   @Post(':id/complete')

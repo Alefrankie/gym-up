@@ -8,6 +8,7 @@
 
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql, like as sqlLike, type SQL } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
+import { writeTogether } from '@/lib/db/write';
 import {
   profiles,
   recipeIngredients,
@@ -289,23 +290,23 @@ export class SqliteRecipeRepository implements RecipeRepository {
       const existingAuthor = await this.findAuthorId(input.id);
       if (existingAuthor !== input.authorId) return 'taken';
       // A replay by the same author: rewriting the children repairs an earlier attempt that failed halfway.
-      await this.replaceChildren(input.id, input);
+      await writeTogether(this.db, this.childWrites(input.id, input));
       return 'replayed';
     }
-    await this.replaceChildren(input.id, input);
+    await writeTogether(this.db, this.childWrites(input.id, input));
     return 'created';
   }
 
   /**
-   * D1 has no interactive transactions, so the edit is a sequence of idempotent statements: children are
-   * dropped and written again, and a retry of the same PUT converges to the same state (ADR-025).
+   * The children are dropped and written again together with the recipe itself, so a failed edit leaves the
+   * recipe as it was, and a retry of the same PUT converges to the same state (ADR-025).
    */
   async update(
     recipeId: string,
     input: Omit<RecipeDraftRecord, 'id' | 'authorId'>,
     at: number,
   ): Promise<void> {
-    await this.db
+    const recipe = this.db
       .update(recipes)
       .set({
         title: input.title,
@@ -318,19 +319,17 @@ export class SqliteRecipeRepository implements RecipeRepository {
         updatedAt: new Date(at),
       })
       .where(eq(recipes.id, recipeId));
-    await this.replaceChildren(recipeId, input);
+    await writeTogether(this.db, [recipe, ...this.childWrites(recipeId, input)]);
   }
 
-  private async replaceChildren(
-    recipeId: string,
-    input: Pick<RecipeDraftRecord, 'ingredients' | 'steps'>,
-  ): Promise<void> {
-    // Substitutes go with their ingredient through ON DELETE CASCADE.
-    await this.db.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, recipeId));
-    await this.db.delete(recipeSteps).where(eq(recipeSteps.recipeId, recipeId));
-    if (input.ingredients.length > 0) {
-      await this.db.insert(recipeIngredients).values(
-        input.ingredients.map((ing, i) => ({
+  /** One statement per row: a long recipe in a single insert goes over D1's 100 parameters. */
+  private childWrites(recipeId: string, input: Pick<RecipeDraftRecord, 'ingredients' | 'steps'>) {
+    return [
+      // Substitutes go with their ingredient through ON DELETE CASCADE.
+      this.db.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, recipeId)),
+      this.db.delete(recipeSteps).where(eq(recipeSteps.recipeId, recipeId)),
+      ...input.ingredients.flatMap((ing, i) => [
+        this.db.insert(recipeIngredients).values({
           id: ing.id,
           recipeId,
           position: i + 1,
@@ -338,31 +337,23 @@ export class SqliteRecipeRepository implements RecipeRepository {
           unit: ing.unit,
           name: ing.name,
           optional: ing.optional,
-        })),
-      );
-      const substitutes = input.ingredients.flatMap((ing) =>
-        ing.substitutes.map((sub, j) => ({
-          id: sub.id,
-          ingredientId: ing.id,
-          position: j + 1,
-          name: sub.name,
-          quantity: sub.quantity,
-          unit: sub.unit,
-          note: sub.note,
-        })),
-      );
-      if (substitutes.length > 0) await this.db.insert(recipeSubstitutes).values(substitutes);
-    }
-    if (input.steps.length > 0) {
-      await this.db.insert(recipeSteps).values(
-        input.steps.map((step) => ({
-          recipeId,
-          position: step.order,
-          text: step.text,
-          minutes: step.minutes,
-        })),
-      );
-    }
+        }),
+        ...ing.substitutes.map((sub, j) =>
+          this.db.insert(recipeSubstitutes).values({
+            id: sub.id,
+            ingredientId: ing.id,
+            position: j + 1,
+            name: sub.name,
+            quantity: sub.quantity,
+            unit: sub.unit,
+            note: sub.note,
+          }),
+        ),
+      ]),
+      ...input.steps.map((step) =>
+        this.db.insert(recipeSteps).values({ recipeId, position: step.order, text: step.text, minutes: step.minutes }),
+      ),
+    ];
   }
 
   async like(recipeId: string, userId: string, at: number): Promise<void> {

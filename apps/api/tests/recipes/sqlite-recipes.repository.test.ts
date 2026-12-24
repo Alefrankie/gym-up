@@ -99,6 +99,37 @@ describe('SqliteRecipeRepository.create', () => {
     expect(saved?.steps.map((s) => s.order)).toEqual([1, 2]);
   });
 
+  const long = () => ({
+    ingredients: Array.from({ length: 60 }, (_, i) => ({
+      id: crypto.randomUUID(), quantity: 1, unit: 'g', name: `Ingrediente ${i + 1}`, optional: false,
+      substitutes: [{ id: crypto.randomUUID(), name: 'Otro', quantity: null, unit: null, note: null }],
+    })),
+    steps: Array.from({ length: 50 }, (_, i) => ({ order: i + 1, text: `Paso ${i + 1}`, minutes: 1 })),
+  });
+
+  it('saves the longest recipe the form allows, new or edited', async () => {
+    await repo.create(draft(long()), 1_000);
+    let saved = await repo.findDetail(authorId, RECIPE_ID);
+    expect([saved?.ingredients.length, saved?.steps.length]).toEqual([60, 50]);
+
+    await repo.update(RECIPE_ID, draft(long()), 2_000);
+    saved = await repo.findDetail(authorId, RECIPE_ID);
+    expect([saved?.ingredients.length, saved?.steps.length]).toEqual([60, 50]);
+    expect(saved?.ingredients[59]?.name).toBe('Ingrediente 60');
+  });
+
+  it('keeps the recipe whole when an edit fails halfway', async () => {
+    await repo.create(draft(), 1_000);
+    const step = { order: 1, text: 'Repetido', minutes: null };
+
+    await expect(repo.update(RECIPE_ID, draft({ title: 'A medias', steps: [step, step] }), 2_000)).rejects.toThrow();
+
+    const saved = await repo.findDetail(authorId, RECIPE_ID);
+    expect(saved?.title).toBe('Pollo al limón con arroz');
+    expect(saved?.ingredients.map((i) => i.name)).toEqual(['Pechuga de pollo']);
+    expect(saved?.steps).toHaveLength(1);
+  });
+
   it('leaves the recipe untouched when the id belongs to another member', async () => {
     await repo.create(draft(), 1_000);
 

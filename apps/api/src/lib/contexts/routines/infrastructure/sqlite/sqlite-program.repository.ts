@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
+import { isOneOf, writeTogether } from '@/lib/db/write';
 import {
   exercises,
   profiles,
@@ -20,6 +21,12 @@ import {
   type ProgramStats,
   type ProgramTree,
 } from '../../domain/program.repository';
+
+/** Drizzle may wrap the database error: the reason is then in `cause`. */
+function isForeignKeyError(err: unknown): boolean {
+  for (let e = err; e instanceof Error; e = e.cause) if (/FOREIGN KEY/i.test(e.message)) return true;
+  return false;
+}
 
 export class SqliteProgramRepository implements ProgramRepository {
   constructor(private readonly db: Db) {}
@@ -130,7 +137,7 @@ export class SqliteProgramRepository implements ProgramRepository {
     const rows = await this.db
       .select({ id: exercises.id })
       .from(exercises)
-      .where(and(inArray(exercises.id, [...new Set(ids)]), eq(exercises.isArchived, false)));
+      .where(and(isOneOf(exercises.id, [...new Set(ids)]), eq(exercises.isArchived, false)));
     return new Set(rows.map((r) => r.id));
   }
 
@@ -166,48 +173,37 @@ export class SqliteProgramRepository implements ProgramRepository {
   }
 
   /**
-   * D1 has no interactive transactions, so this is a sequence of idempotent statements:
-   * a retry of the same PUT converges to the same state (ADR-025, ADR-027 spike).
+   * Everything is written together: a failed save leaves the program as it was, and a retry of the same PUT
+   * converges to the same state (ADR-025).
    */
   async replaceRoutines(programId: string, input: NewProgramRoutine[]): Promise<void> {
     const keepIds = input.map((r) => r.id);
+    const writes = [
+      this.db.delete(routineDays).where(and(eq(routineDays.routineId, programId), notInArray(routineDays.id, keepIds))),
+      ...input.flatMap((r, i) => this.routineWrites(programId, r, i + 1)),
+    ];
     try {
-      if (keepIds.length === 0) {
-        await this.db.delete(routineDays).where(eq(routineDays.routineId, programId));
-      } else {
-        await this.db
-          .delete(routineDays)
-          .where(and(eq(routineDays.routineId, programId), notInArray(routineDays.id, keepIds)));
-      }
+      await writeTogether(this.db, writes);
     } catch (err) {
-      if (err instanceof Error && /FOREIGN KEY/i.test(err.message)) {
-        throw new InvalidProgramError('A routine that already has workouts cannot be removed');
-      }
+      if (isForeignKeyError(err)) throw new InvalidProgramError('A routine that already has workouts cannot be removed');
       throw err;
     }
+  }
 
-    for (const [i, r] of input.entries()) {
-      await this.db.delete(routineDayWeekdays).where(eq(routineDayWeekdays.routineDayId, r.id));
-      await this.db
+  private routineWrites(programId: string, r: NewProgramRoutine, dayNumber: number) {
+    const day = { dayNumber, dayName: r.name, focus: r.focus, notes: r.notes, weekday: r.weekdays[0] ?? null };
+    const slotIds = r.slots.map((s) => s.id);
+    return [
+      this.db.delete(routineDayWeekdays).where(eq(routineDayWeekdays.routineDayId, r.id)),
+      this.db
         .insert(routineDays)
-        .values({ id: r.id, routineId: programId, dayNumber: i + 1, dayName: r.name, focus: r.focus, notes: r.notes, weekday: r.weekdays[0] ?? null })
-        .onConflictDoUpdate({
-          target: routineDays.id,
-          set: { dayNumber: i + 1, dayName: r.name, focus: r.focus, notes: r.notes, weekday: r.weekdays[0] ?? null },
-          setWhere: eq(routineDays.routineId, programId),
-        });
-      for (const weekday of r.weekdays) {
-        await this.db.insert(routineDayWeekdays).values({ routineDayId: r.id, weekday }).onConflictDoNothing();
-      }
-      const slotIds = r.slots.map((s) => s.id);
-      if (slotIds.length === 0) {
-        await this.db.delete(routineExercises).where(eq(routineExercises.routineDayId, r.id));
-        continue;
-      }
-      await this.db
+        .values({ id: r.id, routineId: programId, ...day })
+        .onConflictDoUpdate({ target: routineDays.id, set: day, setWhere: eq(routineDays.routineId, programId) }),
+      ...r.weekdays.map((weekday) => this.db.insert(routineDayWeekdays).values({ routineDayId: r.id, weekday }).onConflictDoNothing()),
+      this.db
         .delete(routineExercises)
-        .where(and(eq(routineExercises.routineDayId, r.id), notInArray(routineExercises.id, slotIds)));
-      for (const [j, s] of r.slots.entries()) {
+        .where(and(eq(routineExercises.routineDayId, r.id), notInArray(routineExercises.id, slotIds))),
+      ...r.slots.map((s, j) => {
         const values = {
           routineDayId: r.id,
           exerciseId: s.exerciseId,
@@ -221,12 +217,12 @@ export class SqliteProgramRepository implements ProgramRepository {
           setPlan: s.setPlan,
           exerciseOrder: j + 1,
         };
-        await this.db
+        return this.db
           .insert(routineExercises)
           .values({ id: s.id, ...values })
           .onConflictDoUpdate({ target: routineExercises.id, set: values, setWhere: eq(routineExercises.routineDayId, r.id) });
-      }
-    }
+      }),
+    ];
   }
 
   async archive(id: string): Promise<void> {
@@ -272,7 +268,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         and(
           eq(workouts.userId, userId),
           eq(workoutEntries.completed, true),
-          inArray(workoutEntries.exerciseId, exerciseIds),
+          isOneOf(workoutEntries.exerciseId, exerciseIds),
           lt(workouts.workoutDate, before),
         ),
       )
