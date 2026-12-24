@@ -102,14 +102,15 @@
 
   async function remove(id: string) {
     removeBusy = true;
+    error = null;
     try {
       await api(`/supplements/${id}`, { method: 'DELETE' });
       await invalidateCache(['/supplements']);
       await load();
       removing = null;
       if (!creatine(list) && creatineReminderEnabled) await toggleCreatineReminder();
-    } catch {
-      error = t('supplements.removeNeedsConnection');
+    } catch (e) {
+      error = e instanceof ApiRequestError ? e.message : t('supplements.removeNeedsConnection');
       removing = null;
     }
     removeBusy = false;

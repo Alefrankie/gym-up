@@ -48,6 +48,7 @@
   async function archive() {
     if (!await askConfirm(t('exercise.archiveConfirm'))) return;
     busy = true;
+    error = null;
     try {
       await api(`/exercises/${id}`, { method: 'DELETE' });
       await invalidateCache(['/exercises']);

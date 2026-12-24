@@ -48,18 +48,28 @@
     finally { busy = false; }
   }
 
+  /** A row that could not be changed or deleted: told by the list, not in the form above it. */
+  let boardError = $state('');
+
   async function setStatus(item: FeedbackItemDto, status: FeedbackItemDto['status']) {
+    boardError = '';
+    const put = (next: FeedbackItemDto) => (items = items.map((entry) => entry.id === next.id ? next : entry));
+    // Shown at once; the old state comes back if the server did not take it.
+    put({ ...item, status });
     try {
-      const updated = await api(`/feedback/${item.id}/status`, { method: 'PATCH', body: { status }, schema: feedbackItemSchema });
-      items = items.map((entry) => entry.id === updated.id ? updated : entry);
-    } catch { error = t('feedback.saveError'); }
+      put(await api(`/feedback/${item.id}/status`, { method: 'PATCH', body: { status }, schema: feedbackItemSchema }));
+    } catch {
+      put(item);
+      boardError = t('feedback.statusError');
+    }
   }
 
   async function remove(item: FeedbackItemDto) {
+    boardError = '';
     try {
       await api(`/feedback/${item.id}`, { method: 'DELETE' });
       items = items.filter((entry) => entry.id !== item.id);
-    } catch { error = t('feedback.deleteError'); }
+    } catch { boardError = t('feedback.deleteError'); }
   }
 
   type View = 'pending' | 'resolved' | 'all';
@@ -98,6 +108,7 @@
       <div class="cat"><Select bind:value={categoryFilter} label={t('feedback.category')} options={[{ value: 'all', label: t('feedback.allCategories') }, { value: 'idea', label: t('feedback.idea') }, { value: 'bug', label: t('feedback.bug') }, { value: 'other', label: t('feedback.other') }]} /></div>
     </div>
     {#if items.some((i) => i.canDelete)}<p class="muted hint">{t('feedback.swipeHint')}</p>{/if}
+    {#if boardError}<LoadError message={boardError} />{/if}
     {#if loading}<Skeleton variant="card" rows={3} height={96} label={t('feedback.loading')} />
     {:else if loadError}<LoadError message={loadError} retry={!items.length} onretry={refresh} />
     {:else if shown.length === 0}<p class="muted empty">{items.length ? t('feedback.emptyFilter') : t('feedback.empty')}</p>

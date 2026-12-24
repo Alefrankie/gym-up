@@ -149,6 +149,7 @@
 
   async function removeEntry(e: NutritionEntryDto) {
     if (!await askConfirm({ message: t('nutrition.confirmDelete'), confirmLabel: t('common.delete') })) return;
+    error = null;
     try {
       await deleteRequest(`/nutrition/entries/${e.id}`);
       await invalidateCache(['/nutrition']);

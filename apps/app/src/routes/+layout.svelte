@@ -104,7 +104,8 @@
   <FloatingNotice
     placement={page.route.id === '/workout/[id]/[exercise]' ? 'workout' : 'top'}
     ms={nudge.ms}
-    icon={nudge.kind === 'coach' ? 'bolt' : 'check'}
+    icon={nudge.kind === 'coach' ? 'bolt' : nudge.kind === 'error' ? 'alert' : 'check'}
+    tone={nudge.kind === 'error' ? 'danger' : 'accent'}
     title={nudge.kind === 'coach' ? t('workout.coachNotice') : undefined}
     message={nudge.text}
     ondismiss={() => nudge.hide()}

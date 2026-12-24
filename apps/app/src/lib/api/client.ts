@@ -1,10 +1,9 @@
 import type { z } from 'zod';
-import { apiErrorSchema } from '@gym-up/contracts';
 import { timeZone } from '#lib/dates';
 import { API_URL } from './config';
-import { ApiRequestError, NetworkError } from './errors';
-import { apiMessage } from './messages';
-import { rejectToken, tokenStore } from './token';
+import { NetworkError } from './errors';
+import { failure } from './failure';
+import { tokenStore } from './token';
 
 export { ApiRequestError, NetworkError } from './errors';
 
@@ -43,20 +42,7 @@ export async function api<T = void>(path: string, options: RequestOptions<T> = {
     throw new NetworkError();
   }
 
-  if (!res.ok) {
-    let message = res.statusText;
-    let code: string | undefined;
-    let field: string | undefined;
-    try {
-      const parsed = apiErrorSchema.safeParse(await res.json());
-      if (parsed.success) ({ message, code, field } = parsed.data);
-    } catch {
-      /* non-JSON error body */
-    }
-    // A wrong password is also a 401, but it says nothing about the stored session.
-    if (res.status === 401 && code !== 'InvalidCredentialsError') rejectToken(token);
-    throw new ApiRequestError(res.status, apiMessage(res.status, message, code), code, field);
-  }
+  if (!res.ok) throw await failure(res, token);
 
   if (res.status === 204 || !options.schema) return undefined as T;
   return options.schema.parse(await res.json());

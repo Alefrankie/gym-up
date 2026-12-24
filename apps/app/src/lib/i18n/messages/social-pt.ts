@@ -80,6 +80,7 @@ export const pt: Record<keyof typeof es, string> = {
   'feedback.emptyFilter': 'Nada com estes filtros.',
   'feedback.swipeHint': 'Desliza para a direita para eliminar o que enviaste.',
   'feedback.deleteConfirm': 'Eliminar «{title}»? Não pode ser desfeito.',
+  'feedback.statusError': 'Não foi possível alterar o estado. Tenta novamente.',
   'feedback.deleteError': 'Não foi possível eliminar. Tenta novamente.',
   'feedback.ownStatus': 'Atualizar estado',
   'feedback.needsConnection': 'Precisas de ligação para ver ou enviar propostas.',

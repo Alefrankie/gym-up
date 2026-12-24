@@ -53,8 +53,8 @@
       const res = await api(`/community/members/${id}/workouts?cursor=${encodeURIComponent(next)}`, { schema: communityPageSchema });
       workouts = [...(workouts ?? []), ...res.items];
       next = res.nextCursor;
-    } catch {
-      error = t('common.needsConnection');
+    } catch (e) {
+      error = e instanceof ApiRequestError ? e.message : t('common.needsConnection');
     } finally {
       loadingMore = false;
     }
