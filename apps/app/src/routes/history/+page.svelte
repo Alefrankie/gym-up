@@ -10,6 +10,7 @@
   import { bodyWeightKg } from '#lib/workout-math';
   import { volumeText, weightUnit } from '#lib/weight';
   import { formatCompactDuration, formatMonthVolume, groupHistoryByMonth } from '#lib/history-month';
+  import BackLink from '#lib/components/BackLink.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
   import FirstStep from '#lib/components/FirstStep.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
@@ -89,6 +90,7 @@
 </script>
 
 <main>
+  <BackLink href="/more" label={t('common.back')} anywhere />
   <h1>{t('history.title')}</h1>
   {#if stale}<p class="muted">{t('history.stale')}</p>{/if}
   {#if error}<LoadError message={error} retry={!pages.length} />{/if}

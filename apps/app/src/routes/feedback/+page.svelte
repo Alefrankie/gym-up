@@ -8,6 +8,7 @@
   import { session } from '#lib/session';
   import { t } from '#lib/i18n';
   import { createFeedbackRequestSchema, feedbackListSchema, feedbackItemSchema, type FeedbackItemDto } from '@gym-up/contracts';
+  import BackLink from '#lib/components/BackLink.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
 
@@ -85,6 +86,7 @@
 </script>
 
 <main>
+  <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('feedback.title')}</h1>
   <p class="muted lead">{t('feedback.lead')}</p>
 
@@ -155,7 +157,8 @@
   .foot { border-top: 1px solid var(--line); padding-top: .65rem; font-size: var(--t-sm); }
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   .filters .n { opacity: .7; margin-left: .2rem; }
-  .cat { min-width: 0; min-height: 40px; margin-left: auto; }
+  .cat { flex: 1 1 100%; min-width: 0; min-height: 40px; }
+  @media (min-width: 560px) { .cat { flex: none; margin-left: auto; } }
   .hint { margin: 0; font-size: var(--t-xs); }
   .status-control { display: flex; align-items: center; gap: .4rem; font-size: var(--t-xs); }
 </style>

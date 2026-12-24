@@ -42,9 +42,12 @@
     return taken / items.length < 0.5 ? 1 : 2;
   };
 
+  /** The habit starts with its first dose: the days before it were never due. */
+  const firstDay = $derived(items.flatMap((s) => s.days).reduce((first, day) => (day < first ? day : first), today));
+
   /** Doses taken against doses due, counting only days that have already started. */
   const doses = $derived.by(() => {
-    const due = cells.filter((c) => c && !c.future);
+    const due = cells.filter((c) => c && !c.future && c.key >= firstDay);
     return { n: due.reduce((sum, c) => sum + c!.taken.length, 0), total: due.length * items.length };
   });
 </script>
@@ -78,7 +81,7 @@
   </div>
   <footer>
     <span class="scale" aria-hidden="true">0<i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i>{t('supplements.heatAll')}</span>
-    <span class="total">{t('supplements.monthTotal', { n: doses.n, total: doses.total })}</span>
+    {#if doses.total}<span class="total">{t('supplements.monthTotal', { n: doses.n, total: doses.total })}</span>{/if}
   </footer>
   <p class="hint">{t('supplements.calendarHint')}</p>
 </section>

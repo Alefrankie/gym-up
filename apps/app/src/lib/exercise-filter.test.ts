@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryExerciseDto } from '@gym-up/contracts';
-import { emptyFilter, filterExercises, firstRows, groupByMuscle, hasFilter, recentExercises } from './exercise-filter';
+import { emptyFilter, filterExercises, firstRows, groupByMuscle, hasFilter, isOthers, recentExercises } from './exercise-filter';
 
 const ex = (name: string, primaryMuscle: string, equipment: string, secondaryMuscles: string[] = []): LibraryExerciseDto => ({
   id: name,
@@ -92,6 +92,12 @@ describe('exercise search', () => {
   it('returns nothing for gibberish', () => {
     expect(names('xyzzy')).toEqual([]);
   });
+});
+
+it('tells another member\'s exercise from the catalog and from the own ones', () => {
+  expect(isOthers({ ownerId: null }, 'me')).toBe(false);
+  expect(isOthers({ ownerId: 'me' }, 'me')).toBe(false);
+  expect(isOthers({ ownerId: 'ana' }, 'me')).toBe(true);
 });
 
 describe('grouping, favourites and recents (DR-0041)', () => {

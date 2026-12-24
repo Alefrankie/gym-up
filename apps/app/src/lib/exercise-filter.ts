@@ -281,6 +281,10 @@ export function filterExercises(
 }
 
 /** Whether any filter is set: with none, the picker leads with favourites and recents (DR-0041). */
+/** Made by another member: anyone may read it, only its owner can star it or put it in a routine (DR-0017). */
+export const isOthers = (e: Pick<LibraryExerciseDto, 'ownerId'>, userId: string | undefined): boolean =>
+  e.ownerId !== null && e.ownerId !== userId;
+
 export const hasFilter = (f: ExerciseFilter): boolean => !!(f.q.trim() || f.muscle || f.equipment || f.style);
 
 /**

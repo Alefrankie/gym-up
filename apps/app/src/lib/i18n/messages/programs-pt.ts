@@ -149,6 +149,7 @@ export const pt: Record<keyof typeof es, string> = {
   'library.noMatch': 'Nenhum exercício corresponde.',
   'library.createOwn': 'Criar um exercício próprio',
   'library.custom': 'próprio',
+  'library.others': 'De outro membro',
   'library.new': 'Novo exercício',
   'exercise.offlineNotSaved': 'Sem ligação e este exercício não está guardado.',
   'exercise.notFound': 'Exercício não encontrado',

@@ -7,6 +7,7 @@
   import { t, tn, dateLocale } from '#lib/i18n';
   import { adminUserListSchema } from '@gym-up/contracts';
   import type { AdminUserDto } from '@gym-up/contracts';
+  import BackLink from '#lib/components/BackLink.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
 
   const PAGE_SIZE = 50;
@@ -68,6 +69,7 @@
 </script>
 
 <main>
+  <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('admin.users.title')}</h1>
   <form class="search" onsubmit={submitSearch}>
     <label for="user-search">{t('admin.users.searchLabel')}</label>

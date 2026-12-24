@@ -12,6 +12,7 @@
     type StudioTakeDto,
     type StudioUserDto,
   } from '@gym-up/contracts';
+  import BackLink from '#lib/components/BackLink.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Select from '#lib/components/Select.svelte';
@@ -368,6 +369,7 @@
 </script>
 
 <main>
+  <BackLink href="/more" label={t('nav.more')} />
   <h1>{t('studio.title')}</h1>
 
   {#if allowed === false}

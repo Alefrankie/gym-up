@@ -135,3 +135,4 @@ Implemented in `apps/api` (migration `0005_exercise_library_and_programs.sql`, c
 - 2026-11-04 migrated to DDE from docs/architecture/decisions/017-exercise-catalog.md; status mapped to the code as of today: implemented. Tier computed from reversibility x scope (+ risk overrides). Deciders inferred from repo ownership.
 - 2026-11-04 validation.criteria derived from the Decision text at migration; no evidence recorded yet.
 - 2026-11-04 note: Implementation detail (RLS, Supabase) superseded by DR-0027.
+- 2026-12-24 fix: the exercise picker listed every member's custom exercises, against this record. It now offers the catalog and the user's own; the library still shows the others, labelled "De otro miembro" and without the star the API refuses. The API does not enforce it when a program is saved: programs that already hold one must stay editable.

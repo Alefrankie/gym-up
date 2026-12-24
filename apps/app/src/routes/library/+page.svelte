@@ -17,7 +17,7 @@
   import IconButton from '#lib/components/IconButton.svelte';
   import ExerciseFilters from '#lib/components/ExerciseFilters.svelte';
   import { inSteps } from '#lib/in-steps.svelte';
-  import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, MORE_ROWS, type ExerciseFilter } from '#lib/exercise-filter';
+  import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, MORE_ROWS, type ExerciseFilter, isOthers } from '#lib/exercise-filter';
   import ExerciseThumb from '#lib/components/ExerciseThumb.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
 
@@ -97,8 +97,8 @@
               <a href={`/library/${e.id}`}>
                 <ExerciseThumb name={e.name} primary={e.primaryMuscle} secondary={e.secondaryMuscles} equipment={e.equipment} size={48} />
                 <span class="grow">
-                  <strong>{exerciseName(e.name)}{#if e.isFavorite} <Icon name="star" size={14} />{/if}{#if e.isCustom} <span class="badge">{t('library.custom')}</span>{/if}</strong>
-                  <span class="muted">{eqLabel(e.equipment)}{#if e.isUnilateral}{' · '}{t('library.unilateral')}{/if}</span>
+                  <strong>{exerciseName(e.name)}{#if e.isFavorite} <Icon name="star" size={14} />{/if}{#if e.isCustom && !isOthers(e, session.user?.id)} <span class="badge">{t('library.custom')}</span>{/if}</strong>
+                  <span class="muted">{eqLabel(e.equipment)}{#if e.isUnilateral}{' · '}{t('library.unilateral')}{/if}{#if isOthers(e, session.user?.id)}{' · '}{t('library.others')}{/if}</span>
                 </span>
                 <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
               </a>

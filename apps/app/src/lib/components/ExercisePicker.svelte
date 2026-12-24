@@ -9,8 +9,9 @@
   import Icon from './Icon.svelte';
   import ExerciseFilters from './ExerciseFilters.svelte';
   import SectionHeader from './SectionHeader.svelte';
+  import { session } from '#lib/session';
   import { inSteps } from '#lib/in-steps.svelte';
-  import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, hasFilter, MORE_ROWS, recentExercises } from '#lib/exercise-filter';
+  import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, hasFilter, isOthers, MORE_ROWS, recentExercises } from '#lib/exercise-filter';
 
   /** Pick one library exercise: the shared bottom sheet with the library filters and a grouped list. */
   let {
@@ -35,7 +36,7 @@
   let selectedIds = $state<string[]>([]);
   let adding = $state(false);
   let body: HTMLDivElement;
-  const matches = $derived(filterExercises(exercises, filter, (e) => exerciseName(e.name)));
+  const matches = $derived(filterExercises(exercises.filter((e) => !isOthers(e, session.user?.id)), filter, (e) => exerciseName(e.name)));
   /**
    * DR-0041: with no filter the list opens on favourites and recents, then every exercise grouped by muscle;
    * a search is one list ranked by relevance; the other filters keep the muscle groups.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import LoadError from '#lib/components/LoadError.svelte';
+  import { isOthers } from '#lib/exercise-filter';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
@@ -63,7 +64,7 @@
 <main>
   <div class="top">
     <BackLink href="/library" label={t('library.title')} />
-    {#if exercise && !exercise.isArchived}
+    {#if exercise && !exercise.isArchived && !isOthers(exercise, session.user?.id)}
       <IconButton
         icon="star"
         pressed={exercise.isFavorite}
