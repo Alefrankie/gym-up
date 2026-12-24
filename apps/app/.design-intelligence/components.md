@@ -49,6 +49,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |
 | Ficha de ejercicio | `ExerciseInfo`, `ExerciseScreen` | |
 | Filas de series | `SetRows` | `mode="log"` (check) o `"plan"` (quitar); mismo aspecto. `SetPlanEditor` lo envuelve para rutinas. |
+| Discos por lado | `PlateLine` | Bajo las series con barra ([DR-0045](../../../decisions/DR-0045-plates-per-side.md)): dibujo del extremo, discos y barra; al tocar, `Dropdown` de barras. |
 | Últimas sesiones | `RecentSessions` | Única vista del historial reciente; enlaza al progreso. |
 | Progreso por sesión | `SessionBars` | Solo en la pantalla de progreso. |
 | Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. Series unilaterales: `I 10 / D 8 × 20 kg`, o `· por lado` si los lados coinciden. |

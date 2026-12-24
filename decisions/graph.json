@@ -352,6 +352,14 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0045",
+      "title": "A barbell exercise shows the plates to load on each side",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -533,6 +541,16 @@
     {
       "from": "DR-0044",
       "to": "DR-0032",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0045",
+      "to": "DR-0006",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0045",
+      "to": "DR-0025",
       "type": "depends_on"
     }
   ]

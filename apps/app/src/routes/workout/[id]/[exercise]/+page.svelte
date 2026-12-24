@@ -19,6 +19,7 @@
   import SetTypeBadge from '#lib/components/SetTypeBadge.svelte';
   import Dropdown from '#lib/components/Dropdown.svelte';
   import { SET_TYPES, setTypeOf } from '#lib/set-types';
+  import PlateLine from '#lib/components/PlateLine.svelte';
   import SetRows, { type SetRowItem } from '#lib/components/SetRows.svelte';
   import ActionBar from '#lib/components/ActionBar.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
@@ -99,6 +100,9 @@
       if (!valid) input.value = String(current);
     } else if (valid && value !== current) void view.setSideReps(ex.exerciseId, n, side, value);
   }
+
+  /** The weight to load now on a bar: the set to do next. Zero (nothing typed yet) has no plates to show. */
+  const barWeight = $derived(ex?.equipment === 'barbell' && !view.isCompleted && active !== null ? (view.row(ex.exerciseId, active)?.weight ?? 0) : 0);
 
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -239,6 +243,8 @@
     ondropremove={({ n }, i) => view.removeDrop(ex, n, i)}
     onadddrop={({ n }) => view.addDrop(ex, n)}
   />
+
+  {#if barWeight > 0}<PlateLine weight={barWeight} unit={view.unit} exerciseId={ex.exerciseId} />{/if}
 
   <RecentSessions exerciseId={ex.exerciseId} unit={view.unit} last={ex.last ?? null} />
 

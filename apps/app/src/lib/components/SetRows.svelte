@@ -262,8 +262,9 @@
 </div>
 
 <style>
-  /* The value, and right under it what you did last time. */
+  /* The value, sized to its cell (`cqi`): with large text a figure shrinks to fit instead of losing digits. */
   .cellwrap {
+    container-type: inline-size;
     display: grid;
     gap: 0.15rem;
     justify-items: stretch;
@@ -289,8 +290,8 @@
   }
   .table .set .side input {
     min-width: 0;
-    padding: 0 0.25rem;
-    font-size: var(--t-lg);
+    padding: 0 min(0.25rem, 4px);
+    font-size: min(var(--t-lg), 24cqi);
   }
   /* Variant 3: sets in one block with hairline dividers; the set in hand is tinted, its boxes framed. */
   .table :global(.rows),
@@ -302,7 +303,7 @@
   }
   .table .set {
     min-height: 64px;
-    padding: 0.4rem 0.6rem;
+    padding: 0.4rem min(0.6rem, 10px);
     border-top: 1px solid var(--line);
   }
   .table .set {
@@ -407,7 +408,7 @@
     background: transparent;
     border-color: transparent;
     box-shadow: none;
-    font-size: 1.5rem;
+    font-size: min(1.5rem, 26cqi);
   }
   .table .set input:focus {
     background: var(--bg);
@@ -441,7 +442,7 @@
   .set {
     display: grid;
     grid-template-columns: 48px 1fr 1fr;
-    gap: 0.5rem;
+    gap: min(0.5rem, 8px);
     align-items: center;
   }
   .set.drop {
@@ -500,8 +501,9 @@
     text-align: center;
   }
   .set input {
+    min-width: 0;
     min-height: 50px;
-    padding: 0 0.5rem;
+    padding: 0 min(0.5rem, 4px);
     border-radius: var(--radius-md);
     border: 2px solid transparent;
     box-shadow: none;
@@ -543,11 +545,12 @@
     color: var(--done-ink);
   }
   .set.drop {
+    container-type: inline-size;
     margin-top: -0.25rem;
   }
   .set.drop input {
     min-height: 40px;
-    font-size: var(--t-md);
+    font-size: min(var(--t-md), 7cqi);
   }
   .set.drop .check {
     justify-self: center;
@@ -584,7 +587,7 @@
   /* Column captions line up with the row cells. */
   .table .heads {
     grid-template-columns: 44px 1fr 1fr 44px;
-    padding: 0 0.6rem;
+    padding: 0 min(0.6rem, 10px);
   }
   /* Plan: the trailing remove sits where the check sits in the log. */
   .del {

@@ -106,7 +106,9 @@
     position: relative;
     overflow: hidden;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0.5rem;
     min-height: 168px;
     margin: calc(-1 * (env(safe-area-inset-top) + 0.75rem)) -1rem 0.75rem;
     padding: calc(env(safe-area-inset-top) + 2.75rem) 1rem 1rem;
@@ -168,10 +170,12 @@
     color: var(--accent-hi);
     font-size: var(--t-sm);
   }
+  /* Bottom right beside the text; with large text it takes its own line instead of covering it. */
   .tech {
-    position: absolute;
-    right: 1rem;
-    bottom: 1rem;
+    position: relative;
+    flex: none;
+    align-self: flex-end;
+    margin: 0 0 0 auto;
     display: inline-flex;
     align-items: center;
     gap: 0.15rem;
