@@ -25,7 +25,7 @@ export const volumeText = (kg: number, unit: WeightUnit = weightUnit()): string 
 
 /** Weight lifted over a week or a month, for a big figure: tonnes with one decimal, or whole pounds. */
 export const bigVolume = (kg: number, unit: WeightUnit = weightUnit()): { value: number; decimals: number; unit: 't' | 'lbs' } =>
-  unit === 'lbs' ? { value: toDisplayVolume(kg, unit), decimals: 0, unit } : { value: Math.round(kg / 100) / 10, decimals: 1, unit: 't' };
+  unit === 'lbs' ? { value: toDisplayVolume(kg, unit), decimals: 0, unit } : { value: Math.round(kg / 100) / 10, decimals: kg > 0 ? 1 : 0, unit: 't' };
 
 /**
  * A weight as the reader writes it: "42,5" in Spanish and Portuguese, "42.5" in English. Never groups thousands,

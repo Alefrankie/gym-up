@@ -94,6 +94,9 @@
   // Tiles and calendar first; the cards under them come in the next frames.
   const cards = inSteps(() => (streak ? 6 : 0));
 
+  /** No finished workout yet. */
+  const fresh = $derived(streak?.total === 0);
+
   let heat = $state<HTMLElement>();
   // Open on the current weeks, like a calendar scrolled to today.
   $effect(() => {
@@ -191,6 +194,15 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if streak}
+    {#if fresh}
+      <!-- Nothing to measure yet: one way forward instead of a wall of zeros. -->
+      <section class="card first">
+        <span class="first-mark"><Icon name="chart" size={24} /></span>
+        <h2>{t('progress.firstTitle')}</h2>
+        <p>{t('progress.firstText')}</p>
+        <a class="first-go" href="/dashboard"><Icon name="bolt" size={18} /> {t('progress.firstGo')}</a>
+      </section>
+    {:else}
     <div class="tiles">
       <!-- Tablero tiles (DR-0037): the number is the tile; the caption says what it counts. -->
       <StatTile href="/history" label={t('progress.currentStreak')} value={streak.weeks} unit={tn('progress.unitWeeks', streak.weeks)} tone="ember" size="lg" />
@@ -198,6 +210,7 @@
       <StatTile href="/history" label={monthName(now.getMonth(), 'long').replace(/^./, (c) => c.toUpperCase())} value={thisMonth} unit={tn('progress.unitWorkouts', thisMonth)} size="lg" />
       <StatTile href="/history" label={t('progress.totalWorkouts')} value={streak.total} size="lg" />
     </div>
+    {/if}
 
     {#if streak.canFreeze}
       <section class="card freeze">
@@ -231,9 +244,10 @@
           {/each}
         </div>
       </div>
+      {#if fresh}<p class="muted past-hint">{t('progress.firstPast')}</p>{/if}
     </section>
 
-    {#if cards.shown >= 4}
+    {#if cards.shown >= 4 && !fresh}
     <section class="card">
       <SectionHeader title={t('progress.perWeek')} />
       <p class="muted chart-sub">{t('progress.last12Weeks')}</p>
@@ -248,7 +262,7 @@
     {/if}
   {/if}
 
-  {#if requestedExercise ? historyReady : streak && cards.shown >= 6}
+  {#if requestedExercise ? historyReady : streak && cards.shown >= 6 && !fresh}
     <section class="card">
       <SectionHeader title={t('progress.byExercise')} />
       {#if !requestedExercise && exercises.length === 0}
@@ -313,6 +327,51 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.75rem;
     margin-bottom: 0.75rem;
+  }
+  .first {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    padding-block: 1.75rem;
+    text-align: center;
+  }
+  .first-mark {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent-hi);
+  }
+  .first h2,
+  .first p {
+    margin: 0;
+    text-wrap: balance;
+  }
+  .first p {
+    max-width: min(34ch, 100%);
+    color: var(--muted);
+  }
+  .first-go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    margin-top: 0.25rem;
+    padding: 0.5rem 1.5rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .past-hint {
+    margin: 0.75rem 0 0;
+    font-size: var(--t-sm);
   }
   .year-head {
     display: flex;

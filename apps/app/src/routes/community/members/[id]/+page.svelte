@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayLabel, focusLabel } from '#lib/plan-names';
+  import { dayLabel, focusLabel, programLabel } from '#lib/plan-names';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -109,7 +109,7 @@
     <section aria-labelledby="routine-title">
       <SectionHeader title={t('community.routine')} id="routine-title" />
       {#if profile.routine}
-        <p class="routine-name">{profile.routine.name}</p>
+        <p class="routine-name">{programLabel(profile.routine.name)}</p>
         <div class="days">
           {#each profile.routine.days as d, i (i)}
             <details>

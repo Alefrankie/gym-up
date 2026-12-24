@@ -1,6 +1,6 @@
 <script lang="ts">
   import { withNamedDays } from '#lib/weekday-routine';
-  import { dayLabel, focusLabel } from '#lib/plan-names';
+  import { dayLabel, focusLabel, programAbout, programLabel, programNameToSave } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
@@ -51,7 +51,7 @@
 
   function show(d: ProgramDetailDto) {
     program = d;
-    name = d.name;
+    name = programLabel(d.name);
     routines = withNamedDays(d.routines);
     baseline = fingerprint();
   }
@@ -104,7 +104,7 @@
       show(
         await api(`/programs/${id}`, {
           method: 'PUT',
-          body: saveBody(program, { name: name.trim() || program.name, routines }),
+          body: saveBody(program, { name: programNameToSave(name, program.name), routines }),
           schema: programDetailDtoSchema,
         }),
       );
@@ -175,14 +175,14 @@
         {#if editable}
           <TitleField label={t('programs.nameLabel')} bind:value={name} onedit={() => (saved = false)} />
         {:else}
-          <h1>{program.name}</h1>
+          <h1>{programLabel(program.name)}</h1>
         {/if}
         {#if isActive}
           <span class="active"><span class="dot"></span>{t('programs.active')}</span>
         {:else if editable && routines.length > 0}
           <button type="button" class="ghost activate" disabled={busy} onclick={activate}>{t('programs.makeActive')}</button>
         {:else if program.description}
-          <span class="muted desc">{program.description}</span>
+          <span class="muted desc">{programAbout(program)}</span>
         {/if}
       </div>
     </header>
@@ -216,7 +216,7 @@
               <strong>{dayLabel(r.name)}</strong>
               <span class="muted">
                 {#if r.exercises.length}
-                  {r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('programs.exercises', r.exercises.length)} · ≈ {t('programs.minutes', { n: estimateMinutes(r.exercises) })}
+                  {r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('programs.exercises', r.exercises.length)} · {t('programs.minutes', { n: estimateMinutes(r.exercises) })}
                 {:else}
                   {t('programs.noExercisesYet')}
                 {/if}

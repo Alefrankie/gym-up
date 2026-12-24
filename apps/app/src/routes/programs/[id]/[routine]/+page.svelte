@@ -1,6 +1,6 @@
 <script lang="ts">
   import { withNamedDays } from '#lib/weekday-routine';
-  import { dayLabel, focusLabel, renamedForDay } from '#lib/plan-names';
+  import { dayLabel, dayNameToSave, focusLabel, programLabel, renamedForDay } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import TitleField from '#lib/components/TitleField.svelte';
@@ -231,7 +231,7 @@
     try {
       const routines = detail.routines.map((r) =>
         r.id === routineId
-          ? { ...r, name: name.trim() || r.name, focus, weekday: weekday[0] ?? null, weekdays: [...weekday], exercises: exercises.map((e) => ({ ...e, muscleGroup: e.muscleGroup, id: e.id ?? crypto.randomUUID() })) }
+          ? { ...r, name: dayNameToSave(name, r.name), focus, weekday: weekday[0] ?? null, weekdays: [...weekday], exercises: exercises.map((e) => ({ ...e, muscleGroup: e.muscleGroup, id: e.id ?? crypto.randomUUID() })) }
           : r,
       );
       detail = await api(`/programs/${programId}`, {
@@ -283,7 +283,7 @@
 </script>
 
 <main>
-  <BackLink href={`/programs/${programId}`} label={detail?.name ?? t('routine.program')} />
+  <BackLink href={`/programs/${programId}`} label={detail ? programLabel(detail.name) : t('routine.program')} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !detail && !error}
     <Skeleton rows={6} tile={64} height={88} />

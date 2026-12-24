@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { programLabel } from '#lib/plan-names';
   import { t, tn } from '#lib/i18n';
   import { goto } from '$app/navigation';
   import { programDetailDtoSchema, type ProgramDetailDto, type ProgramSummaryDto } from '@gym-up/contracts';
@@ -89,7 +90,7 @@
         {#each templates as tpl (tpl.id)}
           <button type="button" class="opt" class:on={from === tpl.id} aria-pressed={from === tpl.id} onclick={() => (from = tpl.id)}>
             <ProgramThumb muscles={tpl.muscles} size={44} />
-            <span class="grow"><strong>{tpl.name}</strong><span class="muted">{tn('programs.days', tpl.routineCount)} · {tn('programs.exercises', tpl.exerciseCount ?? 0)}</span></span>
+            <span class="grow"><strong>{programLabel(tpl.name)}</strong><span class="muted">{tn('programs.days', tpl.routineCount)} · {tn('programs.exercises', tpl.exerciseCount ?? 0)}</span></span>
           </button>
         {/each}
       </div>

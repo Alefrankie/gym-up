@@ -131,6 +131,10 @@ export const pt: Record<keyof typeof es, string> = {
   'progress.maxWeight': 'Peso máximo',
   'progress.volume': 'Volume',
   'progress.noData': 'Sem dados neste intervalo.',
+  'progress.firstTitle': 'O teu progresso começa com um treino',
+  'progress.firstText': 'Termina o primeiro e aqui vês a tua sequência, os teus recordes e a evolução de cada exercício.',
+  'progress.firstGo': 'Ir para o treino de hoje',
+  'progress.firstPast': 'Já treinavas? Toca num dia do calendário para juntar o que fizeste.',
 
   'history.offlineEmpty': 'Sem ligação e ainda sem histórico guardado.',
   'history.loadError': 'Não foi possível carregar o histórico',

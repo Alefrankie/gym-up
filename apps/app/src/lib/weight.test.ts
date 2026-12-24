@@ -28,6 +28,7 @@ describe('weights', () => {
     expect(volumeText(6372, 'kg')).toBe('6,372');
     expect(volumeText(6372, 'lbs')).toBe('14,048');
     expect(bigVolume(6372, 'kg')).toEqual({ value: 6.4, decimals: 1, unit: 't' });
+    expect(bigVolume(0, 'kg')).toEqual({ value: 0, decimals: 0, unit: 't' });
     expect(bigVolume(6372, 'lbs')).toEqual({ value: 14048, decimals: 0, unit: 'lbs' });
   });
 

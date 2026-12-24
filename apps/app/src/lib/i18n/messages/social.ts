@@ -130,6 +130,10 @@ export const es = {
   'progress.maxWeight': 'Peso máximo',
   'progress.volume': 'Volumen',
   'progress.noData': 'Sin datos en este rango.',
+  'progress.firstTitle': 'Tu progreso empieza con un entreno',
+  'progress.firstText': 'Termina el primero y aquí verás tu racha, tus récords y cómo sube cada ejercicio.',
+  'progress.firstGo': 'Ir al entreno de hoy',
+  'progress.firstPast': '¿Ya entrenabas? Toca un día del calendario para añadir lo que hiciste.',
 
   'history.offlineEmpty': 'Sin conexión y sin historial guardado todavía.',
   'history.loadError': 'No se pudo cargar el historial',
@@ -608,6 +612,10 @@ export const en: Record<keyof typeof es, string> = {
   'progress.maxWeight': 'Max weight',
   'progress.volume': 'Volume',
   'progress.noData': 'No data in this range.',
+  'progress.firstTitle': 'Your progress starts with one workout',
+  'progress.firstText': 'Finish the first one and your streak, your records and how each exercise grows show up here.',
+  'progress.firstGo': 'Go to today\'s workout',
+  'progress.firstPast': 'Already training? Tap a day on the calendar to add what you did.',
 
   'history.offlineEmpty': 'Offline, and no history saved yet.',
   'history.loadError': "Couldn't load your history",

@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { programLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
   import { programListResponseSchema, type ProgramListResponse, type ProgramSummaryDto } from '@gym-up/contracts';
   import { ApiRequestError, NetworkError } from '#lib/api/client';
-  import { cachedGet } from '#lib/offline/cache';
+  import { afterRead, cachedGet } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import IconButton from '#lib/components/IconButton.svelte';
@@ -22,7 +23,10 @@
   onMount(async () => {
     if (!(await session.require())) return;
     try {
-      const res = await cachedGet('/programs', programListResponseSchema, { onCached: (c) => (data = c.data) });
+      // A new account that comes here straight from Home: its first program may still be in the making.
+      const making = afterRead('/workouts/today');
+      let res = await cachedGet('/programs', programListResponseSchema, { onCached: (c) => (data = c.data) });
+      if (!res.data.activeProgramId && (await making)) res = await cachedGet('/programs', programListResponseSchema);
       data = res.data;
       stale = res.stale;
     } catch (e) {
@@ -49,7 +53,7 @@
       .join(' · ');
 
   const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  const match = (p: ProgramSummaryDto) => !q || norm(p.name).includes(norm(q));
+  const match = (p: ProgramSummaryDto) => !q || norm(`${programLabel(p.name)} ${p.name}`).includes(norm(q));
   // The active program leads the list; the rest of yours follow, then the templates.
   const mine = $derived(
     [...(data?.mine ?? [])].sort((a, b) => Number(b.id === data?.activeProgramId) - Number(a.id === data?.activeProgramId)).filter(match),
@@ -85,7 +89,7 @@
         <a class="row" href={`/programs/${p.id}`}>
           <ProgramThumb muscles={p.muscles} />
           <span class="grow">
-            <strong>{p.name}</strong>
+            <strong>{programLabel(p.name)}</strong>
             <span class="muted">{meta(p)}</span>
             {#if p.id === data?.activeProgramId}<span class="active"><span class="dot"></span>{t('programs.active')}</span>{/if}
           </span>
@@ -99,7 +103,7 @@
       <!-- DR-0037: the program you follow leads the screen as the large tile. -->
       <a class="hero" href={`/programs/${active.id}`}>
         <span class="lab"><span class="dot"></span>{t('programs.active')}</span>
-        <strong class="hero-name">{active.name}</strong>
+        <strong class="hero-name">{programLabel(active.name)}</strong>
         <span class="muted">{meta(active)}</span>
         <span class="hero-thumb"><ProgramThumb muscles={active.muscles} /></span>
         <span class="hero-go">{t('programs.open')}</span>

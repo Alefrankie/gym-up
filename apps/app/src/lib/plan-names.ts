@@ -29,10 +29,58 @@ const PARTS: Record<string, MessageKey> = {
 
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
 
-/** A routine's name; one that is just a weekday reads in the current language. */
+/** The other day names the templates use, as they store them; some carry a letter ("Upper A"). */
+const SPLITS: Record<string, MessageKey> = {
+  'Full Body': 'programs.template.fullBody',
+  'Lower Body': 'labels.group.legs',
+  Upper: 'programs.split.upper',
+  Lower: 'programs.split.lower',
+  Push: 'programs.split.push',
+  Pull: 'programs.split.pull',
+  Legs: 'labels.group.legs',
+};
+
+/** A routine's name; a weekday, or a day of a template, reads in the current language. */
 export function dayLabel(name: string): string {
-  const key = DAYS[norm(name)];
-  return key ? t(key) : name;
+  const weekday = DAYS[norm(name)];
+  if (weekday) return t(weekday);
+  const [, split, letter] = /^(.+?)( [A-C])?$/.exec(name) ?? [];
+  const key = split ? SPLITS[split] : undefined;
+  return key ? t(key) + (letter ?? '') : name;
+}
+
+/** The day name to save after editing the one shown: untouched, the stored one stays, whatever the language. */
+export function dayNameToSave(shown: string, stored: string): string {
+  const name = shown.trim();
+  return !name || name === dayLabel(stored) ? stored : name;
+}
+
+/** The templates the app ships with, by their stored name. */
+const PROGRAMS: Record<string, { name: MessageKey; about: MessageKey }> = {
+  'Lower Body (Gravl)': { name: 'programs.template.lower', about: 'programs.template.lowerAbout' },
+  'Full Body 3-Day': { name: 'programs.template.fullBody', about: 'programs.template.fullBodyAbout' },
+  'Push / Pull / Legs': { name: 'programs.template.ppl', about: 'programs.template.pplAbout' },
+  'Upper / Lower 4-Day': { name: 'programs.template.upperLower', about: 'programs.template.upperLowerAbout' },
+  'Female Glute Focus 5-Day': { name: 'programs.template.glutes', about: 'programs.template.glutesAbout' },
+  'Male 5-Day Split': { name: 'programs.template.split', about: 'programs.template.splitAbout' },
+};
+
+/** A program's name; a template, or a copy that kept its name, reads in the current language. */
+export function programLabel(name: string): string {
+  const known = PROGRAMS[name];
+  return known ? t(known.name) : name;
+}
+
+/** A program's description, which the templates store in Spanish only. */
+export function programAbout(p: { name: string; description?: string | null; isTemplate: boolean }): string {
+  const known = p.isTemplate ? PROGRAMS[p.name] : undefined;
+  return known ? t(known.about) : (p.description ?? '');
+}
+
+/** The name to save after editing the one shown: untouched, the stored one stays, whatever the language. */
+export function programNameToSave(shown: string, stored: string): string {
+  const name = shown.trim();
+  return !name || name === programLabel(stored) ? stored : name;
 }
 
 const WEEK: MessageKey[] = ['programs.weekday.sun', 'programs.weekday.mon', 'programs.weekday.tue', 'programs.weekday.wed', 'programs.weekday.thu', 'programs.weekday.fri', 'programs.weekday.sat'];

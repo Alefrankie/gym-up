@@ -67,7 +67,7 @@
             <ProgramThumb muscles={[...new Set(r.exercises.map((e) => e.muscleGroup))]} size={44} />
             <span class="grow">
               <strong>{dayLabel(r.name)}</strong>
-              <span class="muted">{r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('workout.exerciseCount', r.exercises.length)} · ≈ {estimateMinutes(r.exercises)} min</span>
+              <span class="muted">{r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('workout.exerciseCount', r.exercises.length)} · {t('programs.minutes', { n: estimateMinutes(r.exercises) })}</span>
             </span>
             {#if busy === r.id}<span class="spinner" aria-hidden="true"></span>{/if}
           </button>
