@@ -9,7 +9,7 @@ import { coachSay } from '#lib/coach/coach.svelte';
 import { reactToSet } from '#lib/coach/triggers';
 import { cancelWorkoutById } from './start-workout';
 import { sync } from './sync.svelte';
-import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, type WorkoutSnapshot } from './workout-session';
+import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, type SetRow, type WorkoutSnapshot } from './workout-session';
 import { session } from '#lib/session';
 import { t } from '#lib/i18n';
 import { toDisplay, weightText } from '#lib/weight';
@@ -111,7 +111,7 @@ export class WorkoutView {
    * `undefined` means never captured; `null` means captured while the profile had no body weight,
    * and that is an answer, not a gap — a profile filled in afterwards must not rewrite it.
    */
-  #capture(exerciseId: string, r: WorkoutSnapshot['rows'][string]) {
+  #capture(exerciseId: string, r: SetRow) {
     if (r.bodyWeightKg !== undefined) return;
     const ex = this.snap?.exercises.find((e) => e.exerciseId === exerciseId);
     if (!ex || !this.isBodyweight(ex)) return;
@@ -377,13 +377,18 @@ export class WorkoutView {
   }
 
   /** Brings in what the server knows, without touching sets that still have a pending local change. */
-  async #mergeServer() {
+  async #mergeServer(again = 2): Promise<void> {
     const snap = this.snap;
     if (!snap) return;
     try {
-      const detail = await api(`/workouts/${this.#id}`, { schema: workoutDetailSchema, timeoutMs: 6000 });
-      if (await sync.outbox.hasPendingRemoval(this.#id)) return;
+      // What was waiting when the question was asked, or was queued since, may be missing from the answer even if it
+      // has been sent by now.
       const pending = await sync.outbox.pendingSetIds(this.#id);
+      const removing = await sync.outbox.hasPendingRemoval(this.#id);
+      const asked = sync.outbox.changes;
+      const detail = await api(`/workouts/${this.#id}`, { schema: workoutDetailSchema, timeoutMs: 6000 });
+      if (removing || (await sync.outbox.hasPendingRemoval(this.#id))) return;
+      if (sync.outbox.changes !== asked) return again > 0 ? this.#mergeServer(again - 1) : undefined;
       for (const e of detail.entries) {
         const k = rowKey(e.exerciseId, e.setNumber);
         const mine = snap.rows[k];
@@ -501,7 +506,9 @@ export class WorkoutView {
     if (!snap || !r?.drops?.[i]) return;
     r.drops.splice(i, 1);
     await saveSnapshot(snap);
-    await sync.enqueue({ type: 'remove-set', workoutId: this.#id, exerciseId: ex.exerciseId, setNumber: n, drop: i + 1 });
+    // Like a set: the later ones are rewritten and the last position goes.
+    for (let j = i; j < r.drops.length; j++) await this.#sendDrop(ex.exerciseId, n, j, r.drops[j]!);
+    await sync.enqueue({ type: 'remove-set', workoutId: this.#id, exerciseId: ex.exerciseId, setNumber: n, drop: r.drops.length + 1 });
   }
 
   #sendDrop(exerciseId: string, setNumber: number, i: number, d: DropRow) {
@@ -740,13 +747,18 @@ export class WorkoutView {
     await saveSnapshot(snap);
   }
 
-  /** Removes one set from this session; later sets move up one number, here and on the server. Works with no signal. */
+  /**
+   * Removes one set from this session; later sets move up one number, here and on the server. Works with no signal.
+   * The server is sent the later sets in their new place and then the removal of the last one. Asking it to remove
+   * number `n` and shift the rest is not safe to repeat: when only the answer is lost, the second try takes one more set.
+   */
   async removeSet(ex: RoutineExerciseDto, n: number) {
     const snap = this.snap;
     if (!snap) return;
     const nums = this.setNumbers(ex);
     const last = nums[nums.length - 1] ?? 0;
     if (nums.length <= 1 || n < 1 || n > last) return;
+    const before = nums.map((k) => snap.rows[rowKey(ex.exerciseId, k)]);
     for (let k = n; k < last; k++) {
       const next = snap.rows[rowKey(ex.exerciseId, k + 1)];
       if (next) snap.rows[rowKey(ex.exerciseId, k)] = next;
@@ -759,7 +771,8 @@ export class WorkoutView {
         : e,
     );
     await saveSnapshot(snap);
-    await sync.enqueue({ type: 'remove-set', workoutId: this.#id, exerciseId: ex.exerciseId, setNumber: n });
+    for (let k = n; k < last; k++) await this.#resend(ex.exerciseId, k, snap.rows[rowKey(ex.exerciseId, k)], before[k - 1]);
+    await sync.enqueue({ type: 'remove-set', workoutId: this.#id, exerciseId: ex.exerciseId, setNumber: last });
     restTimer.stopNag();
   }
 
@@ -776,21 +789,22 @@ export class WorkoutView {
       if (r) snap.rows[rowKey(ex.exerciseId, i + 1)] = r;
     });
     await saveSnapshot(snap);
-    for (let i = 0; i < moved.length; i++) {
-      const now = moved[i];
-      const was = before[i];
-      if (!now || now === was) continue;
-      if (now.completed || was?.completed) await this.#send(ex.exerciseId, i + 1, now, now.completed);
-      // Drops travel with their set: the slot's old drops beyond the new count go, the rest are rewritten.
-      const nowDrops = now.drops ?? [];
-      for (let j = was?.drops?.length ?? 0; j > nowDrops.length; j--) {
-        await sync.enqueue({ type: 'remove-set', workoutId: this.#id, exerciseId: ex.exerciseId, setNumber: i + 1, drop: j });
-      }
-      for (let j = 0; j < nowDrops.length; j++) await this.#sendDrop(ex.exerciseId, i + 1, j, nowDrops[j]);
-    }
+    for (let i = 0; i < moved.length; i++) await this.#resend(ex.exerciseId, i + 1, moved[i], before[i]);
   }
 
-  #send(exerciseId: string, setNumber: number, r: WorkoutSnapshot['rows'][string], completed: boolean) {
+  /** Sends a set that now stands where another one was, with its drops. */
+  async #resend(exerciseId: string, setNumber: number, now: SetRow | undefined, was: SetRow | undefined) {
+    if (!now || now === was) return;
+    if (now.completed || was?.completed) await this.#send(exerciseId, setNumber, now, now.completed);
+    // Drops travel with their set: the slot's old drops beyond the new count go, the rest are rewritten.
+    const nowDrops = now.drops ?? [];
+    for (let j = was?.drops?.length ?? 0; j > nowDrops.length; j--) {
+      await sync.enqueue({ type: 'remove-set', workoutId: this.#id, exerciseId, setNumber, drop: j });
+    }
+    for (let j = 0; j < nowDrops.length; j++) await this.#sendDrop(exerciseId, setNumber, j, nowDrops[j]!);
+  }
+
+  #send(exerciseId: string, setNumber: number, r: SetRow, completed: boolean) {
     this.#capture(exerciseId, r);
     return sync.enqueue({
       type: 'upsert-set',

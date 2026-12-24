@@ -1,6 +1,7 @@
 import { startWorkoutResponseSchema } from '@gym-up/contracts';
 import { localDay } from '#lib/dates';
 import { api } from '../api/client';
+import { ApiRequestError } from '../api/errors';
 import type { Command, Sender } from './outbox';
 
 /** Sends one command to the API. Every endpoint is idempotent, so a replay never duplicates data. */
@@ -27,7 +28,10 @@ export const sendCommand: Sender = async (command: Command) => {
       await api(`/workouts/${command.workoutId}/sets/${command.exerciseId}/${command.setNumber}${command.drop ? `?drop=${command.drop}` : ''}`, { method: 'DELETE' });
       return;
     case 'discard-workout':
-      await api(`/workouts/${command.workoutId}`, { method: 'DELETE' });
+      // Already gone, or it never got there: nothing left to cancel.
+      await api(`/workouts/${command.workoutId}`, { method: 'DELETE' }).catch((e) => {
+        if (!(e instanceof ApiRequestError && e.status === 404)) throw e;
+      });
       return;
     case 'finish-workout':
       await api(`/workouts/${command.workoutId}/complete`, {

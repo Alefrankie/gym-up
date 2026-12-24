@@ -215,6 +215,79 @@ describe('Outbox', () => {
   });
 });
 
+describe('changes made while a command is on its way', () => {
+  /** An outbox whose sends wait until the test answers them. */
+  function slow() {
+    const sent: Command[] = [];
+    const answers: { ok: (r?: { remap: { from: string; to: string } }) => void; fail: (e: Error) => void }[] = [];
+    const outbox = new Outbox((c) => {
+      sent.push(c);
+      return new Promise((ok, fail) => answers.push({ ok: ok as never, fail }));
+    }, now);
+    const until = async (n: number) => {
+      while (answers.length < n) await new Promise((r) => setTimeout(r));
+      return answers[n - 1]!;
+    };
+    return { outbox, sent, until };
+  }
+
+  it('sends a correction made while the set was being sent, before the finish', async () => {
+    const { outbox, sent, until } = slow();
+    await outbox.enqueue(upsert(W1, 'a', 10));
+    await outbox.enqueue(finish(W1));
+    const draining = outbox.drain();
+    const first = await until(1);
+    await outbox.enqueue(upsert(W1, 'a', 8));
+    first.ok();
+    (await until(2)).ok();
+    (await until(3)).ok();
+    await draining;
+    expect(sent).toEqual([upsert(W1, 'a', 10), upsert(W1, 'a', 8), finish(W1)]);
+  });
+
+  it.each([
+    ['the signal drops', new NetworkError()],
+    ['the server fails', new ApiRequestError(500, 'x')],
+    ['the server rejects the old value', new ApiRequestError(400, 'x')],
+  ])('keeps the correction when %s', async (_name, error) => {
+    const { outbox, sent, until } = slow();
+    await outbox.enqueue(upsert(W1, 'a', 10));
+    const draining = outbox.drain();
+    const first = await until(1);
+    await outbox.enqueue(upsert(W1, 'a', 8));
+    first.fail(error);
+    const rest = error instanceof ApiRequestError && error.status === 400 ? null : outbox;
+    if (rest) {
+      await draining;
+      expect((await outbox.items()).map((i) => i.command)).toEqual([upsert(W1, 'a', 8)]);
+    } else {
+      (await until(2)).ok();
+      await draining;
+      expect(sent.at(-1)).toEqual(upsert(W1, 'a', 8));
+    }
+    expect(await outbox.failed()).toHaveLength(0);
+  });
+
+  it('a workout cancelled while its start is being sent does not come back, and the server is told', async () => {
+    const { outbox, until } = slow();
+    await outbox.enqueue({ type: 'start-workout', id: W1, routineDayId: 'd1' });
+    const draining = outbox.drain();
+    const first = await until(1);
+    expect(await outbox.dropWorkout(W1)).toBe(false);
+    first.fail(new NetworkError());
+    await draining;
+    expect(await outbox.pendingCount()).toBe(0);
+  });
+
+  it('a set logged under the replaced id of a workout goes to the real one', async () => {
+    const outbox = new Outbox(async (c) => (c.type === 'start-workout' ? { remap: { from: W1, to: W2 } } : undefined), now);
+    await outbox.enqueue({ type: 'start-workout', id: W1, routineDayId: 'd1' });
+    await outbox.drain();
+    await outbox.enqueue(upsert(W1, 'a'));
+    expect((await outbox.items()).map((i) => i.command)).toEqual([upsert(W2, 'a')]);
+  });
+});
+
 describe('backoffMs', () => {
   it('doubles from one second and caps at five minutes', () => {
     expect([1, 2, 3, 4].map(backoffMs)).toEqual([1000, 2000, 4000, 8000]);

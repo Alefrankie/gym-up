@@ -9,6 +9,9 @@
 //   network / 5xx / 408 / 429   it stays; attempts grows and the next try is delayed (exponential, max 5 min)
 //   401           it stays and draining stops (the user must sign in again); attempts do not grow
 //   other 4xx     the server rejected it for good: it moves to `failed` and draining continues
+//
+// A command can be replaced or dropped while it is being sent. Then its outcome is about something nobody wants any
+// more: the newer command stays in its place and is sent next, and a dropped one does not come back.
 
 import type { UpsertSetRequest } from '@gym-up/contracts';
 import { ApiRequestError, NetworkError } from '../api/errors';
@@ -86,17 +89,36 @@ function retargeted(c: Command, remap: Remap): Command {
 
 export class Outbox {
   private draining = false;
+  /** The queued item whose answer is awaited: the server may already have it. */
+  private sending: number | null = null;
+  /** Workouts the server answered with another id: a screen still open on the old one keeps logging under it. */
+  private readonly remaps: Remap[] = [];
+  /** Grows with every queued command: tells whether something changed while an answer was on its way. */
+  changes = 0;
+  private last: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly send: Sender,
     private readonly now: () => number = Date.now,
   ) {}
 
+  /** One change to the queue at a time: each one reads it before writing. */
+  private exclusive<T>(change: () => Promise<T>): Promise<T> {
+    const run = this.last.then(change);
+    this.last = run.catch(() => {});
+    return run;
+  }
+
   /**
    * Adds a command. An `upsert-set` for a set that already has a pending command replaces it in place
    * (only the latest values matter, and its position before a later `finish-workout` is preserved).
    */
-  async enqueue(command: Command): Promise<void> {
+  enqueue(command: Command): Promise<void> {
+    this.changes++;
+    return this.exclusive(() => this.add(this.remaps.reduce(retargeted, command)));
+  }
+
+  private async add(command: Command): Promise<void> {
     const key = commandKey(command);
     if (key) {
       const items = await this.items();
@@ -123,15 +145,20 @@ export class Outbox {
 
   /**
    * Removes every queued command of a workout (its sets, its finish) because the workout is being cancelled.
-   * Returns true when its `start-workout` was still waiting: the server never heard of it, so there is nothing to cancel there.
+   * Returns true when its `start-workout` was never tried: the server has not heard of it, so there is nothing to
+   * cancel there. After a try that got no answer it may have.
    */
-  async dropWorkout(workoutId: string): Promise<boolean> {
+  dropWorkout(workoutId: string): Promise<boolean> {
+    return this.exclusive(() => this.drop(workoutId));
+  }
+
+  private async drop(workoutId: string): Promise<boolean> {
     let startNeverSent = false;
     for (const i of await this.items()) {
       const c = i.command;
       const mine = c.type === 'start-workout' ? c.id === workoutId : 'workoutId' in c && c.workoutId === workoutId;
       if (!mine) continue;
-      if (c.type === 'start-workout') startNeverSent = true;
+      if (c.type === 'start-workout') startNeverSent = i.attempts === 0 && i.seq !== this.sending;
       await idb.delete('outbox', i.seq!);
     }
     return startNeverSent;
@@ -197,14 +224,15 @@ export class Outbox {
           result.stoppedBy = 'backoff';
           break;
         }
+        this.sending = item.seq!;
         try {
           const outcome = await this.send(item.command);
-          await idb.delete('outbox', item.seq!);
+          await this.exclusive(async () => {
+            if (await this.unchanged(item)) await idb.delete('outbox', item.seq!);
+            if (outcome?.remap) await this.applyRemap(outcome.remap);
+          });
           result.sent++;
-          if (outcome?.remap) {
-            result.remaps.push(outcome.remap);
-            await this.applyRemap(outcome.remap);
-          }
+          if (outcome?.remap) result.remaps.push(outcome.remap);
         } catch (err) {
           if (err instanceof ApiRequestError && err.status === 401) {
             result.stoppedBy = 'auth';
@@ -215,16 +243,24 @@ export class Outbox {
             (err instanceof ApiRequestError && (err.status >= 500 || err.status === 408 || err.status === 429));
           if (retryable) {
             const attempts = item.attempts + 1;
-            await idb.put('outbox', { ...item, attempts, nextAttemptAt: this.now() + backoffMs(attempts) });
+            await this.exclusive(async () => {
+              const current = await idb.get<OutboxItem>('outbox', item.seq!);
+              if (current) await idb.put('outbox', { ...current, attempts, nextAttemptAt: this.now() + backoffMs(attempts) });
+            });
             result.stoppedBy = err instanceof NetworkError ? 'network' : 'server';
             break;
           }
           // The server rejected the command (validation, ownership, unknown workout): keep it for the user.
           const status = err instanceof ApiRequestError ? err.status : 0;
           const message = err instanceof Error ? err.message : 'Error desconocido';
-          await idb.delete('outbox', item.seq!);
-          await idb.put('failed', { ...item, seq: item.seq!, error: message, status } satisfies FailedItem);
-          result.failed++;
+          await this.exclusive(async () => {
+            if (!(await this.unchanged(item))) return;
+            await idb.delete('outbox', item.seq!);
+            await idb.put('failed', { ...item, seq: item.seq!, error: message, status } satisfies FailedItem);
+            result.failed++;
+          });
+        } finally {
+          this.sending = null;
         }
       }
     } finally {
@@ -234,7 +270,14 @@ export class Outbox {
     return result;
   }
 
+  /** Whether the queue still holds this very command, not a newer one in its place. */
+  private async unchanged(item: OutboxItem): Promise<boolean> {
+    const current = await idb.get<OutboxItem>('outbox', item.seq!);
+    return !!current && JSON.stringify(current.command) === JSON.stringify(item.command);
+  }
+
   private async applyRemap(remap: Remap): Promise<void> {
+    this.remaps.push(remap);
     for (const item of await this.items()) {
       const next = retargeted(item.command, remap);
       if (next !== item.command) await idb.put('outbox', { ...item, command: next });
