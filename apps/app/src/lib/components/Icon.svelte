@@ -64,3 +64,10 @@
 >
   <path d={PATHS[name]} />
 </svg>
+
+<style>
+  /* Beside a long or enlarged label the text wraps; the icon keeps its size. */
+  svg {
+    flex: none;
+  }
+</style>

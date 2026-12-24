@@ -24,6 +24,7 @@
   import { blobToBase64, compressImage } from '#lib/image';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
+  import FirstStep from '#lib/components/FirstStep.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import RecipeBrowser from '#lib/components/RecipeBrowser.svelte';
 
@@ -272,10 +273,11 @@
   {/if}
 
 
-  <SectionHeader title={t('nutrition.recent')} />
   {#if entries.length === 0}
-    <p class="muted">{t('nutrition.empty')}</p>
+    <!-- Only once the day has loaded: before that, "none yet" may not be true. -->
+    {#if summary}<FirstStep icon="utensils" title={t('nutrition.empty')} text={t('nutrition.emptyText')} />{/if}
   {:else}
+    <SectionHeader title={t('nutrition.recent')} />
     <ul class="list">
       {#each entries as e (e.id)}
         <li>
@@ -303,7 +305,7 @@
   .goal-toggle {
     justify-self: start;
     min-height: 44px;
-    padding: 0 0.25rem;
+    padding: 0;
     background: none;
     box-shadow: none;
     color: var(--accent-hi);
@@ -345,7 +347,7 @@
   }
   .macros {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(4.5rem, 100%), 1fr));
     gap: 0.5rem;
     margin-top: 0.9rem;
     padding-top: 0.9rem;

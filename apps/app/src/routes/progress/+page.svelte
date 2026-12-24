@@ -34,6 +34,7 @@
   import AppNav from '#lib/components/AppNav.svelte';
   import ColumnChart from '#lib/components/ColumnChart.svelte';
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
+  import FirstStep from '#lib/components/FirstStep.svelte';
   import Icon from '#lib/components/Icon.svelte';
 
   const RANGES: Array<{ value: DateRange; label: MessageKey }> = [
@@ -196,12 +197,7 @@
   {#if streak}
     {#if fresh}
       <!-- Nothing to measure yet: one way forward instead of a wall of zeros. -->
-      <section class="card first">
-        <span class="first-mark"><Icon name="chart" size={24} /></span>
-        <h2>{t('progress.firstTitle')}</h2>
-        <p>{t('progress.firstText')}</p>
-        <a class="first-go" href="/dashboard"><Icon name="bolt" size={18} /> {t('progress.firstGo')}</a>
-      </section>
+      <FirstStep icon="chart" title={t('progress.firstTitle')} text={t('progress.firstText')} href="/dashboard" action={t('progress.firstGo')} />
     {:else}
     <div class="tiles">
       <!-- Tablero tiles (DR-0037): the number is the tile; the caption says what it counts. -->
@@ -327,47 +323,6 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.75rem;
     margin-bottom: 0.75rem;
-  }
-  .first {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-    padding-block: 1.75rem;
-    text-align: center;
-  }
-  .first-mark {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent-hi);
-  }
-  .first h2,
-  .first p {
-    margin: 0;
-    text-wrap: balance;
-  }
-  .first p {
-    max-width: min(34ch, 100%);
-    color: var(--muted);
-  }
-  .first-go {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-height: 48px;
-    margin-top: 0.25rem;
-    padding: 0.5rem 1.5rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 650;
-    text-decoration: none;
   }
   .past-hint {
     margin: 0.75rem 0 0;

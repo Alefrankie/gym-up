@@ -368,6 +368,14 @@
       "tier": 2,
       "scope": "system",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0047",
+      "title": "Each week is measured with the goal it had",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -573,6 +581,11 @@
     },
     {
       "from": "DR-0046",
+      "to": "DR-0044",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0047",
       "to": "DR-0044",
       "type": "depends_on"
     }

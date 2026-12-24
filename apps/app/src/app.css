@@ -150,7 +150,9 @@ h3 {
 
 /* DR-0037 type scale: screen titles at 28 px, section titles at 18 px. */
 h1 {
-  font-size: 1.75rem;
+  /* With very large text a long word ("Alimentación") still fits a narrow phone. */
+  font-size: min(1.75rem, 13vw);
+  overflow-wrap: break-word;
   margin: 0.75rem 0 1rem;
 }
 

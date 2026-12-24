@@ -10,7 +10,7 @@
   import { volumeText, weightUnit } from '#lib/weight';
   import { formatCompactDuration, formatMonthVolume, groupHistoryByMonth } from '#lib/history-month';
   import AppNav from '#lib/components/AppNav.svelte';
-  import Icon from '#lib/components/Icon.svelte';
+  import FirstStep from '#lib/components/FirstStep.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
 
   /** Pages loaded so far, newest first; scrolling down adds the next one. */
@@ -94,11 +94,7 @@
   {#if !pages.length && !error}
     <Skeleton rows={7} tile={44} height={68} />
   {:else if pages.length && items.length === 0}
-    <section class="card empty">
-      <Icon name="dumbbell" size={20} />
-      <p>{t('history.empty')}</p>
-      <a href="/dashboard">{t('history.startToday')}</a>
-    </section>
+    <FirstStep icon="history" title={t('history.empty')} text={t('history.emptyText')} href="/dashboard" action={t('progress.firstGo')} />
   {:else if pages.length}
     {#each shown as g (g.key)}
       {@const monthVol = formatMonthVolume(g.totalVolume, dateLocale(), weightUnit())}

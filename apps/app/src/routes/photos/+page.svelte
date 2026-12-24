@@ -11,6 +11,7 @@
   import { compressImage } from '#lib/image';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
+  import FirstStep from '#lib/components/FirstStep.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Overlay from '#lib/components/Overlay.svelte';
 
@@ -109,10 +110,7 @@
   {#if !photos && !error}
     <Skeleton variant="card" rows={2} height={200} />
   {:else if photos && photos.length === 0}
-    <section class="card empty">
-      <Icon name="camera" size={20} />
-      <p class="muted">{t('photos.empty')}</p>
-    </section>
+    <FirstStep icon="camera" title={t('photos.empty')} text={t('photos.emptyText')} />
   {:else if photos}
     <div class="grid">
       {#each photos as p (p.id)}
