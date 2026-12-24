@@ -24,7 +24,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: 6.5rem 1fr 2.5rem;
+    grid-template-columns: min(6.5rem, 50%) minmax(0, 1fr) 2.5rem;
     align-items: center;
     gap: 0.6rem;
     font-size: var(--t-sm);

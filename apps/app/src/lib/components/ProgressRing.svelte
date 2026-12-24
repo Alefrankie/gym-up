@@ -23,14 +23,16 @@
     children?: Snippet;
   } & Omit<HTMLAttributes<HTMLDivElement>, 'children'> = $props();
 
+  /** Grows with very large text (from about 125 %), so the number inside keeps fitting. */
+  const side = $derived(`max(${size}px, ${size / 20}rem)`);
   const c = $derived(size / 2);
   const r = $derived(size / 2 - stroke / 2 - 1.5);
   const C = $derived(2 * Math.PI * r);
   const arc = $derived(Math.max(0, Math.min(1, value || 0)) * C);
 </script>
 
-<div class="ring" class:resting style:width={`${size}px`} style:height={`${size}px`} {...rest}>
-  <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
+<div class="ring" class:resting style:width={side} style:height={side} {...rest}>
+  <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" aria-hidden="true">
     <circle cx={c} cy={c} {r} class="track" stroke-width={stroke} />
     <circle cx={c} cy={c} {r} class="fill" stroke-width={stroke} stroke-dasharray={`${arc} ${C}`} transform={`rotate(-90 ${c} ${c})`} />
   </svg>

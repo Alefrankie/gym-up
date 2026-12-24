@@ -566,9 +566,10 @@
     opacity: 0;
     transition: translate 200ms var(--ease), opacity 200ms var(--ease);
   }
+  /* Ring beside the text; with very large text it goes above it. */
   .upnext {
-    display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.9rem 1rem;
     padding: 1rem;
@@ -619,7 +620,7 @@
     z-index: 1;
   }
   .rest-ctl {
-    grid-column: 1 / -1;
+    flex: 1 0 100%;
     display: flex;
     gap: 0.4rem;
   }
@@ -645,6 +646,7 @@
   }
   .done-list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .finish-row {
     display: flex;
@@ -676,6 +678,7 @@
     text-transform: uppercase;
   }
   .upnext-text {
+    flex: 1 1 5.5rem;
     display: grid;
     gap: 0.15rem;
     min-width: 0;

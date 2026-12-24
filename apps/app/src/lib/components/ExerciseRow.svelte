@@ -240,6 +240,7 @@
     flex: 1;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
   }
   strong {
@@ -249,6 +250,7 @@
     overflow-wrap: anywhere;
   }
   .meta {
+    overflow-wrap: anywhere;
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;

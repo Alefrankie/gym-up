@@ -317,9 +317,10 @@
   .day {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
+    /* Capped so very large text keeps the width for words, not for gaps. */
+    gap: min(0.8rem, 4vw);
     min-height: 72px;
-    padding: 0.6rem 0.9rem;
+    padding: 0.6rem min(0.9rem, 4vw);
     border-radius: inherit;
     color: var(--text);
     text-decoration: none;

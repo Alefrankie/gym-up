@@ -372,7 +372,7 @@
   .labels,
   .col {
     display: grid;
-    grid-template-rows: 16px repeat(7, 18px);
+    grid-template-rows: max(16px, 1rem) repeat(7, 18px);
     gap: 4px;
   }
   .labels span {
