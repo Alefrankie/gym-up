@@ -1,4 +1,5 @@
 import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
+import { toDisplayVolume, type WeightUnit } from '#lib/weight';
 
 /** Minimum duration (1 min) to show time/kcal; below this is usually a quick back-fill, not training time. */
 export const MIN_MEANINGFUL_DURATION_S = 60;
@@ -151,8 +152,9 @@ export function groupHistoryByMonth(
   });
 }
 
-/** Formats monthly volume as tonnes when >= 1,000 kg (e.g. "98,4" + "t"), otherwise kg. */
-export function formatMonthVolume(totalKg: number, locale: string): { value: string; unit: 't' | 'kg' } {
+/** Formats monthly volume as tonnes when >= 1,000 kg (e.g. "98,4" + "t"), otherwise kg; whole pounds for who reads pounds. */
+export function formatMonthVolume(totalKg: number, locale: string, unit: WeightUnit = 'kg'): { value: string; unit: 't' | 'kg' | 'lbs' } {
+  if (unit === 'lbs') return { value: toDisplayVolume(totalKg, unit).toLocaleString(locale), unit };
   if (totalKg >= 1000) {
     return {
       value: (totalKg / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),

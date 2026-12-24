@@ -11,14 +11,13 @@ import { sync } from './sync.svelte';
 import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, type WorkoutSnapshot } from './workout-session';
 import { session } from '#lib/session';
 import { t } from '#lib/i18n';
+import { toDisplay, weightText } from '#lib/weight';
 
-const KG_TO_LBS = 2.20462;
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 
 /** A server set's right side, kept locally only when it differs from the left (DR-0040). */
 const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
   e.repsRight != null && e.repsRight !== e.reps ? e.repsRight : null;
-export const toDisplay = (kg: number, u: 'kg' | 'lbs') => (u === 'lbs' ? Math.round(kg * KG_TO_LBS * 10) / 10 : kg);
 
 /** Drops a drop set may have after its first weight; the API accepts the same (DR-0033). */
 export const MAX_DROPS = 5;
@@ -549,7 +548,7 @@ export class WorkoutView {
 
     const before = this.lastWeightFor(ex, n);
     if (before !== null && r.weight > 0 && r.weight < before && !this.#dropped.has(ex.exerciseId)) {
-      if (coachSay('weightDrop', { exercise: ex.exerciseName, weight: `${r.weight} ${this.unit}`, reps: r.reps })) this.#dropped.add(ex.exerciseId);
+      if (coachSay('weightDrop', { exercise: ex.exerciseName, weight: `${weightText(r.weight)} ${this.unit}`, reps: r.reps })) this.#dropped.add(ex.exerciseId);
     }
   }
 
@@ -569,9 +568,9 @@ export class WorkoutView {
     );
     coachSay(reaction, {
       exercise: ex.exerciseName,
-      weight: `${r.weight} ${this.unit}`,
+      weight: `${weightText(r.weight)} ${this.unit}`,
       reps: r.reps,
-      ...(previous ? { prevWeight: `${previous.weight} ${this.unit}`, prevReps: previous.reps } : {}),
+      ...(previous ? { prevWeight: `${weightText(previous.weight)} ${this.unit}`, prevReps: previous.reps } : {}),
     });
   }
 

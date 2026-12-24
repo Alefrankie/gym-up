@@ -1,0 +1,45 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { i18n } from '#lib/i18n';
+import { bigVolume, bodyToDisplay, bodyToKg, parseWeight, volumeText, weightText } from './weight';
+
+const inLanguage = (l: 'es' | 'en' | 'pt') => vi.spyOn(i18n, 'locale', 'get').mockReturnValue(l);
+afterEach(() => vi.restoreAllMocks());
+
+describe('weights', () => {
+  it('uses the decimal mark of the language', () => {
+    inLanguage('es');
+    expect(weightText(42.5)).toBe('42,5');
+    inLanguage('pt');
+    expect(weightText(41.25)).toBe('41,25');
+    inLanguage('en');
+    expect(weightText(42.5)).toBe('42.5');
+    expect(weightText(60)).toBe('60');
+  });
+
+  it('reads back what it shows, in every language', () => {
+    for (const l of ['es', 'en', 'pt'] as const) {
+      inLanguage(l);
+      for (const v of [0, 2.5, 41.25, 100, 1000, 12500.5]) expect(parseWeight(weightText(v))).toBe(v);
+    }
+  });
+
+  it('shows weight lifted in the unit of the reader', () => {
+    inLanguage('en');
+    expect(volumeText(6372, 'kg')).toBe('6,372');
+    expect(volumeText(6372, 'lbs')).toBe('14,048');
+    expect(bigVolume(6372, 'kg')).toEqual({ value: 6.4, decimals: 1, unit: 't' });
+    expect(bigVolume(6372, 'lbs')).toEqual({ value: 14048, decimals: 0, unit: 'lbs' });
+  });
+
+  it('keeps a body weight through its box, half kilos included', () => {
+    for (const kg of [72.5, 60, 81.3]) for (const unit of ['kg', 'lbs'] as const) expect(bodyToKg(bodyToDisplay(kg, unit), unit)).toBe(kg);
+  });
+
+  it('accepts a comma or a dot and refuses the rest', () => {
+    expect(parseWeight(' 42,5 ')).toBe(42.5);
+    expect(parseWeight('42.5')).toBe(42.5);
+    expect(parseWeight('')).toBeNull();
+    expect(parseWeight('-5')).toBeNull();
+    expect(parseWeight('abc')).toBeNull();
+  });
+});

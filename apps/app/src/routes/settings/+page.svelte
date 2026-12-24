@@ -10,7 +10,7 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { API_URL } from '#lib/api/config';
   import { session } from '#lib/session';
-  import { toDisplay } from '#lib/offline/workout-view.svelte';
+  import { bodyToDisplay, bodyToKg, type WeightUnit } from '#lib/weight';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { i18n, t, type LocalePreference } from '#lib/i18n';
@@ -21,7 +21,13 @@
   import { coachRecordings } from '#lib/coach/recordings.svelte';
 
   let displayName = $state('');
-  let weightUnit = $state<'kg' | 'lbs'>('kg');
+  let weightUnit = $state<WeightUnit>('kg');
+  /** The unit the body weight in the box is written in: it follows the picker, converting what is there. */
+  let bodyUnit: WeightUnit = 'kg';
+  function followUnit() {
+    if (bodyWeight) bodyWeight = bodyToDisplay(bodyToKg(bodyWeight, bodyUnit), weightUnit);
+    bodyUnit = weightUnit;
+  }
   let routineType = $state<'hombre' | 'mujer'>('hombre');
   // Shown in the chosen unit, stored in kg.
   let bodyWeight = $state<number | null>(null);
@@ -39,7 +45,8 @@
     displayName = user.displayName;
     weightUnit = user.weightUnit;
     routineType = user.routineType;
-    bodyWeight = user.bodyWeightKg ? Math.round(toDisplay(user.bodyWeightKg, user.weightUnit)) : null;
+    bodyUnit = user.weightUnit;
+    bodyWeight = user.bodyWeightKg ? bodyToDisplay(user.bodyWeightKg, user.weightUnit) : null;
     coachTone = user.coachTone;
     addressForm = user.addressForm;
   });
@@ -108,7 +115,7 @@
     event.preventDefault();
     message = null;
     error = null;
-    const bodyWeightKg = bodyWeight ? Math.round((weightUnit === 'lbs' ? bodyWeight / 2.20462 : bodyWeight) * 10) / 10 : null;
+    const bodyWeightKg = bodyWeight ? bodyToKg(bodyWeight, weightUnit) : null;
     const body: UpdateProfileRequest = { displayName, weightUnit, routineType, bodyWeightKg };
     if (!updateProfileRequestSchema.safeParse(body).success) {
       error = t('settings.nameInvalid');
@@ -172,7 +179,7 @@
       </label>
       <label>
         {t('settings.weightUnit')}
-        <Select bind:value={weightUnit} options={[{ value: 'kg', label: t('settings.kg') }, { value: 'lbs', label: t('settings.lbs') }]} />
+        <Select bind:value={weightUnit} onchange={followUnit} options={[{ value: 'kg', label: t('settings.kg') }, { value: 'lbs', label: t('settings.lbs') }]} />
       </label>
       <label>
         {t('settings.bodyWeight', { unit: weightUnit })}

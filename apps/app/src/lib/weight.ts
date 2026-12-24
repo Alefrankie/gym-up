@@ -1,0 +1,41 @@
+import { dateLocale } from '#lib/i18n';
+import { session } from '#lib/session';
+
+export type WeightUnit = 'kg' | 'lbs';
+
+export const KG_TO_LBS = 2.20462;
+
+/** The unit the signed-in person reads weights in. Storage is always kg. */
+export const weightUnit = (): WeightUnit => session.user?.weightUnit ?? 'kg';
+
+/** Stored kilos in the unit shown. */
+export const toDisplay = (kg: number, unit: WeightUnit): number => (unit === 'lbs' ? Math.round(kg * KG_TO_LBS * 10) / 10 : kg);
+
+/** A body weight typed in the unit shown, as stored: kilos with one decimal. */
+export const bodyToKg = (value: number, unit: WeightUnit): number => Math.round((unit === 'lbs' ? value / KG_TO_LBS : value) * 10) / 10;
+
+/** A body weight as its box shows it, one decimal at most. */
+export const bodyToDisplay = (kg: number, unit: WeightUnit): number => Math.round(toDisplay(kg, unit) * 10) / 10;
+
+/** Weight lifted, whole, in the unit shown. */
+export const toDisplayVolume = (kg: number, unit: WeightUnit): number => Math.round(unit === 'lbs' ? kg * KG_TO_LBS : kg);
+
+/** Weight lifted in a session or a day, whole, without its unit: "6.372". */
+export const volumeText = (kg: number, unit: WeightUnit = weightUnit()): string => toDisplayVolume(kg, unit).toLocaleString(dateLocale());
+
+/** Weight lifted over a week or a month, for a big figure: tonnes with one decimal, or whole pounds. */
+export const bigVolume = (kg: number, unit: WeightUnit = weightUnit()): { value: number; decimals: number; unit: 't' | 'lbs' } =>
+  unit === 'lbs' ? { value: toDisplayVolume(kg, unit), decimals: 0, unit } : { value: Math.round(kg / 100) / 10, decimals: 1, unit: 't' };
+
+/**
+ * A weight as the reader writes it: "42,5" in Spanish and Portuguese, "42.5" in English. Never groups thousands,
+ * so the same text can sit in a box and be read back (`parseWeight`).
+ */
+export const weightText = (value: number): string => value.toLocaleString(dateLocale(), { maximumFractionDigits: 2, useGrouping: false });
+
+/** What was typed in a weight box, with a comma or a dot; null when it is empty, negative or not a number. */
+export function parseWeight(text: string): number | null {
+  const raw = text.trim().replace(',', '.');
+  const value = Number(raw);
+  return raw !== '' && Number.isFinite(value) && value >= 0 ? value : null;
+}

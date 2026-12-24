@@ -283,7 +283,7 @@
             <Icon name="utensils" size={18} />
             <span class="grow">
               <strong>{Math.round(e.totalCalories)} kcal</strong>
-              <span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>
+              {#if e.totalProtein || e.totalCarbs || e.totalFat}<span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>{/if}
               <span class="muted">{e.foodItems.map((f) => f.name).join(', ') || t('nutrition.meal')} · {time(e.loggedAt)}</span>
             </span>
           </div>

@@ -3,6 +3,7 @@
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { estimateKcal } from '#lib/workout-math';
+  import { volumeText, weightUnit } from '#lib/weight';
   import { formatCompactDuration, isMeaningfulDuration } from '#lib/history-month';
   import Icon from './Icon.svelte';
   import SetTypeBadge from './SetTypeBadge.svelte';
@@ -53,7 +54,7 @@
       </span>
     </span>
     {#if item.status !== 'in_progress'}
-      <span class="vol"><b>{Math.round(item.totalVolume).toLocaleString(dateLocale())}</b> kg</span>
+      <span class="vol"><b>{volumeText(item.totalVolume)}</b> {weightUnit()}</span>
     {/if}
   </a>
 {:else}
@@ -100,7 +101,7 @@
 
     <span class="wright">
       {#if item.status !== 'in_progress'}
-        <span class="vol"><b>{Math.round(item.totalVolume).toLocaleString(dateLocale())}</b> kg</span>
+        <span class="vol"><b>{volumeText(item.totalVolume)}</b> {weightUnit()}</span>
       {/if}
       <span class="chev" aria-hidden="true"><Icon name="right" size={16} /></span>
     </span>

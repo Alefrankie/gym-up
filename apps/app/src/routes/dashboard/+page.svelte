@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bigVolume } from '#lib/weight';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import StatTile from '#lib/components/StatTile.svelte';
   import { exerciseName } from '#lib/exercise-name';
@@ -316,8 +317,7 @@
   }
   /** Today's finished workout from the history page already loaded, for the done card's figures. */
   const historyItem = (id: string | null | undefined) => (id ? (historyItems.find((h) => h.id === id) ?? null) : null);
-  /** Volume in tonnes with one decimal, as the week tile shows it. */
-  const tonnes = (kg: number) => (Math.round(kg / 100) / 10).toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
+  const weekLifted = $derived(bigVolume(weekVolume.now));
 </script>
 
 <!-- Today's routine already done (DR-0037, variant D): a full ring and the session's figures lead to its summary;
@@ -338,7 +338,8 @@
           <span class="fact"><span class="k">{t('finish.duration')}</span><span class="v">{formatCompactDuration(item.durationSeconds)}</span></span>
         {/if}
         {#if item.totalVolume > 0}
-          <span class="fact"><span class="k">{t('summary.volume')}</span><span class="v ember">{tonnes(item.totalVolume)}<small>t</small></span></span>
+          {@const lifted = bigVolume(item.totalVolume)}
+          <span class="fact"><span class="k">{t('summary.volume')}</span><span class="v ember">{lifted.value.toLocaleString(dateLocale())}<small>{lifted.unit}</small></span></span>
         {/if}
         <span class="fact"><span class="k">{t('workout.exercises')}</span><span class="v">{item.exerciseCount}</span></span>
       </span>
@@ -539,7 +540,7 @@
         {#each weekDays as d (d)}<i class:done={trainedDays.has(d)} class:now={d === localDay()}></i>{/each}
       </span>
     </StatTile>
-    <StatTile label={t('home.weekVolume')} value={Math.round(weekVolume.now / 100) / 10} decimals={1} unit="t" tone="ember" size="lg">
+    <StatTile label={t('home.weekVolume')} value={weekLifted.value} decimals={weekLifted.decimals} unit={weekLifted.unit} tone="ember" size="lg">
       {#if weekVolume.prev > 0}
         {@const pct = Math.round(((weekVolume.now - weekVolume.prev) / weekVolume.prev) * 100)}
         <span class="delta" class:up={pct >= 0}>{pct >= 0 ? '▲' : '▼'} {t('home.vsLastWeek', { n: Math.abs(pct) })}</span>

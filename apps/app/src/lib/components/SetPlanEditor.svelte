@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
+  import { parseWeight, weightText } from '#lib/weight';
   import { PROGRAM_LIMITS, type SetPlan, type SetType } from '@gym-up/contracts';
   import SetRows, { type SetRowItem } from './SetRows.svelte';
   import SectionHeader from './SectionHeader.svelte';
@@ -20,8 +21,8 @@
   const shown = (kg: number | undefined) => (kg === undefined ? '' : unit === 'lbs' ? Math.round((kg / KG_PER_LB) * 10) / 10 : kg);
 
   function setWeight(i: number, raw: string) {
-    const v = raw.trim() === '' ? undefined : Math.max(0, Number(raw));
-    const kg = v === undefined || Number.isNaN(v) ? undefined : unit === 'lbs' ? Math.round(v * KG_PER_LB * 10) / 10 : v;
+    const v = parseWeight(raw);
+    const kg = v === null ? undefined : unit === 'lbs' ? Math.round(v * KG_PER_LB * 10) / 10 : v;
     const { weight: _old, ...rest } = sets[i]!;
     sets[i] = kg === undefined ? rest : { ...rest, weight: kg };
     onchange();
@@ -86,10 +87,10 @@
   }}
   onweight={(r, input, phase) => {
     const i = r.n - 1;
-    if (phase === 'input') return setWeight(i, input.value.replace(',', '.'));
+    if (phase === 'input') return setWeight(i, input.value);
     if (phase !== 'change') return;
     const kg = sets[i]?.weight;
     const before = sets[i]?.type === 'warmup' ? undefined : (last[number(i) - 1] ?? last.at(-1));
-    if (kg !== undefined && kg > 0 && before !== undefined && kg < before) coachSay('weightDrop', { weight: `${shown(kg)} ${unit}` });
+    if (kg !== undefined && kg > 0 && before !== undefined && kg < before) coachSay('weightDrop', { weight: `${weightText(Number(shown(kg)))} ${unit}` });
   }}
 />

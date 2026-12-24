@@ -57,6 +57,10 @@ describe('formatMonthVolume', () => {
     expect(formatMonthVolume(1000, 'en')).toEqual({ value: '1.0', unit: 't' });
     expect(formatMonthVolume(850, 'en')).toEqual({ value: '850', unit: 'kg' });
   });
+
+  it('uses whole pounds for who reads pounds', () => {
+    expect(formatMonthVolume(9283, 'en', 'lbs')).toEqual({ value: '20,465', unit: 'lbs' });
+  });
 });
 
 describe('groupHistoryByMonth', () => {

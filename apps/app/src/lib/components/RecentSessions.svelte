@@ -2,7 +2,7 @@
   import { exerciseHistoryResponseSchema } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { cachedGet } from '#lib/offline/cache';
-  import { toDisplay } from '#lib/offline/workout-view.svelte';
+  import { toDisplay, weightText } from '#lib/weight';
   import Icon from './Icon.svelte';
 
   /**
@@ -53,19 +53,19 @@
     <div class="sess">
       {#if lastBest}
         <div class="se cur">
-          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={`${(lastBest.w / top) * 100}%`}></i></span><b>{lastBest.w} {unit} × {lastBest.r}</b></div>
+          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={`${(lastBest.w / top) * 100}%`}></i></span><b>{weightText(lastBest.w)} {unit} × {lastBest.r}</b></div>
           <div class="se-sets">
-            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w} × {x.r}</span>{/each}
+            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{weightText(x.w)} × {x.r}</span>{/each}
           </div>
         </div>
       {:else if head}
         <div class="se cur">
-          <div class="se-h"><small>{ago(head.iso)}</small><span class="se-bar"><i style:width={`${(head.v / top) * 100}%`}></i></span><b>{head.v} {unit}</b></div>
+          <div class="se-h"><small>{ago(head.iso)}</small><span class="se-bar"><i style:width={`${(head.v / top) * 100}%`}></i></span><b>{weightText(head.v)} {unit}</b></div>
         </div>
       {/if}
       {#each older as p (p.key)}
         <div class="se">
-          <div class="se-h"><small>{p.d}</small><span class="se-bar"><i style:width={`${(p.v / top) * 100}%`}></i></span><b>{p.v} {unit}</b></div>
+          <div class="se-h"><small>{p.d}</small><span class="se-bar"><i style:width={`${(p.v / top) * 100}%`}></i></span><b>{weightText(p.v)} {unit}</b></div>
         </div>
       {/each}
     </div>

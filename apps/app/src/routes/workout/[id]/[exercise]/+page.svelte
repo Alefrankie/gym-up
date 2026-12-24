@@ -5,13 +5,14 @@
   import { askConfirm } from '#lib/confirm.svelte';
   import { untrack } from 'svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { parseWeight, toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { equipment, muscle } from '#lib/labels';
   import { REST_SECONDS, restTimer } from '#lib/offline/rest.svelte';
   import { useWorkoutView } from '#lib/offline/workout-context';
-  import { MAX_DROPS, toDisplay } from '#lib/offline/workout-view.svelte';
+  import { MAX_DROPS } from '#lib/offline/workout-view.svelte';
   import type { SetType } from '@gym-up/contracts';
   import { t, tn } from '#lib/i18n';
   import Icon from '#lib/components/Icon.svelte';
@@ -142,7 +143,7 @@
     step={t('workout.exerciseOf', { n: index + 1, total: exercises.length })}
     top={[muscle(ex.muscleGroup), ex.equipment ? equipment(ex.equipment) : null].filter(Boolean).join(' · ')}
   >
-    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{toDisplay(ex!.last.record.weight, view.unit)} {view.unit} × {ex!.last.record.reps}</b>{:else if !ex!.last}{' · '}{t('workout.firstTime')}{/if}{/snippet}
+    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{weightText(toDisplay(ex!.last.record.weight, view.unit))} {view.unit} × {ex!.last.record.reps}</b>{:else if !ex!.last}{' · '}{t('workout.firstTime')}{/if}{/snippet}
     {#if bodyweight && !bodyWeight}<a class="hlink" href="/settings">{t('workout.bodyWeightUnset')}</a>{/if}
   </ExerciseHero>
 
@@ -204,13 +205,11 @@
       if (!r) return;
       if (phase === 'input') r.awaitingHistory = false;
       if (phase !== 'change') return;
-      const raw = input.value.trim().replace(',', '.');
-      const weight = Number(raw);
-      if (!raw || !Number.isFinite(weight) || weight < 0) {
-        input.value = String(r.weight);
+      const weight = parseWeight(input.value);
+      if (weight === null || r.weight === weight) {
+        input.value = weightText(r.weight);
         return;
       }
-      if (r.weight === weight) return;
       r.weight = weight;
       view.weightChanged(ex, n);
       view.edited(ex.exerciseId, n);
@@ -222,16 +221,15 @@
       if (!d) return;
       if (phase === 'change') return view.editedDrop(ex, n, i);
       if (phase === 'blur') {
-        input.value = String(field === 'reps' ? d.reps : d.weight);
+        input.value = field === 'reps' ? String(d.reps) : weightText(d.weight);
         return;
       }
       if (field === 'reps') {
         const value = Number(input.value);
         if (Number.isInteger(value) && value >= 1 && value <= 100) d.reps = value;
       } else {
-        const raw = input.value.replace(',', '.');
-        const value = Number(raw);
-        if (raw !== '' && Number.isFinite(value) && value >= 0) d.weight = value;
+        const value = parseWeight(input.value);
+        if (value !== null) d.weight = value;
       }
     }}
     ondropcheck={({ n }, i) => {

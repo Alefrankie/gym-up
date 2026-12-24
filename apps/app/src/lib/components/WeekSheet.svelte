@@ -3,6 +3,7 @@
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { localDay } from '#lib/dates';
+  import { volumeText, weightUnit } from '#lib/weight';
   import Sheet from './Sheet.svelte';
 
   /** The week behind Home's "This week" tile: each day with what was trained, or a way to log or train it. */
@@ -48,7 +49,7 @@
             <strong>{dayLabel(w.routineDayName)}</strong>
             <span class="muted">{tn('week.exercises', w.exerciseCount)}</span>
           </a>
-          {#if w.status === 'completed'}<span class="kg">{Math.round(w.totalVolume).toLocaleString(dateLocale())} kg</span>{/if}
+          {#if w.status === 'completed'}<span class="kg">{volumeText(w.totalVolume)} {weightUnit()}</span>{/if}
         {:else if future}
           <span class="what muted">{t('week.upcoming')}</span>
         {:else}

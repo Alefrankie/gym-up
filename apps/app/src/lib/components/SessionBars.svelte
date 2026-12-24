@@ -25,12 +25,14 @@
   const best = $derived(Math.max(...values));
   const low = $derived(Math.min(...shown));
   const latest = $derived(values.at(-1) ?? 0);
-  const fmt = (v: number) => v.toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
+  const fmt = (v: number) => v.toLocaleString(dateLocale(), { maximumFractionDigits: 2 });
+  /** Decimals a figure needs, up to two: plates of 1.25 kg are real. */
+  const decimals = (v: number) => (Number.isInteger(v) ? 0 : Number.isInteger(Math.round(v * 100) / 10) ? 1 : 2);
 </script>
 
 <div class="tiles">
-  <StatTile label={t('progress.record')} value={best} decimals={best % 1 ? 1 : 0} {unit} tone="ember" size="sm" inset />
-  <StatTile label={t('progress.latest')} value={latest} decimals={latest % 1 ? 1 : 0} {unit} size="sm" inset />
+  <StatTile label={t('progress.record')} value={best} decimals={decimals(best)} {unit} tone="ember" size="sm" inset />
+  <StatTile label={t('progress.latest')} value={latest} decimals={decimals(latest)} {unit} size="sm" inset />
   <StatTile label={t('progress.sessions')} value={values.length} size="sm" inset />
 </div>
 {@render controls?.()}

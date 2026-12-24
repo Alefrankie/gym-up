@@ -3,7 +3,7 @@ import { cachedGet, updateCached } from '#lib/offline/cache';
 import { sync } from '#lib/offline/sync.svelte';
 import { cancelCreatineReminder, scheduleCreatineReminder } from '#lib/notify';
 import { localDay } from '#lib/dates';
-import { i18n } from '#lib/i18n';
+import { i18n, t, type MessageKey } from '#lib/i18n';
 import { writable } from 'svelte/store';
 import type { Command } from '#lib/offline/outbox';
 
@@ -111,6 +111,23 @@ export async function persistMark(next: SupplementListResponse, id: string, take
   }
   await updateCached<SupplementListResponse>(supplementsPath(next.day), () => next);
   await sync.enqueue(command);
+}
+
+/** The supplements every account starts with or can add in one tap, by every name they are stored under. */
+const KNOWN: Record<string, MessageKey> = {
+  creatina: 'supplements.known.creatine', creatine: 'supplements.known.creatine',
+  proteina: 'supplements.known.protein', protein: 'supplements.known.protein',
+  preentreno: 'supplements.known.preworkout', 'pre-workout': 'supplements.known.preworkout', 'pre-treino': 'supplements.known.preworkout',
+  'omega 3': 'supplements.known.omega3',
+  'vitamina d': 'supplements.known.vitaminD', 'vitamin d': 'supplements.known.vitaminD',
+  magnesio: 'supplements.known.magnesium', magnesium: 'supplements.known.magnesium',
+  cafeina: 'supplements.known.caffeine', caffeine: 'supplements.known.caffeine',
+};
+
+/** A supplement's name; a well-known one reads in the current language, whichever it was saved in. */
+export function supplementLabel(name: string): string {
+  const key = KNOWN[name.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase()];
+  return key ? t(key) : name;
 }
 
 /** First letter of a supplement's name, for its avatar when it has no photo. */

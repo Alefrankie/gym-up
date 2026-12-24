@@ -8,7 +8,7 @@
   import { invalidateCache } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import { longDate, relativeDay } from '#lib/dates';
-  import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, loadSupplements, localDay, persistMark, withMark } from '#lib/supplements';
+  import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, loadSupplements, localDay, persistMark, supplementLabel, withMark } from '#lib/supplements';
   import { cancelCreatineReminder, scheduleCreatineReminder } from '#lib/notify';
   import DayStrip from '#lib/components/DayStrip.svelte';
   import SupplementCalendar from '#lib/components/SupplementCalendar.svelte';
@@ -136,18 +136,18 @@
     <ul class="items">
       {#each list.items as s (s.id)}
         <li class="row" class:on={s.taken}>
-          <button type="button" class="mark" aria-pressed={s.taken} aria-label={`${s.name}: ${s.taken ? t('supplements.takenToday') : t('supplements.markTaken')}`} onclick={() => toggle(s.id, !s.taken)}>
+          <button type="button" class="mark" aria-pressed={s.taken} aria-label={`${supplementLabel(s.name)}: ${s.taken ? t('supplements.takenToday') : t('supplements.markTaken')}`} onclick={() => toggle(s.id, !s.taken)}>
             <span class="tick" aria-hidden="true">{#if s.taken}<Icon name="check" size={20} />{/if}</span>
             <span class="grow">
-              <strong>{s.name}</strong>
+              <strong>{supplementLabel(s.name)}</strong>
               <span class="meta">
                 {#if s.streak > 1}<span class="streak">{t('supplements.streak', { n: s.streak })}</span>{:else}{tn('supplements.daysThisMonth', s.days.filter((d) => d.startsWith(list!.day.slice(0, 7))).length)}{/if}
               </span>
-              <DayStrip days={s.days} today={list.day} label={s.name} />
+              <DayStrip days={s.days} today={list.day} label={supplementLabel(s.name)} />
             </span>
             <span class="state" aria-hidden="true">{s.taken ? t('supplements.rowTaken') : t('supplements.rowMark')}</span>
           </button>
-          <button type="button" class="ghost del" aria-label={t('supplements.removeLabel', { name: s.name })} onclick={() => (removing = { id: s.id, name: s.name })}><Icon name="trash" size={18} /></button>
+          <button type="button" class="ghost del" aria-label={t('supplements.removeLabel', { name: supplementLabel(s.name) })} onclick={() => (removing = { id: s.id, name: supplementLabel(s.name) })}><Icon name="trash" size={18} /></button>
         </li>
       {/each}
     </ul>
@@ -174,7 +174,7 @@
           {@const on = s.days.includes(day)}
           <button type="button" class="pick-row" aria-pressed={on} onclick={() => toggle(s.id, !on, day)}>
             <span class="tick small" class:on>{#if on}<Icon name="check" size={14} />{/if}</span>
-            {s.name}
+            {supplementLabel(s.name)}
           </button>
         {/each}
       </section>

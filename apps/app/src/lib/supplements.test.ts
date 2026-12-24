@@ -4,7 +4,8 @@ vi.mock('#lib/offline/cache', () => ({ cachedGet: vi.fn(), updateCached: vi.fn()
 vi.mock('#lib/offline/sync.svelte', () => ({ sync: { enqueue: vi.fn(), outbox: { items: vi.fn(async () => []) } } }));
 vi.mock('#lib/notify', () => ({ scheduleCreatineReminder: vi.fn(async () => true), cancelCreatineReminder: vi.fn(async () => true) }));
 
-const { withMark, loadSupplements, persistMark, creatineReminderError } = await import('./supplements');
+const { supplementLabel, withMark, loadSupplements, persistMark, creatineReminderError } = await import('./supplements');
+const { i18n } = await import('#lib/i18n');
 const { sync } = await import('#lib/offline/sync.svelte');
 const { get } = await import('svelte/store');
 const { cachedGet, updateCached } = await import('#lib/offline/cache');
@@ -13,6 +14,16 @@ const { scheduleCreatineReminder, cancelCreatineReminder } = await import('#lib/
 const list = (days: string[], taken = false) => ({
   day: '2026-10-30',
   items: [{ id: 's1', name: 'Creatina', taken, days, streak: 0 }],
+});
+
+describe('supplementLabel', () => {
+  it('reads a well-known supplement in the current language and leaves the rest alone', () => {
+    const locale = vi.spyOn(i18n, 'locale', 'get').mockReturnValue('en');
+    expect(['Creatina', 'Proteína', 'Preentreno', 'Zinc de Ana'].map(supplementLabel)).toEqual(['Creatine', 'Protein', 'Pre-workout', 'Zinc de Ana']);
+    locale.mockReturnValue('es');
+    expect(supplementLabel('Creatine')).toBe('Creatina');
+    locale.mockRestore();
+  });
 });
 
 describe('withMark', () => {

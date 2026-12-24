@@ -1,8 +1,8 @@
 <script lang="ts">
   import { exerciseName } from '#lib/exercise-name';
   import type { RoutineExerciseDto, SetType } from '@gym-up/contracts';
-  import { toDisplay } from '#lib/offline/workout-view.svelte';
-  import { t, tn } from '#lib/i18n';
+  import { dateLocale, t, tn } from '#lib/i18n';
+  import { toDisplay, weightText } from '#lib/weight';
   import { equipment } from '#lib/labels';
   import Icon from './Icon.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
@@ -58,14 +58,14 @@
     {#if sets?.length && lines}
       <span class="lines">
         {#each sets as s (s.n)}
-          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} × {#if s.body}{s.body} + {/if}{s.weight} {unit}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {d.weight} {unit}{/each}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
+          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} × {#if s.body}{weightText(s.body)} + {/if}{weightText(s.weight)} {unit}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
         {/each}
-        <span class="vol">{t('summary.exerciseVolume', { v: Math.round(sets.filter((s) => s.type !== 'warmup').reduce((n, s) => n + setVolume(s), 0)).toLocaleString(), unit })}</span>
+        <span class="vol">{t('summary.exerciseVolume', { v: Math.round(sets.filter((s) => s.type !== 'warmup').reduce((n, s) => n + setVolume(s), 0)).toLocaleString(dateLocale()), unit })}</span>
       </span>
     {:else if sets?.length}
       <span class="sets">
         {#each sets as s (s.n)}
-          <span class="set" class:record={s.record}><SetTypeBadge type={s.type} n={s.n} />{repsText(s)}×{#if s.body}{s.body}+{/if}{s.weight}{#each s.drops ?? [] as d}→{d.reps}×{d.weight}{/each}{#if s.record}<Icon name="flame" size={12} />{/if}</span>
+          <span class="set" class:record={s.record}><SetTypeBadge type={s.type} n={s.n} />{repsText(s)}×{#if s.body}{weightText(s.body)}+{/if}{weightText(s.weight)}{#each s.drops ?? [] as d}→{d.reps}×{weightText(d.weight)}{/each}{#if s.record}<Icon name="flame" size={12} />{/if}</span>
         {/each}
       </span>
     {:else}
@@ -73,7 +73,7 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        {#if ex.equipment}{equipment(ex.equipment)} ·{' '}{/if}{tn('sets.count', ex.targetSets)} · {t('sets.repsTarget', { reps: ex.targetReps })}{#if ex.last}{' · '}{toDisplay(ex.last.weight, unit)} {unit}{/if}
+        {#if ex.equipment}{equipment(ex.equipment)} ·{' '}{/if}{tn('sets.count', ex.targetSets)} · {t('sets.repsTarget', { reps: ex.targetReps })}{#if ex.last}{' · '}{weightText(toDisplay(ex.last.weight, unit))} {unit}{/if}
       </span>
     {/if}
   </span>

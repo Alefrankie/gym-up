@@ -3,6 +3,7 @@
   import { t, tn } from '#lib/i18n';
   import type { WorkoutView } from '#lib/offline/workout-view.svelte';
   import { bodyWeightKg, estimateKcal, formatDuration, restStats, saveBodyWeightKg } from '#lib/workout-math';
+  import { bodyToDisplay, bodyToKg } from '#lib/weight';
   import Icon from './Icon.svelte';
   import SessionStats from './SessionStats.svelte';
   import Sheet from './Sheet.svelte';
@@ -16,12 +17,16 @@
   const d = untrack(() => view.duration);
   let hours = $state(Math.floor(d.suggestedSeconds / 3600));
   let minutes = $state(Math.round((d.suggestedSeconds % 3600) / 60));
-  let bodyKg = $state(bodyWeightKg());
+  // Shown in the unit of the workout, stored in kg.
+  let body = $state<number | null>(untrack(() => bodyToDisplay(bodyWeightKg(), view.unit)));
+  const typedKg = $derived(bodyToKg(Number(body) || 0, view.unit));
+  // Half-typed or impossible (the API takes 25 to 300 kg): the last known weight stands.
+  const bodyKg = $derived(typedKg >= 25 && typedKg <= 300 ? typedKg : bodyWeightKg());
 
   const seconds = $derived(Math.max(0, (Number(hours) || 0) * 3600 + (Number(minutes) || 0) * 60));
   const rows = $derived(Object.values(view.snap?.rows ?? {}).filter((r) => r.completed));
   const volume = $derived(view.volume);
-  const kcal = $derived(estimateKcal(seconds, Number(bodyKg) || 75));
+  const kcal = $derived(estimateKcal(seconds, bodyKg));
   const fmt = formatDuration;
 
   function useClock() {
@@ -31,7 +36,7 @@
   }
 
   async function save() {
-    void saveBodyWeightKg(Number(bodyKg) || 75);
+    void saveBodyWeightKg(bodyKg);
     // The clock as it is needs no correction; anything else is sent as the real duration.
     const changed = d.clockSeconds == null || Math.abs(seconds - d.clockSeconds) > 60;
     if (await view.finish(changed ? Math.max(60, seconds) : undefined)) onclose();
@@ -65,8 +70,8 @@
   <SessionStats {seconds} sets={rows.length} {volume} unit={view.unit} {kcal} records={view.records} rest={restStats(rows.map((r) => r.doneAt))} />
   <label class="body muted">
     {t('finish.bodyWeight')}
-    <input type="number" inputmode="decimal" min="30" max="250" bind:value={bodyKg} />
-    kg
+    <input type="number" inputmode="decimal" min={bodyToDisplay(30, view.unit)} max={bodyToDisplay(250, view.unit)} step="0.1" bind:value={body} />
+    {view.unit}
   </label>
 
   {#if view.error}<p class="error" role="alert">{view.error}</p>{/if}

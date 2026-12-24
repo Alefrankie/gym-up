@@ -2,18 +2,17 @@
 
 import { dateLocale } from '#lib/i18n';
 import { fetchBlob } from '#lib/api/binary';
-import { session } from '#lib/session';
-import { toDisplay } from '#lib/offline/workout-view.svelte';
+import { toDisplay, weightText, weightUnit } from '#lib/weight';
 
 /** Weight in the reader's unit; storage is always kg. */
 export function weight(kg: number): string {
-  const unit = session.user?.weightUnit ?? 'kg';
-  return `${toDisplay(kg, unit).toLocaleString(dateLocale())} ${unit}`;
+  const unit = weightUnit();
+  return `${weightText(toDisplay(kg, unit))} ${unit}`;
 }
 
 /** Large volumes read better rounded: 12 340 kg, not 12 337 kg. */
 export function volume(kg: number): string {
-  const unit = session.user?.weightUnit ?? 'kg';
+  const unit = weightUnit();
   const v = toDisplay(kg, unit);
   const rounded = v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v);
   return `${rounded.toLocaleString(dateLocale())} ${unit}`;

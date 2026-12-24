@@ -4,7 +4,7 @@
   import { NetworkError } from '#lib/api/errors';
   import { shortDay } from '#lib/dates';
   import { localDay } from '#lib/dates';
-  import { creatineReminderError, initial, loadSupplements, persistMark, withMark } from '#lib/supplements';
+  import { creatineReminderError, initial, loadSupplements, persistMark, supplementLabel, withMark } from '#lib/supplements';
   import { t, tn } from '#lib/i18n';
   import Icon from './Icon.svelte';
 
@@ -61,9 +61,9 @@
       <div class="rows">
         {#each list.items as s (s.id)}
           <button type="button" class="tile" class:on={s.taken} aria-pressed={s.taken} onclick={() => toggle(s.id, !s.taken)}>
-            <span class="big" aria-hidden="true">{#if s.taken}<Icon name="check" size={22} />{:else}{initial(s.name)}{/if}</span>
+            <span class="big" aria-hidden="true">{#if s.taken}<Icon name="check" size={22} />{:else}{initial(supplementLabel(s.name))}{/if}</span>
             <span class="info">
-              <strong>{s.name}</strong>
+              <strong>{supplementLabel(s.name)}</strong>
               <span class="muted">{s.taken ? t('supps.doneToday') : t('supps.tapToMark')}</span>
             </span>
             {#if s.streak > 1}
@@ -78,7 +78,7 @@
       {#each list.items as s (s.id)}
         <button type="button" class="pill" class:on={s.taken} aria-pressed={s.taken} onclick={() => toggle(s.id, !s.taken)}>
           <span class="box" aria-hidden="true">{#if s.taken}<Icon name="check" size={14} />{/if}</span>
-          <span class="name">{s.name}</span>
+          <span class="name">{supplementLabel(s.name)}</span>
           {#if s.streak > 1}<span class="streak"><Icon name="flame" size={12} />{s.streak}</span>{/if}
         </button>
       {/each}

@@ -6,6 +6,7 @@
   import CountUp from '#lib/components/CountUp.svelte';
   import Confetti from '#lib/components/Confetti.svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { page } from '$app/state';
   import { useWorkoutView } from '#lib/offline/workout-context';
@@ -29,7 +30,7 @@
   import RestCountdown from '#lib/components/RestCountdown.svelte';
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
   import { equipment } from '#lib/labels';
-  import { toDisplay, takeJustFinished } from '#lib/offline/workout-view.svelte';
+  import { takeJustFinished } from '#lib/offline/workout-view.svelte';
   import { tn } from '#lib/i18n';
 
   const view = useWorkoutView();
@@ -240,7 +241,7 @@
     const text = t('summary.shareText', {
       name: dayLabel(view.snap?.dayName ?? ''),
       time: formatDuration(secs),
-      volume: view.volume.toLocaleString(),
+      volume: view.volume.toLocaleString(dateLocale()),
       unit: view.unit,
       sets: completedRows.length,
       kcal: estimateKcal(secs),
@@ -359,7 +360,7 @@
       <span id="upnext-label" class="label">{t('workout.upNext')}</span>
       <strong>{exerciseName(upNext.exerciseName)}</strong>
       <span class="muted">{[tn('sets.count', upNext.targetSets), t('sets.repsTarget', { reps: upNext.targetReps }), p.done > 0 ? t('workout.setsDone', { done: p.done, total: p.total }) : null].filter(Boolean).join(' · ')}</span>
-      {#if upNext.last}<span class="muted">{t('workout.lastTime', { weight: toDisplay(upNext.last.weight, view.unit), unit: view.unit, reps: upNext.last.reps })}</span>{/if}
+      {#if upNext.last}<span class="muted">{t('workout.lastTime', { weight: weightText(toDisplay(upNext.last.weight, view.unit)), unit: view.unit, reps: upNext.last.reps })}</span>{/if}
     </span>
     {#if restTimer.seconds > 0}
       <div class="rest-ctl">

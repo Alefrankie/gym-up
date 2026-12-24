@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
+  import { supplementLabel } from '#lib/supplements';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
@@ -7,8 +8,8 @@
   let { existing, onadd, onclose }: { existing: string[]; onadd: (name: string) => Promise<string | null>; onclose: () => void } = $props();
 
   const COMMON = ['Creatina', 'Proteína', 'Omega 3', 'Vitamina D', 'Magnesio', 'Cafeína'];
-  const taken = $derived(new Set(existing.map((n) => n.trim().toLowerCase())));
-  const suggestions = $derived(COMMON.filter((n) => !taken.has(n.toLowerCase())));
+  const taken = $derived(new Set(existing.map((n) => supplementLabel(n).trim().toLowerCase())));
+  const suggestions = $derived(COMMON.filter((n) => !taken.has(supplementLabel(n).toLowerCase())));
 
   let name = $state('');
   let busy = $state(false);
@@ -31,7 +32,7 @@
         <li>
           <button type="button" class="opt" disabled={busy} onclick={() => save(s)}>
             <span class="supp-icon"><Icon name="plus" size={18} /></span>
-            <span class="grow">{s}</span>
+            <span class="grow">{supplementLabel(s)}</span>
             <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
           </button>
         </li>

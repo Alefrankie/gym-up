@@ -5,6 +5,7 @@
   import SessionBars from '#lib/components/SessionBars.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { toDisplay, toDisplayVolume } from '#lib/weight';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { t, tn, dateLocale, type MessageKey } from '#lib/i18n';
@@ -29,7 +30,6 @@
   import LogDaySheet from '#lib/components/LogDaySheet.svelte';
   import Icon from '#lib/components/Icon.svelte';
 
-  const KG_TO_LBS = 2.20462;
   const RANGES: Array<{ value: DateRange; label: MessageKey }> = [
     { value: '7d', label: 'progress.range7' },
     { value: '30d', label: 'progress.range30' },
@@ -119,7 +119,11 @@
   let stale = $state(false);
 
   const unit = $derived(session.user?.weightUnit ?? 'kg');
-  const convert = (kg: number) => (unit === 'lbs' ? Math.round(kg * KG_TO_LBS * 10) / 10 : Math.round(kg * 10) / 10);
+  /** Weights keep the quarter kilo; a session's volume reads better whole. */
+  const convert = (kg: number) => {
+    if (metric === 'volume') return toDisplayVolume(kg, unit);
+    return Math.round(toDisplay(kg, unit) * 100) / 100;
+  };
   const labels = $derived(points.map((p) => p.date.slice(5)));
   const values = $derived(points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)));
 

@@ -33,6 +33,7 @@
 
 <script lang="ts">
   import { t } from '#lib/i18n';
+  import { weightText } from '#lib/weight';
   import Icon from './Icon.svelte';
   import RestCountdown from './RestCountdown.svelte';
   import SetTypeCell from './SetTypeCell.svelte';
@@ -188,7 +189,7 @@
             <input
               type="text"
               inputmode="decimal"
-              value={r.weight}
+              value={typeof r.weight === 'number' ? weightText(r.weight) : r.weight}
               placeholder={log ? undefined : '–'}
               onfocus={select}
               oninput={field((el) => onweight(r, el, 'input'))}
@@ -231,7 +232,7 @@
               <input
                 type="text"
                 inputmode="decimal"
-                value={d.weight}
+                value={weightText(d.weight)}
                 onfocus={select}
                 oninput={field((el) => ondrop?.(r, i, 'weight', el, 'input'))}
                 onblur={field((el) => ondrop?.(r, i, 'weight', el, 'blur'))}

@@ -2,14 +2,14 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { onDestroy } from 'svelte';
-  import { localDay, loadSupplements, persistMark, withMark } from '#lib/supplements';
-  import { toDisplay } from '#lib/offline/workout-view.svelte';
+  import { localDay, loadSupplements, persistMark, supplementLabel, withMark } from '#lib/supplements';
   import { useWorkoutView } from '#lib/offline/workout-context';
   import { matchSpokenExercise, normalizeSupplementName, parseWorkoutVoiceCommand, type WorkoutVoiceCommand } from '#lib/voice-assistant';
   import { exerciseName } from '#lib/exercise-name';
   import { transcribeWorkoutAudio } from '#lib/voice-transcriber';
   import { coachVoice } from '#lib/coach/voice.svelte';
   import { t } from '#lib/i18n';
+  import { toDisplay, weightText } from '#lib/weight';
   import Icon from './Icon.svelte';
 
   const view = useWorkoutView();
@@ -152,7 +152,7 @@
         exercise: ex ? exerciseName(ex.exerciseName) : '',
         set: commandToShow.setNumber ?? (ex ? view.activeSet(ex) ?? '?' : '?'),
         reps: commandToShow.reps,
-        weight: commandToShow.weight === undefined ? t('voice.keepWeight') : `${commandToShow.weight} ${commandToShow.weightUnit}`,
+        weight: commandToShow.weight === undefined ? t('voice.keepWeight') : `${weightText(commandToShow.weight)} ${commandToShow.weightUnit}`,
       });
     }
     if (commandToShow.type === 'next-exercise') return t('voice.previewNext');
@@ -223,8 +223,8 @@
       const list = (await loadSupplements(localDay(), () => {})).data;
       const query = normalizeSupplementName(command.query);
       const matches = list.items.filter((item) => {
-        const name = normalizeSupplementName(item.name);
-        return name === query || name.includes(query) || query.includes(name);
+        // By the name it is stored under or the one on screen.
+        return [item.name, supplementLabel(item.name)].map(normalizeSupplementName).some((name) => name === query || name.includes(query) || query.includes(name));
       });
       if (matches.length !== 1) {
         message = matches.length ? t('voice.supplementAmbiguous') : t('voice.supplementMissing');

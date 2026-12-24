@@ -7,6 +7,7 @@
   import { cachedGet } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import { bodyWeightKg } from '#lib/workout-math';
+  import { volumeText, weightUnit } from '#lib/weight';
   import { formatCompactDuration, formatMonthVolume, groupHistoryByMonth } from '#lib/history-month';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -100,7 +101,7 @@
     </section>
   {:else if pages.length}
     {#each shown as g (g.key)}
-      {@const monthVol = formatMonthVolume(g.totalVolume, dateLocale())}
+      {@const monthVol = formatMonthVolume(g.totalVolume, dateLocale(), weightUnit())}
       <section class="month">
         <header class="m-hero">
           <div class="mh-top">
@@ -133,7 +134,7 @@
                   class="p-bar"
                   data-kind={d.kind}
                   style:height={d.pct ? `${d.pct}%` : undefined}
-                  title={`${d.day} ${g.shortMonth}${d.volume > 0 ? ` · ${Math.round(d.volume).toLocaleString(dateLocale())} kg` : ''}`}
+                  title={`${d.day} ${g.shortMonth}${d.volume > 0 ? ` · ${volumeText(d.volume)} ${weightUnit()}` : ''}`}
                 ></i>
               {/each}
             </div>
@@ -142,7 +143,8 @@
               {#if g.peakItem}
                 <span class="peak-cap">
                   {t('history.peakSummary', {
-                    volume: Math.round(g.peakItem.totalVolume).toLocaleString(dateLocale()),
+                    volume: volumeText(g.peakItem.totalVolume),
+                    unit: weightUnit(),
                     date: shortDay(g.peakItem.workoutDate),
                   })}
                 </span>
