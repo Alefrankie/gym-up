@@ -10,7 +10,7 @@
 // Per ADR-007 + ADR-012: consumes the Drizzle `db` instance.
 // Per ADR-011: `implements`, not `extends`.
 
-import { and, asc, count, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import {
   exercises,
@@ -242,6 +242,15 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     //
     // Volume = Σ(reps × weight) for completed entries only — matches
     // workout-summary.astro per Q4 user decision.
+    // The page is chosen first, so only its own sets are added up. The id settles workouts with the same date:
+    // without it one could show on two pages and another on none.
+    const page = this.db
+      .select({ id: workouts.id })
+      .from(workouts)
+      .where(eq(workouts.userId, userId))
+      .orderBy(desc(workouts.workoutDate), desc(workouts.id))
+      .limit(limit)
+      .offset(offset);
     const rows = await this.db
       .select({
         id: workouts.id,
@@ -263,11 +272,9 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         workoutEntries,
         eq(workoutEntries.workoutId, workouts.id),
       )
-      .where(eq(workouts.userId, userId))
+      .where(inArray(workouts.id, page))
       .groupBy(workouts.id, routineDays.dayName)
-      .orderBy(desc(workouts.workoutDate))
-      .limit(limit)
-      .offset(offset);
+      .orderBy(desc(workouts.workoutDate), desc(workouts.id));
 
     return rows.map((row) => ({
       id: row.id,
