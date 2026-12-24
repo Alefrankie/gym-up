@@ -44,6 +44,9 @@ const SPLITS: Record<string, MessageKey> = {
 export function dayLabel(name: string): string {
   const weekday = DAYS[norm(name)];
   if (weekday) return t(weekday);
+  // The name the app gives to an added day (programs.dayN).
+  const added = /^(?:Día|Dia|Day) (\d+)$/.exec(name);
+  if (added) return t('programs.dayN', { n: added[1]! });
   const [, split, letter] = /^(.+?)( [A-C])?$/.exec(name) ?? [];
   const key = split ? SPLITS[split] : undefined;
   return key ? t(key) + (letter ?? '') : name;
