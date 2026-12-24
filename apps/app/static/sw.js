@@ -1,53 +1,78 @@
-const CACHE_NAME = 'gym-up-shell-v1';
-const APP_SHELL = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/favicon.svg',
-  '/apple-touch-icon.png',
-  '/pwa-icon-256.png',
-  '/pwa-icon-512.png'
-];
+// Web app only: the Android build bundles its files and never registers this worker (DR-0043).
+// `scripts/precache.mjs` replaces both values after each build, so every release installs a new worker.
+const VERSION = '__VERSION__';
+const PRECACHE = [/* __PRECACHE__ */];
+
+const PREFIX = 'gym-up-shell-';
+const CACHE_NAME = `${PREFIX}${VERSION}`;
+const SHELL = '/';
+
+// The host answers an unknown path with index.html and a 200, so a file that no longer exists looks like a page.
+// Stored under a script's name it would break the app for good.
+const isFile = (response) => response.ok && !(response.headers.get('content-type') ?? '').includes('text/html');
+
+async function precache() {
+  const cache = await caches.open(CACHE_NAME);
+  // File names carry their hash: what an earlier version already saved is copied instead of downloaded again.
+  await Promise.all(
+    PRECACHE.map(async (path) => {
+      const saved = await caches.match(path);
+      const response = saved ?? (await fetch(path));
+      if (!isFile(response)) throw new Error(`Could not save ${path}`);
+      await cache.put(path, response);
+    }),
+  );
+  // Last, so a saved page always has its files.
+  const page = await fetch(SHELL, { cache: 'no-cache' });
+  if (!page.ok) throw new Error('Could not save the app page');
+  await cache.put(SHELL, page);
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key.startsWith('gym-up-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
-    )
+    caches
+      .keys()
+      .then((keys) => {
+        // Oldest first. The previous version stays: a tab still open on it may load one of its screens.
+        const old = keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE_NAME);
+        return Promise.all(old.slice(0, -1).map((key) => caches.delete(key)));
+      })
+      .then(() => self.clients.claim()),
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  const request = event.request;
-  if (request.method !== 'GET' || request.mode === 'navigate') {
-    if (request.method === 'GET' && request.mode === 'navigate' && new URL(request.url).origin === self.location.origin) {
-      event.respondWith(
-        fetch(request)
-          .then((response) => {
-            if (response.ok) void caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
-            return response;
-          })
-          .catch(async () => (await caches.match(request)) || (await caches.match('/index.html')) || Response.error())
-      );
-    }
-    return;
+/** The saved page at once, whatever the signal; a new release takes over on the next open. */
+async function openApp(request) {
+  const cache = await caches.open(CACHE_NAME);
+  return (await cache.match(SHELL)) ?? fetch(request);
+}
+
+async function openFile(event) {
+  const saved = await caches.match(event.request);
+  if (saved) return saved;
+  const response = await fetch(event.request);
+  if (isFile(response)) {
+    // Copied before the page starts reading it; a response already being read cannot be copied.
+    const copy = response.clone();
+    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
   }
+  return response;
+}
 
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith('/_app/immutable/')) return;
+  if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(request).then(async (cached) => {
-      if (cached) return cached;
-      const response = await fetch(request);
-      if (response.ok) void caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
-      return response;
-    })
-  );
+  if (request.mode === 'navigate') {
+    // A path with an extension is a file (the APK download), not a screen.
+    if (!/\.\w+$/.test(url.pathname)) event.respondWith(openApp(request));
+  } else if (url.pathname.startsWith('/_app/immutable/')) {
+    event.respondWith(openFile(event));
+  }
 });

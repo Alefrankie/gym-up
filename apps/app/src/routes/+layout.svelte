@@ -70,7 +70,9 @@
       window.location.protocol === 'https:' &&
       !('__TAURI_INTERNALS__' in window)
     ) {
-      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+      // Saving the app for offline use waits until the first screen has had the network to itself.
+      const timer = setTimeout(() => void navigator.serviceWorker.register('/sw.js').catch(() => {}), 3000);
+      return () => clearTimeout(timer);
     }
   });
 

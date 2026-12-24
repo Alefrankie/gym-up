@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09",
+  "generated": "2026-12-24",
   "nodes": [
     {
       "id": "DR-0001",
@@ -336,6 +336,14 @@
       "tier": 2,
       "scope": "system",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0043",
+      "title": "Web app opens offline: a service worker saves every screen of each release",
+      "status": "proposed",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -497,6 +505,16 @@
     {
       "from": "DR-0042",
       "to": "DR-0039",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0043",
+      "to": "DR-0025",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0043",
+      "to": "DR-0027",
       "type": "depends_on"
     }
   ]
