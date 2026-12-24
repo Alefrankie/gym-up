@@ -12,6 +12,8 @@ export default defineConfig({
   // Static SPA (ADR-027): no SSR; the same build is the web app and the Tauri webview content.
   plugins: [sveltekit({ adapter: adapter({ fallback: 'index.html' }) })],
   clearScreen: false,
+  // Published as TypeScript source: the dependency optimizer cannot parse it and takes the dev server down.
+  optimizeDeps: { exclude: ['runonweb'] },
   preview: {
     port: 5173,
     strictPort: true,
