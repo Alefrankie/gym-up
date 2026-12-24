@@ -27,6 +27,8 @@
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet } from '#lib/offline/cache';
+  import { inSteps } from '#lib/in-steps.svelte';
+  import { yearGrid } from '#lib/year-grid';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import ColumnChart from '#lib/components/ColumnChart.svelte';
@@ -39,8 +41,9 @@
     { value: 'all', label: 'progress.rangeAll' },
   ];
 
-  let streak = $state<StreakDto | null>(null);
-  let calendar = $state<CalendarDayDto[]>([]);
+  // Raw: answers are only ever replaced whole.
+  let streak = $state.raw<StreakDto | null>(null);
+  let calendar = $state.raw<CalendarDayDto[]>([]);
   // DR-0032: yesterday's missed training day can be frozen once per week.
   let freezing = $state(false);
   async function freezeStreak() {
@@ -81,44 +84,32 @@
     return [...done].filter((d) => d >= from).length;
   });
 
-  /** Columns of 7 days (Monday first), oldest week first, ending with the current week. */
-  const weeks = $derived.by(() => {
-    const end = new Date(now);
-    end.setUTCDate(end.getUTCDate() + (6 - ((end.getUTCDay() + 6) % 7)));
-    const cols: { date: string; on: boolean; frozen: boolean; future: boolean }[][] = [];
-    for (let w = 52; w >= 0; w--) {
-      const col = [];
-      for (let d = 6; d >= 0; d--) {
-        const day = new Date(end);
-        day.setUTCDate(end.getUTCDate() - w * 7 - d);
-        const key = ymd(day);
-        col.push({ date: key, on: done.has(key), frozen: frozen.has(key), future: key > ymd(now) });
-      }
-      cols.push(col);
-    }
-    return cols;
-  });
+  const weeks = yearGrid(ymd(now));
+  /** Month name over the first week column that starts in that month. */
+  const monthLabels = $derived(
+    weeks.map((col, i) => {
+      const month = col[0]!.date.slice(5, 7);
+      return month !== weeks[i - 1]?.[0]!.date.slice(5, 7) ? monthName(Number(month) - 1, 'short').replace('.', '') : '';
+    }),
+  );
+  const recentWeeks = weeks.slice(-12);
 
-  /** Month label over the first week column that starts in that month. */
-  const monthLabel = (col: { date: string }[], i: number) => {
-    const m = Number(col[0]!.date.slice(5, 7)) - 1;
-    const prev = i > 0 ? Number(weeks[i - 1]![0]!.date.slice(5, 7)) - 1 : -1;
-    return m !== prev ? monthName(m, 'short').replace('.', '') : '';
-  };
+  // Tiles and calendar first; the cards under them come in the next frames.
+  const cards = inSteps(() => (streak ? 6 : 0));
 
   let heat = $state<HTMLElement>();
   // Open on the current weeks, like a calendar scrolled to today.
   $effect(() => {
-    if (heat && weeks.length) heat.scrollLeft = heat.scrollWidth;
+    if (heat) heat.scrollLeft = heat.scrollWidth;
   });
-  let exercises = $state<ExerciseDto[]>([]);
-  let records = $state<PersonalRecordDto[]>([]);
+  let exercises = $state.raw<ExerciseDto[]>([]);
+  let records = $state.raw<PersonalRecordDto[]>([]);
   const requestedExercise = $derived(page.params.exercise);
   let historyReady = $state(false);
   let exerciseId = $state('');
   let range = $state<DateRange>('30d');
   let metric = $state<'weight' | 'volume'>('weight');
-  let points = $state<ChartPointDto[]>([]);
+  let points = $state.raw<ChartPointDto[]>([]);
   let error = $state<string | null>(null);
   let stale = $state(false);
 
@@ -128,7 +119,6 @@
     if (metric === 'volume') return toDisplayVolume(kg, unit);
     return Math.round(toDisplay(kg, unit) * 100) / 100;
   };
-  const labels = $derived(points.map((p) => p.date.slice(5)));
   const values = $derived(points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)));
 
   function fail(e: unknown, fallback: string) {
@@ -145,12 +135,16 @@
       points = [];
       return;
     }
+    const path = `/progress/exercises/${exerciseId}/history?range=${range}`;
+    // A slow answer for an exercise or range no longer chosen must not replace the chosen one.
+    const wanted = () => path === `/progress/exercises/${exerciseId}/history?range=${range}`;
     try {
-      const res = await cachedGet(`/progress/exercises/${exerciseId}/history?range=${range}`, exerciseHistoryResponseSchema);
+      const res = await cachedGet(path, exerciseHistoryResponseSchema, { onCached: (c) => wanted() && (points = c.data) });
+      if (!wanted()) return;
       points = res.data;
       stale ||= res.stale;
     } catch (e) {
-      fail(e, t('progress.historyError'));
+      if (wanted()) fail(e, t('progress.historyError'));
     }
   }
 
@@ -185,7 +179,8 @@
       calendar = c.data;
       exercises = x.data;
       stale = s.stale || c.stale || x.stale;
-      exerciseId = exercises[0]?.id ?? '';
+      // The person may have picked another one from the saved list meanwhile.
+      if (!exercises.some((x) => x.id === exerciseId)) exerciseId = exercises[0]?.id ?? '';
       await loadHistory();
     } catch (e) {
       fail(e, t('progress.loadError'));
@@ -210,7 +205,7 @@
     {#if streak.canFreeze}
       <section class="card freeze">
         <p>{t('progress.freezeHint')}</p>
-        <button type="button" class="primary" disabled={freezing} onclick={freezeStreak}>❄️ {t('progress.freeze')}</button>
+        <button type="button" class="primary" disabled={freezing} onclick={freezeStreak}><Icon name="snow" size={18} /> {t('progress.freeze')}</button>
       </section>
     {/if}
 
@@ -227,12 +222,12 @@
         <div class="heat" bind:this={heat} aria-label={t('progress.yearLabel')}>
           {#each weeks as col, i (col[0]!.date)}
             <div class="col">
-              <span class="m">{monthLabel(col, i)}</span>
+              <span class="m">{monthLabels[i]}</span>
               {#each col as day (day.date)}
                 {#if !day.future && day.date >= sixtyDaysAgo}
-                  <button type="button" class="cell" class:on={day.on} class:frozen={day.frozen} title={day.date} aria-label={t('logDay.title', { day: day.date })} onclick={() => openDay(day.date)}></button>
+                  <button type="button" class="cell" class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} title={day.date} aria-label={t('logDay.title', { day: day.date })} onclick={() => openDay(day.date)}></button>
                 {:else}
-                  <span class="cell" class:on={day.on} class:frozen={day.frozen} class:future={day.future} title={day.date}></span>
+                  <span class="cell" class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} class:future={day.future} title={day.date}></span>
                 {/if}
               {/each}
             </div>
@@ -241,20 +236,22 @@
       </div>
     </section>
 
+    {#if cards.shown >= 4}
     <section class="card">
       <SectionHeader title={t('progress.perWeek')} />
       <p class="muted chart-sub">{t('progress.last12Weeks')}</p>
       <ColumnChart
-        values={weeks.slice(-12).map((col) => col.filter((d) => d.on).length)}
-        labels={weeks.slice(-12).map((col) => String(Number(col[0]!.date.slice(8))))}
+        values={recentWeeks.map((col) => col.filter((d) => done.has(d.date)).length)}
+        labels={recentWeeks.map((col) => String(Number(col[0]!.date.slice(8))))}
         label={t('progress.perWeek')}
       />
     </section>
 
     {#if records.length}<RecordsList {records} />{/if}
+    {/if}
   {/if}
 
-  {#if requestedExercise ? historyReady : streak}
+  {#if requestedExercise ? historyReady : streak && cards.shown >= 6}
     <section class="card">
       <SectionHeader title={t('progress.byExercise')} />
       {#if !requestedExercise && exercises.length === 0}
@@ -295,7 +292,7 @@
         />
       {/if}
     </section>
-  {:else if !error}
+  {:else if !error && !streak}
     <Skeleton variant="card" rows={3} height={180} />
   {/if}
 </main>
@@ -379,6 +376,12 @@
     display: grid;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
+  }
+  .freeze button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
   }
   .freeze p {
     margin: 0;

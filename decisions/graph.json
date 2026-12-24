@@ -360,6 +360,14 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0046",
+      "title": "A workout belongs to the day on the person's own calendar, not the UTC day",
+      "status": "proposed",
+      "tier": 2,
+      "scope": "system",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -551,6 +559,21 @@
     {
       "from": "DR-0045",
       "to": "DR-0025",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0046",
+      "to": "DR-0025",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0046",
+      "to": "DR-0032",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0046",
+      "to": "DR-0044",
       "type": "depends_on"
     }
   ]

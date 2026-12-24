@@ -1,5 +1,6 @@
 <script lang="ts">
   import { dateLocale } from '#lib/i18n';
+  import { fixedNumber } from '#lib/number-format';
 
   /**
    * A number that counts up to its value when it first shows, then follows changes (DR-0037 "life").
@@ -31,8 +32,8 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  const text = $derived(shown.toLocaleString(dateLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
-  const final = $derived(value.toLocaleString(dateLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+  const text = $derived(fixedNumber(shown, dateLocale(), decimals));
+  const final = $derived(fixedNumber(value, dateLocale(), decimals));
 </script>
 
 <span class="count" aria-label={final}><span aria-hidden="true">{text}</span></span>
