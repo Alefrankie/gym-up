@@ -2,7 +2,7 @@
   "name": "@gym-up/api",
   "private": true,
   "type": "module",
-  "version": "0.62.5",
+  "version": "0.62.6",
   "scripts": {
     "build": "tsc --noEmit -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
