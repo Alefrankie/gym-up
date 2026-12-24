@@ -1,5 +1,6 @@
 <script lang="ts">
   import { exerciseName } from '#lib/exercise-name';
+  import { facts } from '#lib/facts';
   import type { RoutineExerciseDto, SetType } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { toDisplay, weightText } from '#lib/weight';
@@ -74,7 +75,7 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        {#if ex.equipment}{equipment(ex.equipment)} ·{' '}{/if}{tn('sets.count', ex.targetSets)} · {t('sets.repsTarget', { reps: ex.targetReps })}{#if ex.last}{' · '}{weightText(toDisplay(ex.last.weight, unit))} {unit}{/if}
+        {facts(ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), t('sets.repsTarget', { reps: ex.targetReps }), ex.last && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`)}
       </span>
     {/if}
   </span>
@@ -156,7 +157,8 @@
     gap: 2px;
     align-items: center;
     height: 12px;
-    margin-right: 0.15rem;
+    margin-right: 0.1rem;
+    vertical-align: middle;
   }
   .setbars i {
     width: 3px;
@@ -200,7 +202,7 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: min(1rem, 4.5vw);
     min-height: 88px;
     padding: 0.25rem 0;
     border-radius: var(--radius);
@@ -251,9 +253,6 @@
   }
   .meta {
     overflow-wrap: anywhere;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
     color: var(--muted);
     font-size: var(--t-sm);
   }

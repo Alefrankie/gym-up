@@ -6,6 +6,7 @@
   import CountUp from '#lib/components/CountUp.svelte';
   import Confetti from '#lib/components/Confetti.svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { facts } from '#lib/facts';
   import { toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { page } from '$app/state';
@@ -361,7 +362,7 @@
     <span class="upnext-text">
       <span id="upnext-label" class="label">{t('workout.upNext')}</span>
       <strong>{exerciseName(upNext.exerciseName)}</strong>
-      <span class="muted">{[tn('sets.count', upNext.targetSets), t('sets.repsTarget', { reps: upNext.targetReps }), p.done > 0 ? t('workout.setsDone', { done: p.done, total: p.total }) : null].filter(Boolean).join(' · ')}</span>
+      <span class="muted">{facts(tn('sets.count', upNext.targetSets), t('sets.repsTarget', { reps: upNext.targetReps }), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total }))}</span>
       {#if upNext.last}<span class="muted">{t('workout.lastTime', { weight: weightText(toDisplay(upNext.last.weight, view.unit)), unit: view.unit, reps: upNext.last.reps })}</span>{/if}
     </span>
     {#if restTimer.seconds > 0}
