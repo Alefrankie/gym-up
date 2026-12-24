@@ -21,6 +21,8 @@ export default defineConfig({
     proxy: apiProxy ? { '/api': { target: apiProxy, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') } } : undefined,
   },
   server: {
+    // Built files and the Android project are not sources: after a build, watching them kept a core or more busy.
+    watch: { ignored: ['**/build/**', '**/src-tauri/**'] },
     port: 5173,
     strictPort: true,
     allowedHosts: apiProxy ? true : undefined,
