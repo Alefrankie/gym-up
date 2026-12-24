@@ -47,6 +47,8 @@
   // Raw: answers are only ever replaced whole.
   let streak = $state.raw<StreakDto | null>(null);
   let calendar = $state.raw<CalendarDayDto[]>([]);
+  /** Until it arrives nothing is counted: a zero would not be true, and a trained day would look free to log. */
+  let calendarReady = $state(false);
   // DR-0032: yesterday's missed training day can be frozen once per week.
   let freezing = $state(false);
   async function freezeStreak() {
@@ -107,12 +109,16 @@
   let exercises = $state.raw<ExerciseDto[]>([]);
   let records = $state.raw<PersonalRecordDto[]>([]);
   const requestedExercise = $derived(page.params.exercise);
+  /** The exercises and the first chart were asked for and answered: only then can the card say there is nothing. */
   let historyReady = $state(false);
   let exerciseId = $state('');
   let range = $state<DateRange>('30d');
   let metric = $state<'weight' | 'volume'>('weight');
   let points = $state.raw<ChartPointDto[]>([]);
+  const chartKnown = $derived(historyReady || points.length > 0);
   let error = $state<string | null>(null);
+  /** Something on the screen is missing because it could not be loaded: the message offers to try again. */
+  let incomplete = $state(false);
   let stale = $state(false);
 
   const unit = $derived(session.user?.weightUnit ?? 'kg');
@@ -154,50 +160,53 @@
     }
   }
 
+  /** Loads one part of the screen and shows it as soon as it arrives: a slow or failed one does not hold the others. */
+  async function part<T>(path: string, schema: Parameters<typeof cachedGet<T>>[1], show: (data: T) => void): Promise<boolean> {
+    try {
+      const res = await cachedGet(path, schema, { onCached: (c) => show(c.data) });
+      show(res.data);
+      stale ||= res.stale;
+      return true;
+    } catch (e) {
+      incomplete = true;
+      fail(e, t('progress.loadError'));
+      return false;
+    }
+  }
+
+  async function loadChart() {
+    const loaded = await part('/progress/exercises', exerciseListResponseSchema, (list) => {
+      exercises = list;
+      if (!requestedExercise) exerciseId ||= list[0]?.id ?? '';
+    });
+    if (!loaded) return;
+    // The person may have picked another one from the saved list meanwhile.
+    if (!requestedExercise && !exercises.some((x) => x.id === exerciseId)) exerciseId = exercises[0]?.id ?? '';
+    await loadHistory();
+    historyReady = true;
+  }
+
   onMount(async () => {
     if (!(await session.require())) return;
     if (requestedExercise) {
       exerciseId = requestedExercise;
       range = 'all';
-      try {
-        const list = await cachedGet('/progress/exercises', exerciseListResponseSchema);
-        exercises = list.data;
-        stale = list.stale;
-        await loadHistory();
-      } catch (e) {
-        fail(e, t('progress.loadError'));
-      } finally {
-        historyReady = true;
-      }
-      return;
+      return loadChart();
     }
     // On its own: without its answer the rest of the screen is still useful.
     cachedGet('/progress/records', personalRecordsResponseSchema, { onCached: (r) => (records = r.data) })
       .then((r) => (records = r.data))
       .catch(() => {});
-    try {
-      const [s, c, x] = await Promise.all([
-        cachedGet('/progress/streak', streakSchema, { onCached: (c) => (streak = c.data) }),
-        cachedGet('/progress/calendar?days=371', calendarResponseSchema, { onCached: (c) => (calendar = c.data) }),
-        cachedGet('/progress/exercises', exerciseListResponseSchema, { onCached: (c) => ((exercises = c.data), (exerciseId ||= (c.data[0]?.id ?? ''))) }),
-      ]);
-      streak = s.data;
-      calendar = c.data;
-      exercises = x.data;
-      stale = s.stale || c.stale || x.stale;
-      // The person may have picked another one from the saved list meanwhile.
-      if (!exercises.some((x) => x.id === exerciseId)) exerciseId = exercises[0]?.id ?? '';
-      await loadHistory();
-    } catch (e) {
-      fail(e, t('progress.loadError'));
-    }
+    void part('/progress/streak', streakSchema, (data) => (streak = data));
+    void part('/progress/calendar?days=371', calendarResponseSchema, (days) => ((calendar = days), (calendarReady = true)));
+    void loadChart();
   });
 </script>
 
 <main>
   <h1>{t('nav.progress')}</h1>
   {#if stale}<p class="muted">{t('progress.stale')}</p>{/if}
-  {#if error}<LoadError message={error} retry={!streak} />{/if}
+  {#if error}<LoadError message={error} retry={incomplete} />{/if}
 
   {#if streak}
     {#if fresh}
@@ -207,8 +216,8 @@
     <div class="tiles">
       <!-- Tablero tiles (DR-0037): the number is the tile; the caption says what it counts. -->
       <StatTile href="/history" label={t('progress.currentStreak')} value={streak.weeks} unit={tn('progress.unitWeeks', streak.weeks)} tone="ember" size="lg" />
-      <StatTile href="/history" label={t('progress.thisWeek')} value={thisWeek} unit={streak.weekTarget ? `/${streak.weekTarget}` : tn('progress.unitWorkouts', thisWeek)} size="lg" />
-      <StatTile href="/history" label={monthName(now.getMonth(), 'long').replace(/^./, (c) => c.toUpperCase())} value={thisMonth} unit={tn('progress.unitWorkouts', thisMonth)} size="lg" />
+      <StatTile href="/history" label={t('progress.thisWeek')} value={calendarReady ? thisWeek : '–'} unit={streak.weekTarget ? `/${streak.weekTarget}` : tn('progress.unitWorkouts', thisWeek)} size="lg" />
+      <StatTile href="/history" label={monthName(now.getMonth(), 'long').replace(/^./, (c) => c.toUpperCase())} value={calendarReady ? thisMonth : '–'} unit={tn('progress.unitWorkouts', thisMonth)} size="lg" />
       <StatTile href="/history" label={t('progress.totalWorkouts')} value={streak.total} size="lg" />
     </div>
     {/if}
@@ -222,7 +231,7 @@
 
     <section class="card year">
       <div class="year-head">
-        <SectionHeader title={tn('progress.workouts', thisYear)} />
+        <SectionHeader title={calendarReady ? tn('progress.workouts', thisYear) : `– ${tn('progress.unitWorkouts', 0)}`} />
         <span class="muted">{yearKey}</span>
       </div>
       <div class="heat-wrap">
@@ -236,7 +245,7 @@
               <span class="m">{monthLabels[i]}</span>
               {#each col as day (day.date)}
                 {#if !day.future && day.date >= sixtyDaysAgo}
-                  <button type="button" class="cell" class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} title={day.date} aria-label={t('logDay.title', { day: day.date })} onclick={() => openDay(day.date)}></button>
+                  <button type="button" class="cell" disabled={!calendarReady} class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} title={day.date} aria-label={t('logDay.title', { day: day.date })} onclick={() => openDay(day.date)}></button>
                 {:else}
                   <span class="cell" class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} class:future={day.future} title={day.date}></span>
                 {/if}
@@ -248,7 +257,9 @@
       {#if fresh}<p class="muted past-hint">{t('progress.firstPast')}</p>{/if}
     </section>
 
-    {#if cards.shown >= 4 && !fresh}
+    {#if !fresh && !(calendarReady && cards.shown >= 4) && !error}
+      <Skeleton variant="card" rows={3} height={260} />
+    {:else if !fresh && calendarReady}
     <section class="card">
       <SectionHeader title={t('progress.perWeek')} />
       <p class="muted chart-sub">{t('progress.last12Weeks')}</p>
@@ -263,7 +274,7 @@
     {/if}
   {/if}
 
-  {#if requestedExercise ? historyReady && !error : streak && cards.shown >= 6 && !fresh}
+  {#if chartKnown && (requestedExercise || (streak && cards.shown >= 6 && !fresh))}
     <section class="card">
       <SectionHeader title={t('progress.byExercise')} />
       {#if !requestedExercise && exercises.length === 0}
@@ -307,8 +318,16 @@
         />
       {/if}
     </section>
-  {:else if !error && !streak}
-    <Skeleton variant="card" rows={3} height={180} />
+  {:else if !error && !fresh}
+    {#if streak || requestedExercise}
+      <Skeleton variant="card" rows={1} height={420} />
+    {:else}
+      <!-- The shape of what comes: four tiles, the year and the weeks. -->
+      <div class="tiles" aria-hidden="true">
+        {#each [0, 1, 2, 3] as i (i)}<Skeleton variant="card" rows={1} height={98} />{/each}
+      </div>
+      <Skeleton variant="card" rows={2} height={255} />
+    {/if}
   {/if}
 </main>
 
