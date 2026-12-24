@@ -643,7 +643,8 @@
   }
   .ring-cap {
     color: var(--muted);
-    font-size: var(--t-xs);
+    /* Above 125 % text it grows more slowly than the ring, so it stays inside the arc. */
+    font-size: min(var(--t-xs), 0.5rem + 5px);
   }
   .done-list {
     display: grid;

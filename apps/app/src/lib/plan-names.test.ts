@@ -36,6 +36,16 @@ describe('plan names', () => {
     expect(dayLabel('Upper B')).toBe('Upper B');
   });
 
+  it('shows a day added in another language in the reader\'s, and keeps a longer name', () => {
+    inLanguage('es');
+    expect(dayLabel('Dia 5')).toBe('Día 5');
+    expect(dayLabel('Day 12')).toBe('Día 12');
+    expect(dayLabel('Day 5 heavy')).toBe('Day 5 heavy');
+    expect(dayNameToSave('Día 5', 'Dia 5')).toBe('Dia 5');
+    inLanguage('en');
+    expect(dayLabel('Día 5')).toBe('Day 5');
+  });
+
   it('leaves what a person wrote as it is', () => {
     inLanguage('es');
     expect(dayLabel('Upper chest')).toBe('Upper chest');
