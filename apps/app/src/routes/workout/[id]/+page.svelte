@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel } from '#lib/plan-names';
   import { tick } from 'svelte';
   import ProgressRing from '#lib/components/ProgressRing.svelte';
   import { restTimer } from '#lib/offline/rest.svelte';
@@ -237,7 +238,7 @@
   async function share() {
     const secs = view.finishedSeconds ?? 0;
     const text = t('summary.shareText', {
-      name: view.snap?.dayName ?? '',
+      name: dayLabel(view.snap?.dayName ?? ''),
       time: formatDuration(secs),
       volume: view.volume.toLocaleString(),
       unit: view.unit,
@@ -274,7 +275,7 @@
     await view.cancel();
   }
   // The ⋯ sheet's context header: the routine, its sets and the minutes so far (while the clock runs).
-  const name = $derived(view.snap?.dayName ?? t('workout.title'));
+  const name = $derived(dayLabel(view.snap?.dayName ?? t('workout.title')));
   const minutes = $derived(view.elapsed && view.snap ? Math.floor((view.now - view.snap.startedAt) / 60000) : null);
 </script>
 
@@ -295,7 +296,7 @@
   <!-- DR-0037 summary hero: the finished session as the large tile; the time is a white numeral. -->
   <section class="hero">
     <span class="done-lab"><Icon name="check" size={14} />{t('workout.completed')}</span>
-    <h1>{view.snap?.dayName ?? t('workout.title')}</h1>
+    <h1>{dayLabel(view.snap?.dayName ?? t('workout.title'))}</h1>
     {#if view.finishedSeconds}<p class="clock">{formatDuration(view.finishedSeconds)}</p>{/if}
     {#if range}<p class="muted when">{range}</p>{/if}
   </section>
@@ -318,7 +319,7 @@
     {#if view.snap?.day}<span class="time"><Icon name="history" size={14} />{relativeDay(view.snap.day, localDay())}</span>{/if}
     {#if view.elapsed}<span class="time" role="timer" aria-label={t('workout.elapsed')}><Icon name="timer" size={14} />{view.elapsed}</span>{/if}
   </div>
-  <h1>{view.snap?.dayName ?? t('workout.title')}</h1>
+  <h1>{dayLabel(view.snap?.dayName ?? t('workout.title'))}</h1>
   {#if exercises.length}<p class="meta">{sessionSummary(exercises)}</p>{/if}
 </section>
 

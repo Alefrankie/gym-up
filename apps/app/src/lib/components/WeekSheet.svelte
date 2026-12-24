@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel } from '#lib/plan-names';
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { localDay } from '#lib/dates';
@@ -44,7 +45,7 @@
         <span class="dd">{label(d)}</span>
         {#if w}
           <a class="what" href={`/workout/${w.id}`}>
-            <strong>{w.routineDayName}</strong>
+            <strong>{dayLabel(w.routineDayName)}</strong>
             <span class="muted">{tn('week.exercises', w.exerciseCount)}</span>
           </a>
           {#if w.status === 'completed'}<span class="kg">{Math.round(w.totalVolume).toLocaleString(dateLocale())} kg</span>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel, focusLabel } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import TitleField from '#lib/components/TitleField.svelte';
@@ -118,8 +119,8 @@
         detail = d;
         const r = d.routines.find((x) => x.id === routineId);
         if (!r) return false;
-        name = r.name;
-        focus = r.focus;
+        name = dayLabel(r.name);
+        focus = focusLabel(r.focus);
         weekday = r.weekdays ?? (r.weekday === null || r.weekday === undefined ? [] : [r.weekday]);
         exercises = r.exercises.map((e) => ({ ...e, key: e.id, secondaryMuscles: e.secondaryMuscles ?? [], sets: planOf(e) }));
         baseline = fingerprint();

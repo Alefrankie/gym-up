@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel, focusLabel } from '#lib/plan-names';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -113,7 +114,7 @@
           {#each profile.routine.days as d, i (i)}
             <details>
               <summary>
-                <span class="grow"><strong>{d.dayName}</strong><span class="muted">{d.focus}</span></span>
+                <span class="grow"><strong>{dayLabel(d.dayName)}</strong><span class="muted">{focusLabel(d.focus)}</span></span>
                 <span class="chev"><Icon name="down" size={16} /></span>
               </summary>
               <ul>

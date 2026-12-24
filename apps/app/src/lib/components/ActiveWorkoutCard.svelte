@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel } from '#lib/plan-names';
   import ProgressBar from './ProgressBar.svelte';
   import { onMount } from 'svelte';
   import { getActiveWorkoutId, loadSnapshot, type WorkoutSnapshot } from '#lib/offline/workout-session';
@@ -55,7 +56,7 @@
 
 {#if snap}
   <div class="wrap">
-    <a class="live" href={`/workout/${snap.workoutId}`} aria-label={t('workout.continueNamed', { name: snap.dayName })}>
+    <a class="live" href={`/workout/${snap.workoutId}`} aria-label={t('workout.continueNamed', { name: dayLabel(snap.dayName) })}>
       <div class="top">
         <span class="dot" aria-hidden="true"></span>
         <span class="label">{t('workout.inProgress')}</span>
@@ -66,18 +67,18 @@
           <span class="time" role="timer">{elapsed}</span>
         {/if}
       </div>
-      <strong class="name">{snap.dayName}</strong>
+      <strong class="name">{dayLabel(snap.dayName)}</strong>
       <!-- The slot is always there, so the figure fades in place instead of pushing the card open. -->
       <span class="fig" aria-hidden="true"><MuscleFigure primary={next?.muscleGroup ?? ''} secondary={next?.secondaryMuscles ?? []} size={84} /></span>
       <span class="muted meta">{t('workout.setsOf', { done, total })}{#if next}{' · '}{t('workout.nextIs', { name: exerciseName(next.exerciseName) })}{/if}</span>
       <span class="bar"><ProgressBar value={total ? (done / total) * 100 : 0} /></span>
     </a>
     <a class="go" href={next ? `/workout/${snap.workoutId}/${next.exerciseId}` : `/workout/${snap.workoutId}`}>
-      {next ? t('workout.continueExercise', { name: exerciseName(next.exerciseName) }) : t('workout.continueNamed', { name: snap.dayName })}
+      {next ? t('workout.continueExercise', { name: exerciseName(next.exerciseName) }) : t('workout.continueNamed', { name: dayLabel(snap.dayName) })}
     </a>
     <div class="more"><OverflowMenu
-      context={{ title: snap.dayName, done, total, detail: [t('workout.setsOf', { done, total }), snap.day ? null : t('workout.minutes', { n: Math.max(0, Math.floor((now - snap.startedAt) / 60000)) })].filter(Boolean).join(' · ') }}
-      items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: { title: t('workout.cancelTitle', { name: snap.dayName }), message: t('workout.cancelLoses'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]}
+      context={{ title: dayLabel(snap.dayName), done, total, detail: [t('workout.setsOf', { done, total }), snap.day ? null : t('workout.minutes', { n: Math.max(0, Math.floor((now - snap.startedAt) / 60000)) })].filter(Boolean).join(' · ') }}
+      items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: { title: t('workout.cancelTitle', { name: dayLabel(snap.dayName) }), message: t('workout.cancelLoses'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]}
     /></div>
   </div>
 {/if}

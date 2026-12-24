@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel, focusLabel } from '#lib/plan-names';
   import StatTile from '#lib/components/StatTile.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
@@ -349,12 +350,12 @@
       <span class="nu-top">
         <span class="nu-head">
           <span class="nu-eyebrow">{t('home.nextUpOn', { day: weekdayName(nextUp.weekday) })}</span>
-          <strong>{nextUp.name}</strong>
+          <strong>{dayLabel(nextUp.name)}</strong>
         </span>
         {#if href}<span class="dc-chev"><Icon name="right" size={20} /></span>{/if}
       </span>
       {#if nextPlan && nextPlan.routineDay.id === nextUp.id}
-        <span class="meta">{nextPlan.routineDay.focus ? `${nextPlan.routineDay.focus} · ` : ''}{sessionSummary(nextPlan.exercises)}</span>
+        <span class="meta">{nextPlan.routineDay.focus ? `${focusLabel(nextPlan.routineDay.focus)} · ` : ''}{sessionSummary(nextPlan.exercises)}</span>
         <MuscleCoverage muscles={muscleLoad(nextPlan.exercises)} compact />
       {/if}
     </svelte:element>
@@ -416,7 +417,7 @@
     <!-- Started on another device: this one has no local copy, but the server knows it is under way. -->
     <a class="remote-live" href={`/workout/${serverLive.id}`}>
       <span class="rl-top"><span class="rl-dot" aria-hidden="true"></span>{t('workout.inProgress')}</span>
-      <strong>{serverLive.routineDayName}</strong>
+      <strong>{dayLabel(serverLive.routineDayName)}</strong>
       <span class="rl-fig" aria-hidden="true"><MuscleFigure primary={remoteNext?.muscleGroup ?? ''} secondary={remoteNext?.secondaryMuscles ?? []} size={84} /></span>
       {#if remote && remoteTotal}
         <span class="muted">{t('workout.setsOf', { done: remoteDone, total: remoteTotal })}{#if remoteNext}{' · '}{t('workout.nextIs', { name: exerciseName(remoteNext.exerciseName) })}{/if}</span>
@@ -424,7 +425,7 @@
       {/if}
     </a>
     <a class="rl-go" href={remoteNext ? `/workout/${serverLive.id}/${remoteNext.exerciseId}` : `/workout/${serverLive.id}`}>
-      {remoteNext ? t('workout.continueExercise', { name: exerciseName(remoteNext.exerciseName) }) : t('workout.continueNamed', { name: serverLive.routineDayName })}
+      {remoteNext ? t('workout.continueExercise', { name: exerciseName(remoteNext.exerciseName) }) : t('workout.continueNamed', { name: dayLabel(serverLive.routineDayName) })}
     </a>
   {/if}
 
@@ -438,8 +439,8 @@
           {#each planned as w (w.routineDay.id)}
             <li class="choice">
               <div class="choice-copy">
-                <strong>{w.routineDay.dayName}</strong>
-                <span class="muted">{w.routineDay.focus || sessionSummary(w.exercises)}</span>
+                <strong>{dayLabel(w.routineDay.dayName)}</strong>
+                <span class="muted">{focusLabel(w.routineDay.focus) || sessionSummary(w.exercises)}</span>
               </div>
               {#if w.workoutStatus === 'completed'}
                 <a class="choice-action complete" href={w.existingWorkoutId ? `/workout/${w.existingWorkoutId}` : '/history'}>{t('home.doneToday')}</a>
@@ -457,7 +458,7 @@
       {@const doneRest = recent.find((r) => localDay(new Date(r.workoutDate)) === localDay() && r.status === 'completed')}
       {#if doneRest}
         <!-- Trained on a rest day: the card reports it like any finished day instead of offering to train again. -->
-        {@render doneCard(`/workout/${doneRest.id}`, doneRest.routineDayName, doneRest)}
+        {@render doneCard(`/workout/${doneRest.id}`, dayLabel(doneRest.routineDayName), doneRest)}
       {:else if byWeekday && restDay}
       <!-- A planned rest day never blocks training: plans change, the gym is still open. -->
       <section class="today">
@@ -485,13 +486,13 @@
     {:else if (planned[0] ?? today)?.kind === 'workout_day'}
       {@const w = (planned[0] ?? today) as Extract<TodayWorkoutResponse, { kind: 'workout_day' }>}
       {#if w.workoutStatus === 'completed'}
-        {@render doneCard(w.existingWorkoutId ? `/workout/${w.existingWorkoutId}` : '/history', w.routineDay.dayName, historyItem(w.existingWorkoutId))}
+        {@render doneCard(w.existingWorkoutId ? `/workout/${w.existingWorkoutId}` : '/history', dayLabel(w.routineDay.dayName), historyItem(w.existingWorkoutId))}
       {:else}
         <section class="today">
           <a class="edit" href={editHref(w.routineDay.id)}>
             <span class="label">{#if byWeekday}{t('home.todayRoutine')}{:else}{t('home.todayIs')}{#if w.week?.target}{' · '}{t('home.dayOf', { n: w.dayNumber, total: w.week.target })}{/if}{/if}</span>
-            <strong>{w.routineDay.dayName}</strong>
-            <span class="meta">{w.routineDay.focus ? `${w.routineDay.focus} · ` : ''}{sessionSummary(w.exercises)}</span>
+            <strong>{dayLabel(w.routineDay.dayName)}</strong>
+            <span class="meta">{w.routineDay.focus ? `${focusLabel(w.routineDay.focus)} · ` : ''}{sessionSummary(w.exercises)}</span>
             <MuscleCoverage muscles={muscleLoad(w.exercises)} compact />
           </a>
           <div class="actions">

@@ -1,3 +1,4 @@
+import { dayLabel } from '#lib/plan-names';
 import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHistoryResponse } from '@gym-up/contracts';
 import { api } from '../api/client';
 import { invalidateCache, updateCached } from './cache';
@@ -85,7 +86,7 @@ export async function startRoutine(
       if (snap.routineDayId === routineDayId && snap.day === day) {
         return { kind: 'started', workoutId: active };
       }
-      if (!(await confirmReplace(snap.dayName))) return { kind: 'declined' };
+      if (!(await confirmReplace(dayLabel(snap.dayName)))) return { kind: 'declined' };
       await cancelWorkoutById(active);
     }
   }

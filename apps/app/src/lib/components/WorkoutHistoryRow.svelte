@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel } from '#lib/plan-names';
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { estimateKcal } from '#lib/workout-math';
@@ -46,7 +47,7 @@
 {#if compact}
   <a class="row compact" href={`/workout/${item.id}`}>
     <span class="grow">
-      <strong>{item.routineDayName}</strong>
+      <strong>{dayLabel(item.routineDayName)}</strong>
       <span class="muted meta">
         {#if item.status === 'in_progress'}<span class="live">{t('workout.inProgress')}</span>{' · '}{/if}{date} · {tn('workout.exerciseCount', item.exerciseCount)}
       </span>
@@ -69,7 +70,7 @@
 
     <span class="wmid">
       <span class="wtop">
-        <strong class="wname">{item.routineDayName}</strong>
+        <strong class="wname">{dayLabel(item.routineDayName)}</strong>
         {#if item.status === 'in_progress'}
           <span class="badge">{t('workout.inProgress')}</span>
         {:else if isPeak}

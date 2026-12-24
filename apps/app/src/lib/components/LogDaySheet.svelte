@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel, focusLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
   import { goto } from '$app/navigation';
@@ -65,8 +66,8 @@
           <button type="button" class="routine" disabled={busy !== null} onclick={() => pick(r.id, r.name)}>
             <ProgramThumb muscles={[...new Set(r.exercises.map((e) => e.muscleGroup))]} size={44} />
             <span class="grow">
-              <strong>{r.name}</strong>
-              <span class="muted">{r.focus ? `${r.focus} · ` : ''}{tn('workout.exerciseCount', r.exercises.length)} · ≈ {estimateMinutes(r.exercises)} min</span>
+              <strong>{dayLabel(r.name)}</strong>
+              <span class="muted">{r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('workout.exerciseCount', r.exercises.length)} · ≈ {estimateMinutes(r.exercises)} min</span>
             </span>
             {#if busy === r.id}<span class="spinner" aria-hidden="true"></span>{/if}
           </button>

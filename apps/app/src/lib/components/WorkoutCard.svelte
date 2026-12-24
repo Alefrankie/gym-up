@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel } from '#lib/plan-names';
   import { t, tn } from '#lib/i18n';
   import { likeStateSchema, type CommunityWorkoutDto } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
@@ -114,7 +115,7 @@
     {:else}
       <span class="meta">{day(w.workoutDate, { weekday: 'long', day: 'numeric', month: 'long' })}{#if w.durationMinutes}{' · '}{t('community.minutes', { n: w.durationMinutes })}{/if}</span>
     {/if}
-    <h3>{w.dayName}</h3>
+    <h3>{dayLabel(w.dayName)}</h3>
     {#if w.routineName}<p class="routine">{w.routineName}</p>{/if}
   </header>
 

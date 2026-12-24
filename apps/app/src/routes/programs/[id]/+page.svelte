@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dayLabel, focusLabel } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
@@ -211,10 +212,10 @@
           <a class="day" href={`/programs/${id}/${r.id}`}>
             <span class="num">{i + 1}</span>
             <span class="grow">
-              <strong>{r.name}</strong>
+              <strong>{dayLabel(r.name)}</strong>
               <span class="muted">
                 {#if r.exercises.length}
-                  {r.focus ? `${r.focus} · ` : ''}{tn('programs.exercises', r.exercises.length)} · ≈ {t('programs.minutes', { n: estimateMinutes(r.exercises) })}
+                  {r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('programs.exercises', r.exercises.length)} · ≈ {t('programs.minutes', { n: estimateMinutes(r.exercises) })}
                 {:else}
                   {t('programs.noExercisesYet')}
                 {/if}
