@@ -87,7 +87,7 @@
   <section class="board" aria-label={t('feedback.title')}>
     <div class="filters" role="group" aria-label={t('feedback.filters')}>
       {#each ['pending', 'resolved', 'all'] as const as v (v)}
-        <button type="button" class="chip" class:on={view === v} aria-pressed={view === v} onclick={() => (view = v)}>{t(`feedback.view.${v}`)} <span class="n">{count(v)}</span></button>
+        <button type="button" class="chip" class:on={view === v} aria-pressed={view === v} onclick={() => (view = v)}>{t(`feedback.view.${v}`)}{#if !loading}{' '}<span class="n">{count(v)}</span>{/if}</button>
       {/each}
       <div class="cat"><Select bind:value={categoryFilter} label={t('feedback.category')} options={[{ value: 'all', label: t('feedback.allCategories') }, { value: 'idea', label: t('feedback.idea') }, { value: 'bug', label: t('feedback.bug') }, { value: 'other', label: t('feedback.other') }]} /></div>
     </div>

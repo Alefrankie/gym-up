@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -64,6 +65,10 @@
 </script>
 
 <main>
+  {#if !view.snap}
+    <!-- The way out is there from the start: a slow or failed load must not hold anyone on an empty screen. -->
+    <BackLink href="/dashboard" label={t('nav.home')} />
+  {/if}
   {#if view.error}<p class="error" role="alert">{view.error}</p>{/if}
   {#if !view.snap && !view.error}<Skeleton rows={6} />{/if}
   {#if view.snap}{@render children()}{/if}

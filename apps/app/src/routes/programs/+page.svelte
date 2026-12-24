@@ -82,7 +82,7 @@
   </div>
 
   {#if !data && !error}
-    <Skeleton variant="card" rows={4} height={96} />
+    <div class="wait"><Skeleton variant="card" rows={4} height={96} /></div>
   {:else if data}
     {#snippet row(p: ProgramSummaryDto)}
       <li>
@@ -214,6 +214,9 @@
     margin: 0.75rem -1rem 0;
     padding: 0 1rem;
     scrollbar-width: none;
+  }
+  .wait {
+    margin-top: 1rem;
   }
   .chips::-webkit-scrollbar {
     display: none;

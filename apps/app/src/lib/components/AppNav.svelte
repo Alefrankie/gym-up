@@ -42,6 +42,20 @@
     backdrop-filter: blur(18px) saturate(1.2);
     box-shadow: 0 0 0 1px var(--line-strong), 0 18px 40px -12px rgb(0 0 0 / 0.8);
   }
+  /* A phone on its side has little height and empty margins: the dock stands in the left one.
+     ActionBar and the library's "+" use the same query to take back the room it leaves. */
+  @media (orientation: landscape) and (max-height: 500px) and (min-width: 720px) {
+    nav {
+      left: max(0.75rem, env(safe-area-inset-left));
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+      flex-direction: column;
+      width: 64px;
+      height: min(calc(100% - 1.5rem), 21rem);
+      padding: 0.5rem 0;
+    }
+  }
   a {
     display: grid;
     place-items: center;

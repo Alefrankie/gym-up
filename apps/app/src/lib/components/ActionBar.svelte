@@ -103,6 +103,13 @@
     bottom: calc(0.875rem + 64px + env(safe-area-inset-bottom));
     padding-bottom: 0.625rem;
   }
+  /* The dock stands at the side here (AppNav). */
+  @media (orientation: landscape) and (max-height: 500px) and (min-width: 720px) {
+    .action-bar.dock {
+      bottom: 0;
+      padding-bottom: calc(0.875rem + env(safe-area-inset-bottom));
+    }
+  }
   .inner {
     display: grid;
     gap: 0.25rem;

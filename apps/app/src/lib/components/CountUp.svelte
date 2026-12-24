@@ -22,7 +22,8 @@
     const origin = from;
     let frame = 0;
     const step = (now: number) => {
-      const p = Math.min(1, (now - start) / duration);
+      // A frame may carry a time before `start`: without the floor the count opens below zero.
+      const p = Math.min(1, Math.max(0, (now - start) / duration));
       const eased = 1 - (1 - p) ** 3;
       shown = origin + (to - origin) * eased;
       if (p < 1) frame = requestAnimationFrame(step);

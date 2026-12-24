@@ -73,7 +73,7 @@
   <ExerciseFilters bind:filter />
 
   <div class="tally">
-    <p class="muted" role="status">{tn('workout.exerciseCount', visible.length)}</p>
+    <p class="muted" role="status">{#if loaded}{tn('workout.exerciseCount', visible.length)}{/if}</p>
     <button type="button" class="chip" class:on={mineOnly} aria-pressed={mineOnly} onclick={() => (mineOnly = !mineOnly)}>{t('library.mineOnly')}</button>
   </div>
 
@@ -117,6 +117,9 @@
     position: fixed;
     right: 1rem;
     bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    @media (orientation: landscape) and (max-height: 500px) and (min-width: 720px) {
+      bottom: calc(1rem + env(safe-area-inset-bottom)); /* the dock stands at the side (AppNav) */
+    }
     border-radius: 50%;
     box-shadow: var(--shadow-pop);
   }

@@ -66,6 +66,9 @@
   let busy = $state(false);
   let showExercises = $state(false);
   let calendar = $state<CalendarDayDto[]>([]);
+  /** The week's figures are unknown until their data arrives: a dash, never a 0 that looks like a real count. */
+  let calendarReady = $state(false);
+  let historyReady = $state(false);
   // Frozen days (DR-0032) show on the week strip like on /progress.
   let frozenDays = $state<string[]>([]);
   let recent = $state<WorkoutHistoryItemDto[]>([]);
@@ -107,14 +110,14 @@
       live = !!s && s.status === 'in_progress';
     });
     // Charts and history fill in as they arrive; none of them blocks the screen.
-    void cachedGet('/progress/calendar?days=56', calendarResponseSchema, { onCached: (c) => (calendar = c.data) })
-      .then((r) => (calendar = r.data))
+    void cachedGet('/progress/calendar?days=56', calendarResponseSchema, { onCached: (c) => ((calendar = c.data), (calendarReady = true)) })
+      .then((r) => ((calendar = r.data), (calendarReady = true)))
       .catch(() => {});
     void cachedGet('/progress/streak', streakSchema, { onCached: (c) => (frozenDays = c.data.frozenDays) })
       .then((r) => (frozenDays = r.data.frozenDays))
       .catch(() => {});
-    void cachedGet('/workouts?page=1', workoutHistoryResponseSchema, { onCached: (c) => ((historyItems = c.data.items), (recent = c.data.items.slice(0, 3))) })
-      .then((r) => ((historyItems = r.data.items), (recent = r.data.items.slice(0, 3))))
+    void cachedGet('/workouts?page=1', workoutHistoryResponseSchema, { onCached: (c) => ((historyItems = c.data.items), (recent = c.data.items.slice(0, 3)), (historyReady = true)) })
+      .then((r) => ((historyItems = r.data.items), (recent = r.data.items.slice(0, 3)), (historyReady = true)))
       .catch(() => {});
     // A workout cancelled here but not yet discarded on the server is not "in progress" any more.
     const clean = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
@@ -531,8 +534,8 @@
   <div class="bento">
     <StatTile
       label={`${t('home.thisWeek')} ›`}
-      value={weekDone}
-      unit={`/${weekTarget}`}
+      value={calendarReady ? weekDone : '–'}
+      unit={today ? `/${weekTarget}` : undefined}
       duration={500}
       size="lg"
       aria-haspopup="dialog"
@@ -542,7 +545,7 @@
         {#each weekDays as d (d)}<i class:done={trainedDays.has(d)} class:now={d === localDay()}></i>{/each}
       </span>
     </StatTile>
-    <StatTile label={t('home.weekVolume')} value={weekLifted.value} decimals={weekLifted.decimals} unit={weekLifted.unit} tone="ember" size="lg">
+    <StatTile label={t('home.weekVolume')} value={historyReady ? weekLifted.value : '–'} decimals={weekLifted.decimals} unit={historyReady ? weekLifted.unit : undefined} tone="ember" size="lg">
       {#if weekVolume.prev > 0}
         {@const pct = Math.round(((weekVolume.now - weekVolume.prev) / weekVolume.prev) * 100)}
         <span class="delta" class:up={pct >= 0}>{pct >= 0 ? '▲' : '▼'} {t('home.vsLastWeek', { n: Math.abs(pct) })}</span>
