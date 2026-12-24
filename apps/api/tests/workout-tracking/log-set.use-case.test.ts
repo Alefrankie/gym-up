@@ -404,6 +404,15 @@ describe('LogSetUseCase — per-side reps (DR-0040)', () => {
     ).rejects.toBeInstanceOf(LogSetValidationError);
   });
 
+  it('keeps one row when the same set arrives twice at once', async () => {
+    const workout = await start();
+    const id = crypto.randomUUID();
+    const same = input({ workoutId: workout.id, id, reps: 9, weight: 60, completed: true });
+    await Promise.all([useCase.execute(same), useCase.execute(same), useCase.execute({ ...same, id: crypto.randomUUID() })]);
+    const rows = await workoutRepo.findEntries(workout.id);
+    expect(rows.map((r) => [r.setNumber, r.reps, r.weight, r.completed])).toEqual([[same.setNumber, 9, 60, true]]);
+  });
+
   it('counts both sides in the history volume and leaves bilateral sets as reps × weight', async () => {
     const workout = await start();
     await useCase.execute(input({ workoutId: workout.id, exerciseId: unilateralId, reps: 10, repsRight: 8, weight: 20, completed: true }));

@@ -10,7 +10,7 @@
 // Per ADR-007 + ADR-012: consumes the Drizzle `db` instance.
 // Per ADR-011: `implements`, not `extends`.
 
-import { and, asc, count, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import {
   exercises,
@@ -31,6 +31,15 @@ import {
   type WorkoutUpdate,
 } from '@/lib/contexts/workout-tracking/domain/workout.repository';
 import { dayBounds } from '@/lib/shared/calendar-day';
+
+/** The place of a set in a workout: exercise, number and drop. */
+const sameSlot = (e: Pick<NewWorkoutEntry, 'workoutId' | 'exerciseId' | 'setNumber' | 'dropIndex'>) =>
+  and(
+    eq(workoutEntries.workoutId, e.workoutId),
+    eq(workoutEntries.exerciseId, e.exerciseId),
+    eq(workoutEntries.setNumber, e.setNumber),
+    eq(workoutEntries.dropIndex, e.dropIndex ?? 0),
+  );
 
 export class SqliteWorkoutRepository implements WorkoutRepository {
   constructor(private readonly db: Db) {}
@@ -165,19 +174,36 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     }
     // Force the FK to the workout; ignore any workoutId in `input` to
     // prevent call-site injection.
-    const [row] = await this.db
-      .insert(workoutEntries)
-      .values({ ...input, workoutId })
-      .onConflictDoNothing({ target: workoutEntries.id })
-      .returning();
+    const row = await this.insertIfFree({ ...input, workoutId });
     if (row) return row;
+
+    // A retry sent while the first try was still running can lose the place to it: the row is there already.
+    const slot = { ...input, workoutId };
+    const [taken] = await this.db.select().from(workoutEntries).where(sameSlot(slot)).limit(1);
+    if (taken) {
+      const { reps, repsRight, weight, completed, notes, setType } = input;
+      return this.updateEntry(taken.id, { reps, repsRight, weight, completed, notes, setType, bodyWeightKgAtSet: taken.bodyWeightKgAtSet ?? input.bodyWeightKgAtSet }, currentUserId);
+    }
 
     // Reordering can replay a client ID that still belongs to another slot.
     // Keep that row intact and give the new slot its own ID.
-    const [inserted] = await this.db.insert(workoutEntries)
-      .values({ ...input, id: crypto.randomUUID(), workoutId })
-      .returning();
+    const inserted = await this.insertIfFree({ ...slot, id: crypto.randomUUID() });
     if (!inserted) throw new Error('Failed to insert workout_entry: no row returned.');
+    return inserted;
+  }
+
+  /**
+   * Inserts the set unless its place, or its id, is already taken. The check and the insert are one statement, so
+   * two requests at the same time cannot both write the same set.
+   */
+  private async insertIfFree(input: NewWorkoutEntry): Promise<WorkoutEntry | undefined> {
+    const row: Record<string, unknown> = { id: crypto.randomUUID(), createdAt: new Date(), completed: false, weight: 0, setType: 'normal', dropIndex: 0, ...input };
+    const values = Object.entries(getTableColumns(workoutEntries)).map(([key, column]) => (row[key] == null ? sql`null` : sql`${sql.param(row[key], column)}`));
+    const [inserted] = await this.db
+      .insert(workoutEntries)
+      .select(sql`select ${sql.join(values, sql`, `)} where not exists (select 1 from ${workoutEntries} where ${sameSlot(input)})`)
+      .onConflictDoNothing({ target: workoutEntries.id })
+      .returning();
     return inserted;
   }
 
