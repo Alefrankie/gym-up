@@ -215,6 +215,15 @@ describe('programs', () => {
     expect(put.status).toBe(403);
   });
 
+  it('gives the copy of a plan named after weekdays its real days', async () => {
+    const s = await register('prog-days@example.com');
+    const list = programListResponseSchema.parse((await http('GET', '/programs', { token: s.token })).json);
+    const split = list.templates.find((t) => t.name === 'Male 5-Day Split')!;
+    const mine = programDetailDtoSchema.parse((await http('POST', `/programs/${split.id}/adopt`, { token: s.token })).json);
+    expect(mine.routines.map((r) => r.weekdays)).toEqual([[1], [2], [3], [4], [5]]);
+    expect(mine.daysPerWeek).toBe(5);
+  });
+
   it('builds a program, saves routines idempotently, reorders and removes', async () => {
     const s = await register('prog3@example.com');
     const exercises = libraryExerciseListResponseSchema.parse((await http('GET', '/exercises', { token: s.token })).json).items;

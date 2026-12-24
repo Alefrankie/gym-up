@@ -81,6 +81,18 @@ export class GetProgramUseCase {
   }
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * The weekdays each copied routine starts with. The seeded five-day plans only say theirs in the name ("Monday");
+ * the copy gets them as real days, so the streak knows its rest days and editing one leaves the others planned.
+ */
+function startingDays(routines: ProgramTree['routines']): number[][] {
+  const named = routines.map((r) => WEEKDAYS.indexOf(r.day.dayName));
+  const byName = routines.every((r) => r.weekdays.length === 0) && !named.includes(-1);
+  return routines.map((r, i) => (byName ? [named[i]!] : r.weekdays));
+}
+
 /** Deep copy of a template (or of the caller's own program) into a new program owned by the caller. */
 export class AdoptProgramUseCase {
   constructor(private readonly repo: ProgramRepository) {}
@@ -104,10 +116,11 @@ export class AdoptProgramUseCase {
       goal: source.program.goal,
       type: 'neutral',
     });
-    const copy: NewProgramRoutine[] = source.routines.map((r) => ({
+    const days = startingDays(source.routines);
+    const copy: NewProgramRoutine[] = source.routines.map((r, i) => ({
       id: crypto.randomUUID(),
       name: r.day.dayName,
-      weekdays: r.weekdays,
+      weekdays: days[i]!,
       focus: r.day.focus,
       notes: r.day.notes,
       slots: r.slots.map((s) => ({

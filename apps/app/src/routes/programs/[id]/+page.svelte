@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withNamedDays } from '#lib/weekday-routine';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -51,7 +52,7 @@
   function show(d: ProgramDetailDto) {
     program = d;
     name = d.name;
-    routines = [...d.routines];
+    routines = withNamedDays(d.routines);
     baseline = fingerprint();
   }
 

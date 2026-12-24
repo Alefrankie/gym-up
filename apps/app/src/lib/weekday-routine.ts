@@ -49,3 +49,16 @@ export function routineForDate<R extends { name: string; weekday?: number | null
   }
   return { today, matches: todaysRoutines, next: null, nextWeekday: null };
 }
+
+/**
+ * Before editing a program followed only by its names ("Monday", "Tuesday"…), gives every routine the weekday it is
+ * named after. Otherwise setting the day of one would take the rest off the calendar.
+ */
+export function withNamedDays<R extends { name: string; weekday?: number | null; weekdays?: number[]; exercises: readonly unknown[] }>(routines: readonly R[]): R[] {
+  const byName = routines.every((r) => !r.weekdays?.length && (r.weekday === null || r.weekday === undefined))
+    && routines.every((r) => r.exercises.length === 0 || weekdayOf(r.name) !== null);
+  return routines.map((r) => {
+    const day = byName ? weekdayOf(r.name) : null;
+    return day === null ? r : { ...r, weekday: day, weekdays: [day] };
+  });
+}
