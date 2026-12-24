@@ -13,8 +13,10 @@
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { invalidateCache } from '#lib/offline/cache';
+  import { dropRecipeDraft, loadRecipeDraft, saveRecipeDraft, type RecipeDraft } from '#lib/offline/recipe-draft';
   import { blobToBase64, compressImage } from '#lib/image';
   import { photoMime, RECIPE_TAGS, tagKey } from '#lib/recipes';
+  import { askConfirm } from '#lib/confirm.svelte';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -39,7 +41,7 @@
 
   // One id for the whole screen: a retry after a lost response returns the recipe already created
   // instead of writing a second draft (the API is idempotent per id and author).
-  const id = crypto.randomUUID();
+  let id = crypto.randomUUID() as string;
 
   let title = $state('');
   let description = $state('');
@@ -65,11 +67,61 @@
     return { key: crypto.randomUUID(), quantity: '', unit: '', name: '', optional: false, substitutes: [] };
   }
 
+  // The form is kept on the phone while it is written, and is back if the person left without publishing.
+  let author = $state<string | null>(null);
+  let restored = $state(false);
+  let unsaved: RecipeDraft | null = null;
+  let saving: ReturnType<typeof setTimeout> | undefined;
+
   onMount(async () => {
-    await session.require();
+    const user = await session.require();
+    if (!user) return;
+    const kept = await loadRecipeDraft(user.id).catch(() => null);
+    // Someone quick may have started typing already: what is on screen wins.
+    if (kept && !title && !description) {
+      ({ id, title, description, prep, cook, ingredients, steps, tags, macrosOn, macros } = kept);
+      servingsInput = kept.servings;
+      showCover(kept.cover);
+      restored = true;
+    }
+    author = user.id;
   });
 
+  $effect(() => {
+    if (!author) return;
+    unsaved = { id, servings: servingsInput, cover, ...$state.snapshot({ title, description, prep, cook, ingredients, steps, tags, macrosOn, macros }) };
+    clearTimeout(saving);
+    saving = setTimeout(keep, 400);
+  });
+
+  function keep() {
+    clearTimeout(saving);
+    if (author && unsaved) void saveRecipeDraft(author, unsaved).catch(() => {});
+    unsaved = null;
+  }
+
+  async function startOver() {
+    if (!(await askConfirm(t('recipes.create.startOverConfirm')))) return;
+    id = crypto.randomUUID();
+    title = description = prep = cook = '';
+    servingsInput = '2';
+    showCover(null);
+    ingredients = [newIngredient()];
+    steps = [{ key: crypto.randomUUID(), text: '', minutes: '' }];
+    tags = [];
+    macrosOn = false;
+    macros = { calories: '', protein: '', carbs: '', fat: '' };
+    restored = false;
+  }
+
+  function showCover(photo: Blob | null) {
+    cover = photo;
+    if (preview) URL.revokeObjectURL(preview);
+    preview = photo ? URL.createObjectURL(photo) : null;
+  }
+
   onDestroy(() => {
+    keep();
     if (preview) URL.revokeObjectURL(preview);
   });
 
@@ -82,9 +134,7 @@
     error = null;
     try {
       // Compressed here, not on save: the preview is then the exact bytes that will be uploaded.
-      cover = await compressImage(file, 1600, 0.8);
-      if (preview) URL.revokeObjectURL(preview);
-      preview = URL.createObjectURL(cover);
+      showCover(await compressImage(file, 1600, 0.8));
     } finally {
       coverBusy = false;
     }
@@ -220,6 +270,11 @@
         }
       }
 
+      // Published: nothing left to keep.
+      clearTimeout(saving);
+      unsaved = null;
+      if (author) await dropRecipeDraft(author).catch(() => {});
+      author = null;
       await invalidateCache(['/recipes', '/nutrition']);
       await goto(`/nutrition/recipes/${id}`, { replaceState: true });
     } catch (e) {
@@ -234,6 +289,12 @@
   <BackLink href="/nutrition?tab=recetas" label={t('recipes.tab.recipes')} />
 
   <h1>{t('recipes.create.title')}</h1>
+  {#if restored}
+    <p class="kept" role="status">
+      <span>{t('recipes.create.kept')}</span>
+      <button type="button" onclick={startOver}>{t('recipes.create.startOver')}</button>
+    </p>
+  {/if}
 
   <input
     bind:this={fileInput}
@@ -263,7 +324,7 @@
 
   <label class="field">
     <span>{t('recipes.create.name')}</span>
-    <input bind:value={title} maxlength="120" placeholder="Pollo al limón con arroz" />
+    <input bind:value={title} maxlength="120" placeholder={t('recipes.create.namePlaceholder')} />
   </label>
 
   <label class="field">
@@ -409,6 +470,24 @@
   h1 {
     margin: 0.2rem 0 0.9rem;
   }
+  .kept {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    margin: 0 0 0.75rem;
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  .kept button {
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--accent-hi);
+    font-size: var(--t-sm);
+  }
   .file {
     position: absolute;
     width: 1px;
@@ -497,6 +576,7 @@
   }
   .ing {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
     margin-bottom: 0.6rem;
     padding: 0.6rem;
@@ -514,10 +594,15 @@
     min-width: 0;
   }
   .ing-qty {
-    display: grid;
-    grid-template-columns: 5.5rem 4.5rem 1fr;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
+  }
+  /* Wide enough for their own placeholder; the check drops to the next line on a narrow phone. */
+  .ing-qty > input {
+    flex: 1 1 7.25rem;
+    min-width: 0;
   }
   .opt {
     display: inline-flex;

@@ -96,6 +96,10 @@
     font-size: var(--t-xs);
   }
   .v {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.3rem;
     font-size: 2.25rem;
     font-weight: 600;
     line-height: 1;
@@ -111,16 +115,13 @@
   }
   /* The unit moves to the next line whole, never letter by letter. */
   .v small {
-    display: inline-block;
     overflow-wrap: normal;
-    margin-left: 0.3rem;
     color: var(--muted);
     font-size: var(--t-base);
     font-weight: 500;
     letter-spacing: 0;
   }
   .sm .v small {
-    margin-left: 0.2rem;
     font-size: var(--t-xs);
   }
   .ember {

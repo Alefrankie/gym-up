@@ -6,6 +6,7 @@ import { api, ApiRequestError, NetworkError } from '#lib/api/client';
 import { clearCache } from '#lib/offline/cache';
 import { kv } from '#lib/offline/idb';
 import { clearAllSessions } from '#lib/offline/workout-session';
+import { clearRecipeDrafts } from '#lib/offline/recipe-draft';
 import { sync } from '#lib/offline/sync.svelte';
 import { onSessionExpired, tokenStore } from '#lib/api/token';
 
@@ -124,6 +125,7 @@ class Session {
   private async discardLocalData(): Promise<void> {
     await clearCache();
     await clearAllSessions();
+    await clearRecipeDrafts();
     await sync.outbox.discardAll();
     await sync.refresh();
   }
