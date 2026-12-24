@@ -15,6 +15,10 @@
   let members = $state<CommunityMemberDto[] | null>(null);
   let error = $state<string | null>(null);
 
+  /** Who trained last goes first; those who have not trained yet close the list by name. */
+  const byActivity = (list: CommunityMemberDto[]) =>
+    [...list].sort((a, b) => (b.lastWorkout ?? '').localeCompare(a.lastWorkout ?? '') || a.displayName.localeCompare(b.displayName));
+
   onMount(async () => {
     if (!(await session.require())) return;
     try {
@@ -33,7 +37,7 @@
     <Skeleton rows={8} tile={44} height={60} />
   {:else if members}
     <ul class="list">
-      {#each members as m (m.id)}
+      {#each byActivity(members) as m (m.id)}
         <li>
           <a class="row-body" href="/community/members/{m.id}">
             <Avatar name={m.displayName} size={40} />

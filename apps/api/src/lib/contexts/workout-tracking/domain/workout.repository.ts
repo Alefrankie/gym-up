@@ -201,6 +201,9 @@ export abstract class WorkoutRepository {
    */
   abstract getHistoryCountByUser(userId: string): Promise<number>;
 
+  /** The name of a routine day, as stored. */
+  abstract getRoutineDayName(routineDayId: string): Promise<string | undefined>;
+
   /**
    * List all entries for a workout with exercise metadata joined in
    * (name + muscleGroup). Ordered by (exercise_id, set_number) — same

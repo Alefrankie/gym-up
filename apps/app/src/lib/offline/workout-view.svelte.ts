@@ -16,6 +16,9 @@ import { toDisplay, weightText } from '#lib/weight';
 
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 
+/** Title of a workout whose routine name is not known. */
+const UNNAMED = 'Entrenamiento';
+
 /** A server set's right side, kept locally only when it differs from the left (DR-0040). */
 const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
   e.repsRight != null && e.repsRight !== e.reps ? e.repsRight : null;
@@ -312,7 +315,7 @@ export class WorkoutView {
       const detail = await api(`/workouts/${id}`, { schema: workoutDetailSchema });
       const today = await cachedGet('/workouts/today', todayWorkoutResponseSchema);
       let exercises: RoutineExerciseDto[] = [];
-      let dayName = 'Entrenamiento';
+      let dayName = detail.routineDayName ?? UNNAMED;
       let u = session.user?.weightUnit ?? 'kg';
       if (today.data.kind === 'workout_day' && today.data.existingWorkoutId === id) {
         exercises = today.data.exercises;
@@ -402,6 +405,8 @@ export class WorkoutView {
           drops: mine?.drops,
         };
       }
+      // Copies saved before the server sent the name.
+      if (detail.routineDayName && snap.dayName === UNNAMED) snap.dayName = detail.routineDayName;
       if (detail.workout.completedAt) snap.endedAt = Date.parse(detail.workout.completedAt);
       if (detail.workout.status === 'completed' && !snap.editing) snap.status = 'completed';
       await saveSnapshot(snap);

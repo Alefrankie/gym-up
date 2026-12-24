@@ -186,7 +186,7 @@ export class WorkoutsController {
   @Get(':id')
   async detail(@CurrentUser() user: User, @Param('id') id: string): Promise<WorkoutDetailDto> {
     const result = await this.getDetail.execute({ userId: user.id, workoutId: id });
-    return { workout: toWorkoutDto(result.workout), entries: result.entries };
+    return { workout: toWorkoutDto(result.workout), entries: result.entries, routineDayName: result.routineDayName };
   }
 
   /** Log or edit one set. Replaying the same command is safe (ADR-025). */

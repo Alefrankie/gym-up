@@ -171,6 +171,7 @@ export const pt: Record<keyof typeof es, string> = {
   'exercise.editOffline': 'Sem ligação: liga-te para editar o exercício.',
   'exercise.saveOffline': 'Sem ligação: liga-te para guardar as alterações.',
   'exercise.back': 'Exercício',
+  'exercise.never': 'Ainda não fizeste este exercício. As tuas marcas aparecem aqui.',
   'exercise.edit': 'Editar exercício',
   'exercise.createOffline': 'Sem ligação: liga-te para criar um exercício próprio.',
   'exercise.createError': 'Não foi possível criar o exercício',

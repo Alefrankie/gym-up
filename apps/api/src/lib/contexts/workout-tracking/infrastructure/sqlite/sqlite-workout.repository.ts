@@ -291,6 +291,11 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     return rows[0]?.count ?? 0;
   }
 
+  async getRoutineDayName(routineDayId: string): Promise<string | undefined> {
+    const rows = await this.db.select({ name: routineDays.dayName }).from(routineDays).where(eq(routineDays.id, routineDayId)).limit(1);
+    return rows[0]?.name;
+  }
+
   async getEntriesWithExercises(
     workoutId: string,
   ): Promise<WorkoutDetailEntry[]> {

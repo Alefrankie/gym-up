@@ -75,7 +75,7 @@
     {#if exercise.isArchived}<p class="muted">{t('exercise.archived')}</p>{/if}
 
     <ExerciseHero inset {exercise} name={exerciseName(exercise.name)} />
-    <RecentSessions exerciseId={exercise.id} unit={session.user?.weightUnit ?? 'kg'} />
+    <RecentSessions exerciseId={exercise.id} unit={session.user?.weightUnit ?? 'kg'} emptyNote />
 
     {#if mine && !exercise.isArchived}
       <div class="actions">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { exerciseHistoryResponseSchema } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
+  import { dayOf, daysSince } from '#lib/dates';
   import { cachedGet } from '#lib/offline/cache';
   import { toDisplay, weightText } from '#lib/weight';
   import Icon from './Icon.svelte';
@@ -14,25 +15,30 @@
     exerciseId,
     unit,
     last = null,
+    emptyNote = false,
   }: {
     exerciseId: string;
     unit: 'kg' | 'lbs';
     /** The last session's sets (kg), when the screen has them. */
     last?: { date: string; sets?: { weight: number; reps: number }[] } | null;
+    /** Say so when the exercise was never done, on a screen that would end there. */
+    emptyNote?: boolean;
   } = $props();
 
   let trend = $state<{ v: number; d: string; key: string; iso: string }[]>([]);
+  /** The server answered and there is nothing to show; not while loading or without signal. */
+  let never = $state(false);
   $effect(() => {
     const id = exerciseId;
     const take = (points: { weight: number; date: string }[]) =>
       (trend = points.slice(-8).map((p) => ({ v: toDisplay(p.weight, unit), iso: p.date, key: p.date.slice(0, 10), d: new Date(`${p.date.slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }).replace('.', '') })));
     cachedGet(`/progress/exercises/${id}/history?range=all`, exerciseHistoryResponseSchema, { onCached: (c) => take(c.data) })
-      .then((r) => take(r.data))
+      .then((r) => (take(r.data), (never = r.data.length === 0)))
       .catch(() => {});
   });
 
   const ago = (iso: string) => {
-    const days = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 86_400_000));
+    const days = daysSince(iso);
     return days === 0 ? t('common.today') : days === 1 ? t('common.yesterday') : tn('workout.daysAgo', days);
   };
 
@@ -40,7 +46,7 @@
   const lastBest = $derived(lastSets.length ? lastSets.reduce((p, c) => (c.w > p.w || (c.w === p.w && c.r > p.r) ? c : p)) : null);
   // Without the last session's sets, the newest history point leads (its heaviest set only).
   const head = $derived(lastBest ? null : (trend.at(-1) ?? null));
-  const older = $derived(trend.filter((p) => p.key !== (last?.date.slice(0, 10) ?? head?.key)).slice(-3).reverse());
+  const older = $derived(trend.filter((p) => p.key !== (last ? dayOf(last.date) : head?.key)).slice(-3).reverse());
   const top = $derived(Math.max(lastBest?.w ?? 0, head?.v ?? 0, ...older.map((p) => p.v)));
 </script>
 
@@ -70,9 +76,16 @@
       {/each}
     </div>
   </a>
+{:else if never && emptyNote}
+  <p class="muted never">{t('exercise.never')}</p>
 {/if}
 
 <style>
+  .never {
+    margin: 1rem 0 0;
+    text-align: center;
+    text-wrap: balance;
+  }
   .sess {
     display: grid;
   }

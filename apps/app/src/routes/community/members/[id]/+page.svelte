@@ -246,6 +246,8 @@
     display: none;
   }
   summary .grow {
+    flex: 1;
+    min-width: 0;
     display: grid;
   }
   summary .muted {

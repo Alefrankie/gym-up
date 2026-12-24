@@ -30,6 +30,7 @@ export interface GetWorkoutDetailInput {
 export interface GetWorkoutDetailResult {
   workout: Workout;
   entries: WorkoutDetailEntry[];
+  routineDayName?: string;
 }
 
 /**
@@ -86,10 +87,11 @@ export class GetWorkoutDetailUseCase {
     // Returns an empty array if the workout has no entries yet
     // (e.g., just-started in-progress workout) — the page handles
     // the empty state, not an error.
-    const entries = await this.workoutRepository.getEntriesWithExercises(
-      input.workoutId,
-    );
+    const [entries, routineDayName] = await Promise.all([
+      this.workoutRepository.getEntriesWithExercises(input.workoutId),
+      this.workoutRepository.getRoutineDayName(workout.routineDayId),
+    ]);
 
-    return { workout, entries };
+    return { workout, entries, routineDayName };
   }
 }

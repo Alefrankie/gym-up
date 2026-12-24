@@ -18,6 +18,13 @@ export function relativeDay(ymd: string, today: string): string {
   return fromDay(ymd).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).replaceAll('.', '');
 }
 
+/** The day a date from the server falls on: some come as a day ("2026-12-17"), others as a moment. */
+export const dayOf = (date: string): string => (date.length === 10 ? date : localDay(new Date(date)));
+
+/** Calendar days since then: a workout last night was yesterday, however few hours ago. */
+export const daysSince = (date: string, now = new Date()): number =>
+  Math.max(0, Math.round((fromDay(localDay(now)).getTime() - fromDay(dayOf(date)).getTime()) / 86_400_000));
+
 /** Name of the phone's time zone (`America/Mexico_City`), asked each time: people travel with the app open. */
 export function timeZone(): string | undefined {
   try {

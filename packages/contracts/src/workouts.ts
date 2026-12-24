@@ -116,6 +116,8 @@ export type WorkoutDetailEntryDto = z.infer<typeof workoutDetailEntrySchema>;
 export const workoutDetailSchema = z.object({
   workout: workoutSchema,
   entries: z.array(workoutDetailEntrySchema),
+  /** The routine's name, so a workout opened from the history has its title. Older servers do not send it. */
+  routineDayName: z.string().optional(),
 });
 export type WorkoutDetailDto = z.infer<typeof workoutDetailSchema>;
 
