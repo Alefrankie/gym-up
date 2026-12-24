@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { facts } from '#lib/facts';
   import LoadError from '#lib/components/LoadError.svelte';
   import { programLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -44,14 +45,12 @@
   const level = (l: string): string =>
     ({ beginner: t('programs.level.beginner'), intermediate: t('programs.level.intermediate'), advanced: t('programs.level.advanced') })[l] ?? l;
   const meta = (p: ProgramSummaryDto) =>
-    [
+    facts(
       tn('programs.days', p.routineCount),
       p.exerciseCount ? tn('programs.exercises', p.exerciseCount) : null,
       p.level && level(p.level),
       p.goal && goal(p.goal),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    );
 
   const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const match = (p: ProgramSummaryDto) => !q || norm(`${programLabel(p.name)} ${p.name}`).includes(norm(q));

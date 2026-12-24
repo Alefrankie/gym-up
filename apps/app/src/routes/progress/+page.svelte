@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BackLink from '#lib/components/BackLink.svelte';
   import LoadError from '#lib/components/LoadError.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
@@ -204,6 +205,10 @@
 </script>
 
 <main>
+  {#if requestedExercise}
+    <!-- Reached from the records, the library or a workout under way: back means where the person was. -->
+    <BackLink href="/progress" label={t('common.back')} anywhere />
+  {/if}
   <h1>{t('nav.progress')}</h1>
   {#if stale}<p class="muted">{t('progress.stale')}</p>{/if}
   {#if error}<LoadError message={error} retry={incomplete} />{/if}

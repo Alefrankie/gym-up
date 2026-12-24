@@ -60,12 +60,21 @@ export function returnToPlace(nav: AfterNavigate): void {
   step();
 }
 
+type History = { currentEntry: { index: number } | null; entries(): { url: string | null }[] };
+
+/** The address before this one in the history, when it belongs to the app. */
+function previousUrl(): string | null {
+  const nav = (globalThis as { navigation?: History }).navigation;
+  const index = nav?.currentEntry?.index;
+  return (nav && index && nav.entries()[index - 1]?.url) || null;
+}
+
+/** Whether there is a screen of the app to go back to: not after opening a link from outside. */
+export const cameFromApp = (): boolean => previousUrl() !== null;
+
 /** Whether the entry before this one in the history is `href`: then "back" is a real step back, not one more screen. */
 export function cameFrom(href: string): boolean {
-  const nav = (globalThis as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } }).navigation;
-  const index = nav?.currentEntry?.index;
-  if (!nav || !index) return false;
-  const url = nav.entries()[index - 1]?.url;
+  const url = previousUrl();
   if (!url) return false;
   const previous = new URL(url);
   const target = new URL(href, location.href);

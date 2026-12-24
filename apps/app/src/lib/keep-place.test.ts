@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cameFrom } from './keep-place';
+import { cameFrom, cameFromApp } from './keep-place';
 
 /** The browser history as a list of addresses, with the last one open. */
 const history = (...paths: string[]) => {
@@ -31,4 +31,13 @@ describe('cameFrom', () => {
     vi.stubGlobal('navigation', undefined);
     expect(cameFrom('/library')).toBe(false);
   });
+});
+
+it('knows when there is no screen of the app to go back to', () => {
+  history('/progress/1');
+  expect(cameFromApp()).toBe(false);
+  history('/workout/1', '/progress/1');
+  expect(cameFromApp()).toBe(true);
+  vi.unstubAllGlobals();
+  expect(cameFromApp()).toBe(false);
 });
