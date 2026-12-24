@@ -95,7 +95,7 @@
       .catch(() => {});
   });
   let exercises = $state<Draft[]>([]);
-  let library = $state<LibraryExerciseDto[]>([]);
+  let library = $state.raw<LibraryExerciseDto[]>([]);
   let error = $state<string | null>(null);
   let busy = $state(false);
   // What was last loaded or saved; the save bar shows only when the routine really differs from it.

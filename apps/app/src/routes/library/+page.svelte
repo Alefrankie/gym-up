@@ -5,6 +5,7 @@
   import { t, tn } from '#lib/i18n';
   import Select from '#lib/components/Select.svelte';
   import { onMount } from 'svelte';
+  import type { Snapshot } from '@sveltejs/kit';
   import { EQUIPMENT, libraryExerciseListResponseSchema, type LibraryExerciseDto } from '@gym-up/contracts';
   import { ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet } from '#lib/offline/cache';
@@ -14,11 +15,13 @@
   import Icon from '#lib/components/Icon.svelte';
   import IconButton from '#lib/components/IconButton.svelte';
   import ExerciseFilters from '#lib/components/ExerciseFilters.svelte';
-  import { emptyFilter, filterExercises, groupByMuscle } from '#lib/exercise-filter';
+  import { inSteps } from '#lib/in-steps.svelte';
+  import { emptyFilter, filterExercises, groupByMuscle, type ExerciseFilter } from '#lib/exercise-filter';
   import ExerciseThumb from '#lib/components/ExerciseThumb.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
 
-  let items = $state<LibraryExerciseDto[]>([]);
+  // Raw: hundreds of rows that are only ever replaced whole.
+  let items = $state.raw<LibraryExerciseDto[]>([]);
   let loaded = $state(false);
   let error = $state<string | null>(null);
   let stale = $state(false);
@@ -30,7 +33,8 @@
     if (!(await session.require())) return;
     try {
       const res = await cachedGet('/exercises', libraryExerciseListResponseSchema, { onCached: (c) => ((items = c.data.items), (loaded = true)) });
-      items = res.data.items;
+      // The saved copy is usually the same: drawing the whole list again would only cost time.
+      if (JSON.stringify(res.data.items) !== JSON.stringify(items)) items = res.data.items;
       stale = res.stale;
     } catch (e) {
       error =
@@ -48,6 +52,16 @@
   );
   // Grouped by primary muscle (DR-0041); a search keeps one list ranked by relevance.
   const groups = $derived(filter.q.trim() ? [{ muscle: '', items: visible }] : groupByMuscle(visible));
+  const steps = inSteps(() => groups.length);
+
+  // Coming back from an exercise finds the same search and filters.
+  export const snapshot: Snapshot<{ filter: ExerciseFilter; mineOnly: boolean }> = {
+    capture: () => ({ filter: $state.snapshot(filter), mineOnly }),
+    restore: (was) => {
+      filter = was.filter;
+      mineOnly = was.mineOnly;
+    },
+  };
 </script>
 
 <main>
@@ -71,7 +85,7 @@
       <a href="/library/new">{t('library.createOwn')}</a>
     </section>
   {:else}
-    {#each groups as g (g.muscle)}
+    {#each groups.slice(0, steps.shown) as g (g.muscle)}
       <section class="group" aria-label={g.muscle ? muscleLabel(g.muscle) : undefined}>
         {#if g.muscle}<div class="group-head"><SectionHeader title={muscleLabel(g.muscle)} subtitle={tn('workout.exerciseCount', g.items.length)} /></div>{/if}
         <ul class="list">
@@ -81,7 +95,7 @@
                 <ExerciseThumb name={e.name} primary={e.primaryMuscle} secondary={e.secondaryMuscles} equipment={e.equipment} size={48} />
                 <span class="grow">
                   <strong>{exerciseName(e.name)}{#if e.isFavorite} <Icon name="star" size={14} />{/if}{#if e.isCustom} <span class="badge">{t('library.custom')}</span>{/if}</strong>
-                  <span class="muted">{eqLabel(e.equipment)}{#if e.isUnilateral} · {t('library.unilateral')}{/if}</span>
+                  <span class="muted">{eqLabel(e.equipment)}{#if e.isUnilateral}{' · '}{t('library.unilateral')}{/if}</span>
                 </span>
                 <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
               </a>
@@ -117,15 +131,17 @@
     margin: 0;
     font-size: var(--t-sm);
   }
-  /* Each muscle's title stays in view while its rows scroll; off-screen groups skip layout and paint. */
-  .group {
+  /* Each muscle's title stays in view while its rows scroll; off-screen rows skip layout and paint. By row, not by
+     group: a guessed group height would put its rows, and the way back to one, in the wrong place. */
+  .list li {
     content-visibility: auto;
-    contain-intrinsic-size: auto 480px;
+    contain-intrinsic-size: auto 70px;
   }
   .group-head {
     position: sticky;
     top: 0;
     z-index: 1;
+    padding-top: calc(0.5rem + env(safe-area-inset-top));
     background: var(--bg);
   }
   .group-head :global(.section-header) {

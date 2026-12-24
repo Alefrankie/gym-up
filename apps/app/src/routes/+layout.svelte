@@ -2,9 +2,10 @@
   import '../app.css';
   import { onMount } from 'svelte';
   import { navigating, page } from '$app/state';
-  import { afterNavigate, onNavigate } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
   import { sync } from '#lib/offline/sync.svelte';
   import { htmlLang, i18n, t, tn } from '#lib/i18n';
+  import { rememberPlace, returnToPlace } from '#lib/keep-place';
   import { nudge } from '#lib/nudge.svelte';
   import { appUpdates } from '#lib/updates.svelte';
   import FloatingNotice from '#lib/components/FloatingNotice.svelte';
@@ -48,6 +49,10 @@
       void transition.finished.finally(() => delete document.documentElement.dataset.nav);
     });
   });
+
+  // Going back to a list returns to the row that was opened.
+  beforeNavigate(rememberPlace);
+  afterNavigate(returnToPlace);
 
   // Every screen's tab title follows its main heading ("Bench Press · Gym Up"), including headings that arrive
   // with the data. Screens that set their own <title> (login, register, download) keep it.

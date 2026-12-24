@@ -44,6 +44,7 @@
   },
   "imports": {
     "#lib/updates.svelte": "./src/lib/updates.svelte.ts",
+    "#lib/in-steps.svelte": "./src/lib/in-steps.svelte.ts",
     "#lib/confirm.svelte": "./src/lib/confirm.svelte.ts",
     "#lib/session": "./src/lib/session.svelte.ts",
     "#lib/offline/sync.svelte": "./src/lib/offline/sync.svelte.ts",

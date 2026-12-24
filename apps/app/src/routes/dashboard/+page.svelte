@@ -246,17 +246,19 @@
   });
   let weekOpen = $state(false);
   const serverLive = $derived(historyItems.find((w) => w.status === 'in_progress' && !isDiscarded(w.id)) ?? null);
+  // By id: the history arrives twice (saved, then fresh) and the same workout must not be asked for again.
+  const serverLiveId = $derived(serverLive?.id ?? null);
   /** The plan of a workout started on another device: its routine's exercises and the sets already logged. */
   let remote = $state<{ id: string; exercises: RoutineExerciseDto[]; done: Map<string, number> } | null>(null);
   $effect(() => {
-    const w = serverLive;
-    if (!w || live) return;
+    const workoutId = serverLiveId;
+    if (!workoutId || live) return;
     type Detail = import('@gym-up/contracts').WorkoutDetailDto;
     // Saved copies paint at once (stale-while-revalidate); the network answer replaces them when it lands.
     const apply = (detail: Detail, routine: TodayWorkoutResponse | null) => {
       const done = new Map<string, number>();
       for (const e of detail.entries) if (e.completed && !e.dropIndex) done.set(e.exerciseId, (done.get(e.exerciseId) ?? 0) + 1);
-      remote = { id: w.id, exercises: routine?.kind === 'workout_day' ? routine.exercises : [], done };
+      remote = { id: workoutId, exercises: routine?.kind === 'workout_day' ? routine.exercises : [], done };
     };
     const routineFor = async (detail: Detail, cachedOnly: boolean) => {
       const id = detail.workout.routineDayId;
@@ -274,7 +276,7 @@
     };
     void (async () => {
       try {
-        const res = await cachedGet(`/workouts/${w.id}`, workoutDetailSchema, { onCached: (hit) => void routineFor(hit.data, true) });
+        const res = await cachedGet(`/workouts/${workoutId}`, workoutDetailSchema, { onCached: (hit) => void routineFor(hit.data, true) });
         await routineFor(res.data, false);
       } catch {
         remote = null;

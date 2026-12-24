@@ -1,24 +1,30 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { cameFrom } from '#lib/keep-place';
 
   /**
    * The one way back to the parent screen: a small muted text link with a left chevron, at the top of a page.
    * `onclick` (e.g. `history.back()`) replaces the navigation; `href` stays as the fallback target.
+   * When the previous screen is that parent it is a real step back: the list keeps its place and history does not pile up.
    * Modals keep their own round back button (Overlay).
    */
   let { href, label, onclick }: { href: string; label: string; onclick?: () => void } = $props();
+
+  function back(e: MouseEvent) {
+    // Ctrl, Shift or the middle button open the link elsewhere, as any link.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    if (!onclick && !cameFrom(href)) return;
+    e.preventDefault();
+    if (onclick) onclick();
+    else history.back();
+  }
 </script>
 
 <p class="backlink">
   <a
     class="back"
     {href}
-    onclick={onclick
-      ? (e) => {
-          e.preventDefault();
-          onclick();
-        }
-      : undefined}><Icon name="left" size={18} /> {label}</a
+    onclick={back}><Icon name="left" size={18} /> {label}</a
   >
 </p>
 

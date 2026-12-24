@@ -3,7 +3,7 @@ import { tn } from '#lib/i18n';
 import { goto } from '$app/navigation';
 import { userSchema, type UserDto } from '@gym-up/contracts';
 import { api, ApiRequestError, NetworkError } from '#lib/api/client';
-import { cachedGet, clearCache } from '#lib/offline/cache';
+import { clearCache } from '#lib/offline/cache';
 import { kv } from '#lib/offline/idb';
 import { clearAllSessions } from '#lib/offline/workout-session';
 import { sync } from '#lib/offline/sync.svelte';
@@ -56,7 +56,10 @@ class Session {
     return true;
   }
 
-  /** Loads the user for the stored token; sends the user to /login when there is none. */
+  /**
+   * Loads the user for the stored token; sends the user to /login when there is none. The saved copy opens the screen
+   * at once and is checked with the server behind it: with a weak signal nobody waits for that answer.
+   */
   async require(): Promise<UserDto | null> {
     if (this.user) return this.user;
     if (!tokenStore.get()) {
@@ -65,9 +68,18 @@ class Session {
       return null;
     }
     try {
-      // The cached user keeps the app usable with no signal; a 401 still sends the user to /login.
-      this.user = (await cachedGet('/auth/me', userSchema)).data;
-      return this.user;
+      const saved = userSchema.safeParse((await kv.get<{ data?: unknown }>(ME_KEY))?.data);
+      // Another caller may have finished while the saved copy was being read.
+      if (this.user) return this.user;
+      if (saved.success) {
+        this.user = saved.data;
+        // A 401 signs out through onSessionExpired; with no signal the saved copy stays.
+        void this.refresh().catch(() => {});
+        return this.user;
+      }
+      const user = await api('/auth/me', { schema: userSchema });
+      await this.set(user);
+      return user;
     } catch (e) {
       if (e instanceof ApiRequestError && e.status === 401) {
         this.user = null;
@@ -82,6 +94,15 @@ class Session {
       }
       throw e;
     }
+  }
+
+  /** Brings the user up to date, unless the session or the profile changed while the answer was on its way. */
+  private async refresh(): Promise<void> {
+    const token = tokenStore.get();
+    const shown = this.user;
+    const user = await api('/auth/me', { schema: userSchema });
+    if (tokenStore.get() !== token || this.user !== shown) return;
+    if (JSON.stringify(user) !== JSON.stringify(shown)) await this.set(user);
   }
 
   async signOut(): Promise<void> {

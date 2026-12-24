@@ -9,6 +9,7 @@
   import Icon from './Icon.svelte';
   import ExerciseFilters from './ExerciseFilters.svelte';
   import SectionHeader from './SectionHeader.svelte';
+  import { inSteps } from '#lib/in-steps.svelte';
   import { emptyFilter, filterExercises, groupByMuscle, hasFilter, recentExercises } from '#lib/exercise-filter';
 
   /** Pick one library exercise: the shared bottom sheet with the library filters and a grouped list. */
@@ -51,6 +52,7 @@
       ...groups,
     ];
   });
+  const steps = inSteps(() => sections.length);
   const selectedExercises = $derived(selectedIds.flatMap((id) => {
     const exercise = exercises.find((item) => item.id === id);
     return exercise ? [exercise] : [];
@@ -95,7 +97,7 @@
     <ExerciseFilters bind:filter presentation="picker" />
     {#if matches.length}
       <div class="scroll">
-        {#each sections as s (s.key)}
+        {#each sections.slice(0, steps.shown) as s (s.key)}
           <section class="group" aria-label={s.title || undefined}>
             {#if s.title}<div class="group-head"><SectionHeader title={s.title} /></div>{/if}
             <ul class="list">
@@ -105,7 +107,7 @@
                     <ExerciseThumb name={ex.name} primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} equipment={ex.equipment} size={44} />
                     <span class="grow">
                       <strong>{exerciseName(ex.name)}</strong>
-                      <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}{#if ex.isUnilateral} · {t('library.unilateral')}{/if}</span>
+                      <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}{#if ex.isUnilateral}{' · '}{t('library.unilateral')}{/if}</span>
                     </span>
                     {#if allowMultiple}
                       <span class="check" class:checked={selectedIds.includes(ex.id)} aria-hidden="true">
@@ -150,10 +152,6 @@
     scrollbar-width: none;
   }
   .scroll::-webkit-scrollbar { display: none; }
-  .group {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 400px;
-  }
   .group-head {
     position: sticky;
     top: 0;
@@ -170,7 +168,7 @@
     padding: 0;
     list-style: none;
   }
-  .list li { min-width: 0; border-bottom: 1px solid var(--line); }
+  .list li { min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 64px; border-bottom: 1px solid var(--line); }
   .pick {
     flex: 1;
     min-width: 0;

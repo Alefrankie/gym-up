@@ -1,11 +1,13 @@
 <script lang="ts">
   import { movementFor } from '#lib/movement';
+  import { whenNear } from '#lib/near';
   import MovementFigure from './MovementFigure.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
 
   /**
    * The exercise's tile in lists (DR-0041): the still end pose of its movement figure on its own backdrop, or the
    * muscle bust when the exercise has no movement pattern yet. Never animates.
+   * A figure is about 70 elements and the catalog has hundreds of rows, so it is drawn only when its tile comes near the view.
    */
   let {
     name,
@@ -23,11 +25,14 @@
     size?: number;
   } = $props();
 
+  let near = $state(false);
   const movement = $derived(movementFor(name, { primary, equipment }));
 </script>
 
-<span class="thumb" style:--thumb={`${size}px`} aria-hidden="true">
-  {#if movement}
+<span class="thumb" style:--thumb={`${size}px`} aria-hidden="true" {@attach (el) => whenNear(el, () => (near = true))}>
+  {#if !near}
+    <!-- the empty tile keeps the row's size -->
+  {:else if movement}
     <MovementFigure {movement} size={size} thumb />
   {:else}
     <MuscleFigure {primary} {secondary} size={Math.round(size * 0.5)} />

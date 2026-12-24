@@ -21,7 +21,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Patrón | Componente | Notas |
 |---|---|---|
 | Navegación principal | `AppNav` | Dock flotante solo iconos. |
-| Atrás en páginas | `BackLink` | Un solo estilo. Los modales usan el botón de `Overlay`. |
+| Atrás en páginas | `BackLink` | Un solo estilo. Si la pantalla anterior es ese padre, retrocede de verdad: la lista vuelve a la misma fila (`src/lib/keep-place.ts`). Los modales usan el botón de `Overlay`. |
 | Pantalla modal | `Overlay` | `hideTitle` cuando el contenido ya muestra el nombre. |
 | Hoja inferior | `Sheet` | Para selectores y contenido propio. Los menús de acciones usan `ActionSheet`. |
 | Menú de acciones | `ActionSheet` (+ `OverflowMenu` = botón ⋯) | El único menú de acciones (menu-acciones C + confirmación A): hoja inferior con cabecera de contexto opcional (`context`: anillo `ProgressRing` pequeño con hechas/total, nombre y línea de detalle, p. ej. "12 de 23 series · 34 min"), luego filas planas (icono + texto, separadores finos), destructivas al final en rojo. Una acción con `confirm` (`title`, `message`, `confirmLabel`) sustituye las filas por la pregunta, un botón píldora de peligro a todo el ancho y "Volver" (`common.back`), sin segundo diálogo. `selected` para opciones de radio, `header` para identidad, `href` para enlaces. Lo usan `OverflowMenu` (con `context` en el entreno en curso y en `ActiveWorkoutCard`), el ⋯ de fila de `SortableRows` (`removeConfirm`) y `ProfileMenu`. Los desplegables (tipo de serie, añadir serie) no son menús de acciones: usan `Dropdown`. |
@@ -43,7 +43,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Avatar | `Avatar` | |
 | Menú de perfil | `ProfileMenu` | Sobre `ActionSheet` con `header` de identidad. |
 | Figura muscular | `MuscleFigure` | Busto orgánico. Fallback cuando el ejercicio no tiene patrón de movimiento. |
-| Miniatura de ejercicio | `ExerciseThumb` | Pose fija de `MovementFigure` sobre `--figure-stage`, o busto si no hay patrón. Filas de biblioteca (48) y selector (44). |
+| Miniatura de ejercicio | `ExerciseThumb` | Pose fija de `MovementFigure` sobre `--figure-stage`, o busto si no hay patrón. Filas de biblioteca (48) y selector (44). Se dibuja al acercarse a la vista (`whenNear`); las listas largas se pintan por grupos (`inSteps`). |
 | Figura en movimiento | `MovementFigure` | Perfil orgánico que hace el ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)). `animate` en cabecera y Técnica; pose fija (`thumb`) en listas. Patrones y mapeo en `src/lib/movement.ts`; colores `--figure-*`. |
 | Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. |
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |

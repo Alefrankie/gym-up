@@ -190,7 +190,7 @@
   }
 
   // Changing the exercises here changes this session only; the routine stays as it is.
-  let library = $state<LibraryExerciseDto[]>([]);
+  let library = $state.raw<LibraryExerciseDto[]>([]);
   let picker = $state<{ mode: 'add' } | { mode: 'replace'; target: RoutineExerciseDto } | null>(null);
 
   async function openPicker(p: NonNullable<typeof picker>) {

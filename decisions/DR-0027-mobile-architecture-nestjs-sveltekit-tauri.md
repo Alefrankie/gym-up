@@ -302,3 +302,4 @@ Resolved 2026-10-29: remote push is out of scope for the first release; Phase 2 
 - 2026-11-04 validation.criteria derived from the Decision text at migration; no evidence recorded yet. review_by 2027-02-04 set at migration as a placeholder deadline.
 - 2026-11-04 note: Partially supersedes DR-0015..DR-0026 for implementation detail only (islands, Astro, Supabase, RLS, service worker); their domain decisions stand.
 - 2026-11-04 note: Also records the 2026-10-29 rows of the old docs/trace decisions log (Cloudflare replaces Supabase, auth stays email+password with argon2id, Astro removed, remote push out of scope).
+- 2026-12-24 note: section 5 now also covers the profile at start-up: the saved copy opens the screen and `/auth/me` checks it in the background. A 401 still signs out.
