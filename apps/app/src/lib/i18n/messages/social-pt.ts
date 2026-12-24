@@ -181,7 +181,7 @@ export const pt: Record<keyof typeof es, string> = {
   'photos.uploadError': 'Não foi possível enviar a foto',
   'photos.confirmDelete': 'Apagar esta foto? Não pode ser desfeito.',
   'photos.deleteError': 'Não foi possível apagar a foto',
-  'photos.privacy': 'Só tu as vês. Não aparecem na vista de família.',
+  'photos.privacy': 'Só tu as vês. Não aparecem na Comunidade.',
   'photos.uploading': 'A enviar…',
   'photos.take': 'Tirar foto',
   'photos.gallery': 'Da galeria',

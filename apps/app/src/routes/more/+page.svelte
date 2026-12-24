@@ -185,8 +185,6 @@
 
 <style>
   .group {
-    display: grid;
-    gap: 0.5rem;
     margin-top: 1.25rem;
   }
   .share-card {
@@ -248,6 +246,9 @@
     font-size: var(--t-sm);
   }
   .landing-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     min-width: 0;
     font-size: var(--t-xs);
     overflow-wrap: anywhere;

@@ -58,9 +58,10 @@
 
   <ExerciseFilters bind:filter />
 
-  <label class="mine"><input type="checkbox" bind:checked={mineOnly} /> {t('library.mineOnly')}</label>
-
-  <p class="count muted">{tn('workout.exerciseCount', visible.length)}</p>
+  <div class="tally">
+    <p class="muted" role="status">{tn('workout.exerciseCount', visible.length)}</p>
+    <button type="button" class="chip" class:on={mineOnly} aria-pressed={mineOnly} onclick={() => (mineOnly = !mineOnly)}>{t('library.mineOnly')}</button>
+  </div>
 
   {#if !loaded}
     <Skeleton rows={8} tile={64} height={88} />
@@ -104,16 +105,17 @@
     border-radius: 50%;
     box-shadow: var(--shadow-pop);
   }
-  .mine {
+  .tally {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
-    min-height: 48px;
-    font-size: var(--t-sm);
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0.5rem 0 1rem;
   }
-  .count {
-    margin: 0.25rem 0 0;
-    font-size: var(--t-xs);
+  .tally p {
+    margin: 0;
+    font-size: var(--t-sm);
   }
   /* Each muscle's title stays in view while its rows scroll; off-screen groups skip layout and paint. */
   .group {

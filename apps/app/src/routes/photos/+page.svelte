@@ -97,12 +97,12 @@
     <label class="cta" class:disabled={busy}>
       <Icon name="camera" size={18} />
       {busy ? t('photos.uploading') : t('photos.take')}
-      <input type="file" accept="image/*" capture="environment" onchange={pick} disabled={busy} hidden />
+      <input type="file" accept="image/*" capture="environment" onchange={pick} disabled={busy} class="sr-only" />
     </label>
     <label class="cta secondary" class:disabled={busy}>
       <Icon name="plus" size={18} />
       {t('photos.gallery')}
-      <input type="file" accept="image/*" onchange={pick} disabled={busy} hidden />
+      <input type="file" accept="image/*" onchange={pick} disabled={busy} class="sr-only" />
     </label>
   </div>
 

@@ -137,7 +137,7 @@
       /* No popover support: position: fixed and the z-index still float it. */
     }
     place();
-    void tick().then(() => list.focus({ preventScroll: true }));
+    void tick().then(() => list?.focus({ preventScroll: true }));
 
     const outside = (e: PointerEvent) => {
       const target = e.target as Node;

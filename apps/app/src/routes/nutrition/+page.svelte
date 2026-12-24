@@ -231,7 +231,7 @@
       <label class="cta" class:disabled={busy}>
         <Icon name="camera" size={18} />
         {busy ? t('nutrition.analyzing') : t('nutrition.photo')}
-        <input type="file" accept="image/*" capture="environment" onchange={analyze} disabled={busy} hidden />
+        <input type="file" accept="image/*" capture="environment" onchange={analyze} disabled={busy} class="sr-only" />
       </label>
       <button type="button" onclick={manual}><Icon name="plus" size={16} /> {t('nutrition.manual')}</button>
     </div>

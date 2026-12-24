@@ -189,6 +189,15 @@ a {
   border: 0;
 }
 
+/* A button that picks a file is a label around an .sr-only input: the keyboard and screen readers reach the input. */
+label:has(> input[type='file']) {
+  position: relative;
+}
+label:has(> input[type='file']:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 form {
   display: grid;
   gap: 0.9rem;
@@ -435,6 +444,9 @@ button.icon {
   margin: 0;
 }
 .empty a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--accent-hi);
   font-weight: 600;
 }
