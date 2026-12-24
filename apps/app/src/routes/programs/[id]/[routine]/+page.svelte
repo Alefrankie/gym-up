@@ -24,6 +24,7 @@
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
+  import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { equipment, muscle } from '#lib/labels';
   import { saveBody } from '#lib/programs';
@@ -122,7 +123,7 @@
       const show = (d: ProgramDetailDto) => {
         detail = { ...d, routines: withNamedDays(d.routines) };
         const r = detail.routines.find((x) => x.id === routineId);
-        if (!r) return false;
+        if (!r) return;
         name = dayLabel(r.name);
         focus = focusLabel(r.focus);
         weekday = r.weekdays ?? (r.weekday === null || r.weekday === undefined ? [] : [r.weekday]);
@@ -131,14 +132,14 @@
         // Home links straight to one exercise (?exercise=<exerciseId>) to edit it.
         const want = page.url.searchParams.get('exercise');
         if (want && !open) open = exercises.find((e) => e.exerciseId === want)?.key ?? null;
-        return true;
       };
-      const res = await cachedGet(`/programs/${programId}`, programDetailDtoSchema, { onCached: (c) => void show(c.data) });
-      if (!show(res.data)) {
+      const res = await openProgram(programId, show, () => dirty);
+      if (!res.data.routines.some((r) => r.id === routineId)) {
         error = t('routine.notFound');
         return;
       }
       if (res.stale) error = t('routine.staleReadOnly');
+      else if (res.lost) error = t('programs.changedElsewhere');
       if (!res.data.isTemplate) library = (await cachedGet('/exercises', libraryExerciseListResponseSchema)).data.items;
     } catch (e) {
       error =

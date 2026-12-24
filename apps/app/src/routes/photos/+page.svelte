@@ -74,6 +74,7 @@
 
   async function remove(p: PhotoDto) {
     if (!await askConfirm({ message: t('photos.confirmDelete'), confirmLabel: t('common.delete') })) return;
+    error = null;
     try {
       await deleteRequest(`/photos/${p.id}`);
       URL.revokeObjectURL(urls[p.id] ?? '');
@@ -82,6 +83,8 @@
       await invalidateCache(['/photos']);
       await load();
     } catch (e) {
+      // Closed so the reason, on the screen under it, can be read.
+      viewing = null;
       error = describe(e, t('photos.deleteError'));
     }
   }

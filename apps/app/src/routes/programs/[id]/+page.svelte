@@ -13,6 +13,7 @@
   import { PROGRAM_LIMITS, programDetailDtoSchema, programListResponseSchema, type ProgramDetailDto } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
+  import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { muscle } from '#lib/labels';
   import { saveBody } from '#lib/programs';
@@ -62,7 +63,7 @@
   onMount(async () => {
     if (!(await session.require())) return;
     try {
-      show((await cachedGet(`/programs/${id}`, programDetailDtoSchema, { onCached: (c) => show(c.data) })).data);
+      if ((await openProgram(id, show, () => dirty)).lost) error = t('programs.changedElsewhere');
       activeId = (await cachedGet('/programs', programListResponseSchema, { onCached: (c) => (activeId = c.data.activeProgramId) })).data.activeProgramId;
     } catch (e) {
       error =

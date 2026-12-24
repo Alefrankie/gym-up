@@ -62,6 +62,7 @@ export const pt: Record<keyof typeof es, string> = {
   'programs.offlineNotSaved': 'Sem ligação e este programa não está guardado.',
   'programs.notFound': 'Programa não encontrado',
   'programs.loadOneError': 'Não foi possível carregar o programa',
+  'programs.changedElsewhere': 'Este programa mudou noutro dispositivo. Agora vês a versão atual: volta a fazer a tua alteração.',
   'programs.saveOffline': 'Sem ligação: liga-te para guardar o programa.',
   'programs.saveError': 'Não foi possível guardar',
   'programs.dayN': 'Dia {n}',
