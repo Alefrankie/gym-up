@@ -33,6 +33,13 @@
     padding: 1.5rem 1rem;
     text-align: center;
   }
+  /* Inside a card it is part of it, not a second frame. */
+  :global(.card) section {
+    padding: 0.5rem 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
   p {
     margin: 0;
     max-width: 22rem;

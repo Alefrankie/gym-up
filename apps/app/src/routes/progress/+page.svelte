@@ -123,14 +123,13 @@
   };
   const values = $derived(points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)));
 
+  const reason = (e: unknown, fallback: string) =>
+    e instanceof NetworkError ? t('progress.offlineEmpty') : e instanceof ApiRequestError ? e.message : fallback;
   function fail(e: unknown, fallback: string) {
-    error =
-      e instanceof NetworkError
-        ? t('progress.offlineEmpty')
-        : e instanceof ApiRequestError
-          ? e.message
-          : fallback;
+    error = reason(e, fallback);
   }
+  /** The chart failed on its own: said in its card, where the exercise and the range were chosen. */
+  let historyError = $state<string | null>(null);
 
   async function loadHistory() {
     if (!exerciseId) {
@@ -140,13 +139,18 @@
     const path = `/progress/exercises/${exerciseId}/history?range=${range}`;
     // A slow answer for an exercise or range no longer chosen must not replace the chosen one.
     const wanted = () => path === `/progress/exercises/${exerciseId}/history?range=${range}`;
+    let saved = false;
+    historyError = null;
     try {
-      const res = await cachedGet(path, exerciseHistoryResponseSchema, { onCached: (c) => wanted() && (points = c.data) });
+      const res = await cachedGet(path, exerciseHistoryResponseSchema, { onCached: (c) => wanted() && ((points = c.data), (saved = true)) });
       if (!wanted()) return;
       points = res.data;
       stale ||= res.stale;
     } catch (e) {
-      if (wanted()) fail(e, t('progress.historyError'));
+      if (!wanted()) return;
+      // What is on screen belongs to the exercise or range chosen before.
+      if (!saved) points = [];
+      historyError = reason(e, t('progress.historyError'));
     }
   }
 
@@ -259,7 +263,7 @@
     {/if}
   {/if}
 
-  {#if requestedExercise ? historyReady : streak && cards.shown >= 6 && !fresh}
+  {#if requestedExercise ? historyReady && !error : streak && cards.shown >= 6 && !fresh}
     <section class="card">
       <SectionHeader title={t('progress.byExercise')} />
       {#if !requestedExercise && exercises.length === 0}
@@ -273,7 +277,10 @@
           <Select bind:value={exerciseId} options={exercises.map((ex) => ({ value: ex.id, label: exerciseName(ex.name) }))} onchange={loadHistory} />
         </label>
         {/if}
-        {#if points.length === 0}
+        {#if historyError}<LoadError message={historyError} retry={!points.length} onretry={loadHistory} />{/if}
+        {#if points.length === 0 && historyError}
+          <!-- Unknown, not "no data". -->
+        {:else if points.length === 0}
           <p class="muted">{t('progress.noData')}</p>
         {:else}
           <!-- Variant 2 (DR-0037): the shared per-session bars; the metric tabs sit between tiles and bars. -->
