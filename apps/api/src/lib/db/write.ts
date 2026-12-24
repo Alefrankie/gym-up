@@ -1,6 +1,6 @@
 // src/lib/db/write.ts
 //
-// Writes that must happen together, and lists of ids of any length.
+// Statements that travel together, and lists of ids of any length.
 //
 // D1 accepts at most 100 bound parameters in one statement. A list the user can make longer than that must not
 // become one parameter per value: write one statement per row with `writeTogether`, and look ids up with `isOneOf`.
@@ -25,6 +25,27 @@ export async function writeTogether(db: Db, writes: Write[]): Promise<void> {
   (db as unknown as { transaction(work: () => void): void }).transaction(() => {
     for (const w of writes) w.run();
   });
+}
+
+type Rows<T extends readonly unknown[]> = { -readonly [K in keyof T]: Awaited<T[K]> };
+
+/**
+ * The rows of several independent queries. On D1 they are one `batch`: a single trip instead of one each.
+ *
+ * No query here may select two columns with the same name, such as the `id` of two joined tables: a D1 batch gives
+ * rows by column name, so one would silently replace the other. better-sqlite3 (tests) does not, and refuses them.
+ */
+export async function readTogether<T extends readonly PromiseLike<unknown>[]>(db: Db, queries: readonly [...T]): Promise<Rows<T>> {
+  if ('batch' in db) {
+    return (await (db as unknown as { batch(q: readonly unknown[]): Promise<unknown[]> }).batch(queries)) as Rows<T>;
+  }
+  const { $client } = db as unknown as { $client: { prepare(q: string): { columns(): { name: string }[] } } };
+  for (const q of queries as unknown as { toSQL(): { sql: string } }[]) {
+    const names = $client.prepare(q.toSQL().sql).columns().map((c) => c.name);
+    const twice = names.find((n, at) => names.indexOf(n) !== at);
+    if (twice) throw new Error(`A D1 batch would mix the columns named "${twice}": select them in separate queries`);
+  }
+  return (await Promise.all(queries)) as Rows<T>;
 }
 
 /** `column IN (ids)` with a single bound parameter, whatever the number of ids. */

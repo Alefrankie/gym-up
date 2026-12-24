@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, lt, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, lt, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
-import { isOneOf, writeTogether } from '@/lib/db/write';
+import { isOneOf, readTogether, writeTogether } from '@/lib/db/write';
 import {
   exercises,
   profiles,
@@ -95,30 +95,40 @@ export class SqliteProgramRepository implements ProgramRepository {
   }
 
   async findTree(programId: string): Promise<ProgramTree | undefined> {
-    const program = await this.findById(programId);
+    // One trip, each part found by program: the home screen waits for this.
+    const [[program], days, weekdayRows, slots, used] = await readTogether(this.db, [
+      this.db.select().from(routines).where(eq(routines.id, programId)).limit(1),
+      this.db.select().from(routineDays).where(eq(routineDays.routineId, programId)).orderBy(asc(routineDays.dayNumber)),
+      this.db
+        .select({ routineDayId: routineDayWeekdays.routineDayId, weekday: routineDayWeekdays.weekday })
+        .from(routineDayWeekdays)
+        .innerJoin(routineDays, eq(routineDayWeekdays.routineDayId, routineDays.id))
+        .where(eq(routineDays.routineId, programId)),
+      this.db
+        .select(getTableColumns(routineExercises))
+        .from(routineExercises)
+        .innerJoin(routineDays, eq(routineExercises.routineDayId, routineDays.id))
+        .where(eq(routineDays.routineId, programId))
+        .orderBy(asc(routineExercises.exerciseOrder)),
+      this.db.select().from(exercises).where(
+        inArray(
+          exercises.id,
+          this.db
+            .select({ id: routineExercises.exerciseId })
+            .from(routineExercises)
+            .innerJoin(routineDays, eq(routineExercises.routineDayId, routineDays.id))
+            .where(eq(routineDays.routineId, programId)),
+        ),
+      ),
+    ]);
     if (!program) return undefined;
-    const days = await this.db
-      .select()
-      .from(routineDays)
-      .where(eq(routineDays.routineId, programId))
-      .orderBy(asc(routineDays.dayNumber));
-    const weekdayRows = days.length
-      ? await this.db.select().from(routineDayWeekdays).where(inArray(routineDayWeekdays.routineDayId, days.map((d) => d.id)))
-      : [];
-    const slots = days.length
-      ? await this.db
-          .select({ slot: routineExercises, exercise: exercises })
-          .from(routineExercises)
-          .innerJoin(exercises, eq(routineExercises.exerciseId, exercises.id))
-          .where(inArray(routineExercises.routineDayId, days.map((d) => d.id)))
-          .orderBy(asc(routineExercises.exerciseOrder))
-      : [];
+    const exerciseOf = new Map(used.map((e) => [e.id, e]));
     return {
       program,
       routines: days.map((day) => ({
         day,
         weekdays: weekdayRows.filter((r) => r.routineDayId === day.id).map((r) => r.weekday).sort((a, b) => a - b),
-        slots: slots.filter((s) => s.slot.routineDayId === day.id).map((s) => ({ ...s.slot, exercise: s.exercise })),
+        slots: slots.filter((s) => s.routineDayId === day.id).map((s) => ({ ...s, exercise: exerciseOf.get(s.exerciseId)! })),
       })),
     };
   }

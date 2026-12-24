@@ -33,32 +33,34 @@ export class GetNextWorkoutUseCase {
   ) {}
 
   async execute(input: { userId: string; routineType: 'hombre' | 'mujer' | null; now?: Date; timeZone?: string }): Promise<NextWorkoutResult> {
-    let programId = await this.programs.getActiveProgramId(input.userId);
-    if (programId) {
-      const current = await this.programs.findById(programId);
-      if (!current || current.isArchived) programId = null;
-    }
-    if (!programId) {
+    const activeId = await this.programs.getActiveProgramId(input.userId);
+    // Neither depends on which day is chosen, so they travel with the program.
+    const [active, todaysWorkouts, lastOfActive] = await Promise.all([
+      activeId ? this.programs.findTree(activeId) : undefined,
+      this.workouts.findAllByUserAndDate(input.userId, input.now ?? new Date(), input.timeZone),
+      activeId ? this.programs.lastWorkoutDayNumber(input.userId, activeId) : null,
+    ]);
+    let tree = active && !active.program.isArchived ? active : undefined;
+    let last = tree ? lastOfActive : null;
+    if (!tree) {
       if (!input.routineType) return { kind: 'no_routine' };
       const template = await this.programs.findTemplateByType(input.routineType);
       if (!template) return { kind: 'no_routine' };
-      programId = (await this.adopt.execute(input.userId, template.id)).program.id;
+      tree = await this.adopt.execute(input.userId, template.id);
+      last = null; // just adopted: nobody has trained it
     }
+    const { routines } = tree;
+    if (routines.length === 0) return { kind: 'no_routine' };
 
-    const tree = await this.programs.findTree(programId);
-    if (!tree || tree.routines.length === 0) return { kind: 'no_routine' };
-
-    const todaysWorkouts = await this.workouts.findAllByUserAndDate(input.userId, input.now ?? new Date(), input.timeZone);
     // Several routines can be done on one day: an unfinished one wins, then the latest finished one.
-    const inProgram = todaysWorkouts.filter((w) => tree.routines.some((r) => r.day.id === w.routineDayId));
+    const inProgram = todaysWorkouts.filter((w) => routines.some((r) => r.day.id === w.routineDayId));
     const today = inProgram.find((w) => w.status === 'in_progress') ?? inProgram[0];
-    const todays = today ? tree.routines.find((r) => r.day.id === today.routineDayId) : undefined;
+    const todays = today ? routines.find((r) => r.day.id === today.routineDayId) : undefined;
 
     let chosen = todays;
     if (!chosen) {
-      const last = await this.programs.lastWorkoutDayNumber(input.userId, programId);
-      const index = last === null ? 0 : tree.routines.findIndex((r) => r.day.dayNumber > last);
-      chosen = tree.routines[index === -1 ? 0 : index]!;
+      const index = last === null ? 0 : routines.findIndex((r) => r.day.dayNumber > last);
+      chosen = routines[index === -1 ? 0 : index]!;
     }
 
     return this.describe(input.userId, tree, chosen, today, todays, input.now, input.timeZone);
@@ -88,10 +90,12 @@ export class GetNextWorkoutUseCase {
     now: Date = new Date(),
     timeZone?: string,
   ): Promise<NextWorkoutResult> {
-    const last = await this.exerciseHistory(userId, chosen.slots.map((s) => s.exerciseId), now, timeZone);
     // Monday to Sunday on the person's calendar.
     const monday = mondayOf(dayKey(now, timeZone));
-    const done = await this.workouts.countCompletedBetween(userId, instantOf(monday, timeZone), instantOf(addDays(monday, 7), timeZone));
+    const [last, done] = await Promise.all([
+      this.exerciseHistory(userId, chosen.slots.map((s) => s.exerciseId), now, timeZone),
+      this.workouts.countCompletedBetween(userId, instantOf(monday, timeZone), instantOf(addDays(monday, 7), timeZone)),
+    ]);
 
     return {
       kind: 'workout_day',
