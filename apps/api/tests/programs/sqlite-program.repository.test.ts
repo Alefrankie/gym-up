@@ -62,4 +62,17 @@ describe('SqliteProgramRepository.replaceRoutines', () => {
 
     expect((await repo.findTree('prog'))?.routines.map((r) => r.day.dayName)).toEqual(['a', 'b']);
   });
+
+  it('refuses the days and exercises of another program, and leaves that program as it was', async () => {
+    await repo.replaceRoutines('prog', [day('a', exerciseIds.slice(0, 2))]);
+    await repo.createProgram({ id: 'mine', ownerId, name: 'M', type: 'neutral', description: null, sourceTemplateId: null, level: null, goal: null } as never);
+    const before = await repo.findTree('prog');
+
+    await expect(repo.replaceRoutines('mine', [day('a', [])])).rejects.toThrow(InvalidProgramError);
+    const stolen = { ...day('b', exerciseIds.slice(0, 1)), slots: day('a', exerciseIds.slice(0, 1)).slots };
+    await expect(repo.replaceRoutines('mine', [stolen])).rejects.toThrow(InvalidProgramError);
+
+    expect(await repo.findTree('prog')).toEqual(before);
+    expect((await repo.findTree('mine'))?.routines).toEqual([]);
+  });
 });

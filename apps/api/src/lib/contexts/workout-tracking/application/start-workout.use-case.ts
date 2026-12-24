@@ -129,6 +129,11 @@ export class StartWorkoutUseCase {
       return { kind: 'resumed', workout: existingToday };
     }
 
+    // Another member's day reads as one that does not exist.
+    if (!(await this.routineRepository.canUseDay(input.routineDayId, input.userId))) {
+      throw new InvalidRoutineDayError(input.routineDayId);
+    }
+
     try {
       const workout = await this.workoutRepository.create({
         ...(input.id ? { id: input.id } : {}),

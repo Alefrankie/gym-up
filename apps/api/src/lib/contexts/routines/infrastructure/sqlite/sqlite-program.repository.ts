@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import { isOneOf, writeTogether } from '@/lib/db/write';
 import {
@@ -178,6 +178,7 @@ export class SqliteProgramRepository implements ProgramRepository {
    */
   async replaceRoutines(programId: string, input: NewProgramRoutine[]): Promise<void> {
     const keepIds = input.map((r) => r.id);
+    await this.refuseIdsOfOtherPrograms(programId, keepIds, input.flatMap((r) => r.slots.map((s) => s.id)));
     const writes = [
       this.db.delete(routineDays).where(and(eq(routineDays.routineId, programId), notInArray(routineDays.id, keepIds))),
       ...input.flatMap((r, i) => this.routineWrites(programId, r, i + 1)),
@@ -188,6 +189,24 @@ export class SqliteProgramRepository implements ProgramRepository {
       if (isForeignKeyError(err)) throw new InvalidProgramError('A routine that already has workouts cannot be removed');
       throw err;
     }
+  }
+
+  /** The ids come from the client. The writes below address days by id alone, so one of another program must stop here. */
+  private async refuseIdsOfOtherPrograms(programId: string, dayIds: string[], slotIds: string[]): Promise<void> {
+    const [days, slots] = await Promise.all([
+      this.db
+        .select({ id: routineDays.id })
+        .from(routineDays)
+        .where(and(isOneOf(routineDays.id, dayIds), ne(routineDays.routineId, programId)))
+        .limit(1),
+      this.db
+        .select({ id: routineExercises.id })
+        .from(routineExercises)
+        .innerJoin(routineDays, eq(routineExercises.routineDayId, routineDays.id))
+        .where(and(isOneOf(routineExercises.id, slotIds), ne(routineDays.routineId, programId)))
+        .limit(1),
+    ]);
+    if (days.length + slots.length > 0) throw new InvalidProgramError('A routine or exercise id belongs to another program');
   }
 
   private routineWrites(programId: string, r: NewProgramRoutine, dayNumber: number) {

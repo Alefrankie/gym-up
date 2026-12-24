@@ -133,3 +133,4 @@ Implemented in `apps/api` (context `routines`, endpoints `/programs`, `/workouts
 - 2026-11-04 migrated to DDE from docs/architecture/decisions/018-user-owned-programs.md; status mapped to the code as of today: implemented. Tier computed from reversibility x scope (+ risk overrides). Deciders inferred from repo ownership.
 - 2026-11-04 validation.criteria derived from the Decision text at migration; no evidence recorded yet.
 - 2026-11-04 note: Implementation detail (RLS, Supabase) superseded by DR-0027.
+- 2026-12-24 fix: the API now enforces ownership of day and exercise ids sent by the client. Saving a program with a day id of another program changed that program (templates included), and a workout could start on another member's day. Both are refused with 400. Evidence: `apps/api/tests/programs/sqlite-program.repository.test.ts`, `apps/api/tests/workout-tracking/start-workout.use-case.test.ts`.

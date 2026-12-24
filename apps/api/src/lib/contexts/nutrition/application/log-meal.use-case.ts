@@ -65,6 +65,9 @@ export class LogMealUseCase {
       );
       return { entry, created: true };
     } catch (err) {
+      // The same meal sent twice at once: the other request saved the row, and it uses this same object.
+      const winner = await this.entries.findById(input.id, input.userId).catch(() => undefined);
+      if (winner?.storagePath === storagePath) return { entry: winner, created: false };
       if (storagePath && this.storage) await this.storage.delete(storagePath);
       throw err;
     }

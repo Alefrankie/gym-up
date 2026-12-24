@@ -51,4 +51,7 @@ export abstract class RoutineRepository {
   abstract findDayWithExercises(
     dayId: string,
   ): Promise<RoutineDayWithExercises | undefined>;
+
+  /** The day exists and belongs to a template or to one of the user's own programs, archived ones included. */
+  abstract canUseDay(dayId: string, userId: string): Promise<boolean>;
 }

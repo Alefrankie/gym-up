@@ -94,6 +94,9 @@ export class StorePhotoUseCase {
       );
       return { photo, created: true };
     } catch (err) {
+      // The same upload sent twice at once: the other request saved the row, and it uses this same object.
+      const winner = await this.photos.findById(input.id, input.userId).catch(() => undefined);
+      if (winner?.storagePath === key) return { photo: winner, created: false };
       await this.storage.delete(key); // never leave an orphan object behind
       throw err;
     }

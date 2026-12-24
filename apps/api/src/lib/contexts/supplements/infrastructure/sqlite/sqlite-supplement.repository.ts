@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import { supplementLogs, supplements, type Supplement } from '@db/schema';
-import { SupplementRepository } from '../../domain/supplement.repository';
+import { SupplementNotFoundError, SupplementRepository } from '../../domain/supplement.repository';
 
 export class SqliteSupplementRepository implements SupplementRepository {
   constructor(private readonly db: Db) {}
@@ -33,8 +33,9 @@ export class SqliteSupplementRepository implements SupplementRepository {
       .insert(supplements)
       .values({ ...input, createdAt: Date.now() })
       .onConflictDoNothing();
-    const rows = await this.db.select().from(supplements).where(eq(supplements.id, input.id)).limit(1);
-    return rows[0]!;
+    const saved = await this.findOwned(input.id, input.userId);
+    if (!saved) throw new SupplementNotFoundError(input.id); // the id is another member's
+    return saved;
   }
 
   async findOwned(id: string, userId: string): Promise<Supplement | undefined> {

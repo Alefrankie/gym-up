@@ -6,7 +6,7 @@
 // Per ADR-011: `implements`, not `extends`.
 // Routines are seed data (ADR-003) — read-only at runtime in Round 1.
 
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import {
   exercises,
@@ -44,6 +44,21 @@ export class SqliteRoutineRepository implements RoutineRepository {
       .where(and(eq(routines.type, type), eq(routineDays.dayNumber, dayNumber)))
       .limit(1);
     return rows[0]?.day;
+  }
+
+  async canUseDay(dayId: string, userId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: routineDays.id })
+      .from(routineDays)
+      .innerJoin(routines, eq(routineDays.routineId, routines.id))
+      .where(
+        and(
+          eq(routineDays.id, dayId),
+          or(eq(routines.isTemplate, true), isNull(routines.ownerId), eq(routines.ownerId, userId)),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async findDayWithExercises(

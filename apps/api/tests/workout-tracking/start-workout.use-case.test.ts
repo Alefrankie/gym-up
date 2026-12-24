@@ -132,6 +132,17 @@ describe('StartWorkoutUseCase — start path', () => {
       useCase.execute({ userId, routineDayId: NON_EXISTENT_UUID, now: MONDAY }),
     ).rejects.toBeInstanceOf(InvalidRoutineDayError);
   });
+
+  it("starts the caller's own day, and never one of another member", async () => {
+    const [program] = await handle.db.insert(routines).values({ name: 'Private', type: 'neutral', ownerId: otherUserId }).returning();
+    const [day] = await handle.db
+      .insert(routineDays)
+      .values({ routineId: program.id, dayNumber: 1, dayName: 'Secret', focus: '' })
+      .returning();
+
+    await expect(useCase.execute({ userId, routineDayId: day.id, now: MONDAY })).rejects.toBeInstanceOf(InvalidRoutineDayError);
+    expect((await useCase.execute({ userId: otherUserId, routineDayId: day.id, now: MONDAY })).kind).toBe('started');
+  });
 });
 
 describe('StartWorkoutUseCase — resume via existingWorkoutId (Continue path)', () => {
