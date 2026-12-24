@@ -3,7 +3,7 @@
   import { localDay, shortDay } from '#lib/dates';
   import { exerciseName } from '#lib/exercise-name';
   import { t, tn } from '#lib/i18n';
-  import { toDisplay, weightText, weightUnit } from '#lib/weight';
+  import { readable, toDisplay, weightText, weightUnit } from '#lib/weight';
   import ExerciseThumb from './ExerciseThumb.svelte';
   import SectionHeader from './SectionHeader.svelte';
 
@@ -38,7 +38,7 @@
             </span>
           </span>
           <span class="best">
-            {#if r.weight > 0}<b>{weightText(toDisplay(r.weight, unit))}<small>{unit}</small></b><span>× {r.reps}</span>{:else}<b>{r.reps}</b><span>{tn('progress.repsUnit', r.reps)}</span>{/if}
+            {#if r.weight > 0}<b>{weightText(readable(r.weight, unit))}<small>{unit}</small></b><span>× {r.reps}</span>{:else}<b>{r.reps}</b><span>{tn('progress.repsUnit', r.reps)}</span>{/if}
           </span>
           </span>
         </a>

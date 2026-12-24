@@ -86,6 +86,7 @@ export const pt: Record<keyof typeof es, string> = {
   'summary.exerciseVolume': 'Volume {v} {unit}',
   'summary.share': 'Partilhar',
   'summary.shareText': '{name} · {time} · {volume} {unit} · {sets} séries · ≈ {kcal} kcal 💪',
+  'summary.shareTextNoTime': '{name} · {volume} {unit} · {sets} séries 💪',
   'summary.copied': 'Copiado para partilhar',
   'finish.pending.one': 'Falta {n} série por marcar. Só são guardadas as que marcaste.',
   'finish.pending.other': 'Faltam {n} séries por marcar. Só são guardadas as que marcaste.',

@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import SetTypeBadge from './SetTypeBadge.svelte';
+  import { groupSets } from '#lib/set-groups';
   import KebabButton from './KebabButton.svelte';
 
   let {
@@ -30,7 +31,7 @@
     progress?: { done: number; total: number };
     /** Logged sets to list under the name (summary of a workout). */
     sets?: { n: number; reps: number; repsRight?: number | null; weight: number; body?: number | null; type: SetType; drops?: { reps: number; weight: number }[]; record?: boolean }[];
-    /** Sets one per line ("14 × 15 kg") with the exercise volume under them: the finished-workout summary. */
+    /** Sets as chips ("14 × 15 kg", equal ones in a row joined as "· 3 sets") with the exercise volume under them: the finished-workout summary. */
     lines?: boolean;
     /** Opens the row's options; shows a ⋮ in place of the chevron. */
     onmenu?: () => void;
@@ -57,8 +58,8 @@
     <strong>{exerciseName(ex.exerciseName)}</strong>
     {#if sets?.length && lines}
       <span class="lines">
-        {#each sets as s (s.n)}
-          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} × {#if s.body}{weightText(s.body)} + {/if}{weightText(s.weight)} {unit}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
+        {#each groupSets(sets) as { set: s, count } (s.n)}
+          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} × {#if s.body}{weightText(s.body)} + {/if}{weightText(s.weight)} {unit}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if count > 1}<span class="count">· {tn('sets.count', count)}</span>{/if}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
         {/each}
         <span class="vol">{t('summary.exerciseVolume', { v: Math.round(sets.filter((s) => s.type !== 'warmup').reduce((n, s) => n + setVolume(s), 0)).toLocaleString(dateLocale()), unit })}</span>
       </span>
@@ -121,6 +122,9 @@
     padding: 0 0.6rem;
     border-radius: 999px;
     background: var(--surface-hi);
+  }
+  .count {
+    color: var(--muted);
   }
   .line.record {
     background: color-mix(in srgb, var(--ember) 16%, var(--surface-hi));

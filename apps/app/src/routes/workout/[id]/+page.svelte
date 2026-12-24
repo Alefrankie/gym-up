@@ -233,12 +233,14 @@
     const day = start.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
     if (snap.day || !snap.endedAt) return day;
     const hm = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
-    return `${day}, ${hm(start)} – ${hm(new Date(snap.endedAt))}`;
+    const [from, to] = [hm(start), hm(new Date(snap.endedAt))];
+    return from === to ? `${day}, ${from}` : `${day}, ${from} – ${to}`;
   });
 
   async function share() {
     const secs = view.finishedSeconds ?? 0;
-    const text = t('summary.shareText', {
+    // Logged for a past day, or closed at once: no time to boast about, so neither "0:00:00" nor "0 kcal".
+    const text = t(secs ? 'summary.shareText' : 'summary.shareTextNoTime', {
       name: dayLabel(view.snap?.dayName ?? ''),
       time: formatDuration(secs),
       volume: view.volume.toLocaleString(dateLocale()),

@@ -11,6 +11,16 @@ export const weightUnit = (): WeightUnit => session.user?.weightUnit ?? 'kg';
 /** Stored kilos in the unit shown. */
 export const toDisplay = (kg: number, unit: WeightUnit): number => (unit === 'lbs' ? Math.round(kg * KG_TO_LBS * 10) / 10 : kg);
 
+/**
+ * The same weight, only to be read. A set logged in pounds is stored as 41.957 kg: that reads as 42, the nearest
+ * quarter, or with one decimal when no quarter is close. Never for a field or a comparison.
+ */
+export function readable(kg: number, unit: WeightUnit): number {
+  if (unit === 'lbs') return toDisplay(kg, unit);
+  const quarter = Math.round(kg * 4) / 4;
+  return Math.abs(quarter - kg) < 0.05 ? quarter : Math.round(kg * 10) / 10;
+}
+
 /** A body weight typed in the unit shown, as stored: kilos with one decimal. */
 export const bodyToKg = (value: number, unit: WeightUnit): number => Math.round((unit === 'lbs' ? value / KG_TO_LBS : value) * 10) / 10;
 

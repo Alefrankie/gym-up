@@ -2,12 +2,12 @@
 
 import { dateLocale } from '#lib/i18n';
 import { fetchBlob } from '#lib/api/binary';
-import { toDisplay, weightText, weightUnit } from '#lib/weight';
+import { readable, toDisplay, weightText, weightUnit } from '#lib/weight';
 
 /** Weight in the reader's unit; storage is always kg. */
 export function weight(kg: number): string {
   const unit = weightUnit();
-  return `${weightText(toDisplay(kg, unit))} ${unit}`;
+  return `${weightText(readable(kg, unit))} ${unit}`;
 }
 
 /** Large volumes read better rounded: 12 340 kg, not 12 337 kg. */

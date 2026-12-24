@@ -56,7 +56,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Últimas sesiones | `RecentSessions` | Única vista del historial reciente; enlaza al progreso. |
 | Récords | `RecordsList` | Mejor serie de cada ejercicio ([DR-0020](../../../decisions/DR-0020-personal-records.md)), en Progreso. Cinco y «Ver los N». «Nuevo» solo si supera una marca anterior en los últimos 7 días. |
 | Progreso por sesión | `SessionBars` | Solo en la pantalla de progreso. |
-| Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. Series unilaterales: `I 10 / D 8 × 20 kg`, o `· por lado` si los lados coinciden. |
+| Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. En el resumen, las series iguales seguidas van en una ficha con su cuenta (`10 × 32,5 kg · 3 series`); un récord va solo. Series unilaterales: `I 10 / D 8 × 20 kg`, o `· por lado` si los lados coinciden. |
 | Fila de historial | `WorkoutHistoryRow` | |
 | Músculos objetivo | `MuscleCoverage` | |
 | Lista ordenable | `SortableRows` | `grouped` para el aspecto `.list`. |

@@ -25,6 +25,9 @@
     records?: number | null;
     rest?: { avg: number; median: number } | null;
   } = $props();
+
+  // An odd number of small tiles would leave a hole at the end: the first one takes the row.
+  const smallTiles = $derived(1 + (kcal ? 1 : 0) + (records ? 1 : 0) + (rest ? 2 : 0));
 </script>
 
 <section class="stats">
@@ -32,8 +35,10 @@
     <StatTile label={t('finish.duration')} value={formatDuration(seconds)} />
   {/if}
   <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide duration={900} />
-  <StatTile label={t('finish.sets')} value={sets} />
-  <StatTile label={t('summary.energy')} value={kcal ? kcal : '—'} unit="kcal" count={false} />
+  <StatTile label={t('finish.sets')} value={sets} wide={smallTiles % 2 === 1} />
+  {#if kcal}
+    <StatTile label={t('summary.energy')} value={kcal} unit="kcal" count={false} />
+  {/if}
   {#if records}
     <StatTile label={t('summary.records')} value={records} tone="ember" count={false} />
   {/if}
