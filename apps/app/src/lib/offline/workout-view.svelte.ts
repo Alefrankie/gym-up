@@ -412,7 +412,11 @@ export class WorkoutView {
       }
       // Copies saved before the server sent the name.
       if (detail.routineDayName && snap.dayName === UNNAMED) snap.dayName = detail.routineDayName;
-      if (detail.workout.completedAt) snap.endedAt = Date.parse(detail.workout.completedAt);
+      if (detail.workout.completedAt) {
+        // Both ends together: a corrected duration can move the start too.
+        snap.startedAt = Date.parse(detail.workout.startedAt);
+        snap.endedAt = Date.parse(detail.workout.completedAt);
+      }
       if (detail.workout.status === 'completed' && !snap.editing) snap.status = 'completed';
       await saveSnapshot(snap);
     } catch {
@@ -896,7 +900,11 @@ export class WorkoutView {
     if (!snap.editing) justFinished = this.#id;
     snap.status = 'completed';
     snap.editing = false;
-    snap.endedAt = durationSeconds ? snap.startedAt + durationSeconds * 1000 : (snap.endedAt ?? Date.now());
+    if (durationSeconds) {
+      // Longer than the clock: the session began before the app was opened. It ends now, never in the future.
+      snap.endedAt = Math.min(snap.startedAt + durationSeconds * 1000, Date.now());
+      snap.startedAt = snap.endedAt - durationSeconds * 1000;
+    } else snap.endedAt ??= Date.now();
     await saveSnapshot(snap);
     await sync.enqueue({ type: 'finish-workout', workoutId: this.#id, durationSeconds });
     await setActiveWorkoutId(null);

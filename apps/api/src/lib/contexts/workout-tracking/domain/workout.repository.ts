@@ -68,11 +68,11 @@ export interface WorkoutDetailEntry {
 
 /**
  * Patch type for `update()`. Only mutable fields are exposed
- * (status + completedAt are set via dedicated semantics, not arbitrary
+ * (status and the two times are set via dedicated semantics, not arbitrary
  * patches, to keep the aggregate's invariants simple).
  */
 export type WorkoutUpdate = Partial<
-  Pick<Workout, 'status' | 'completedAt'>
+  Pick<Workout, 'status' | 'startedAt' | 'completedAt'>
 >;
 
 /**
