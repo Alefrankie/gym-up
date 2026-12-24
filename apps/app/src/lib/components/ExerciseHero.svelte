@@ -149,12 +149,13 @@
   .htext {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, max-content);
     gap: 0.25rem;
-    max-width: 62%;
+    max-width: max(62%, min(100%, 11rem));
   }
   .htext h1 {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: min(1.75rem, 12vw);
     line-height: 1.08;
     text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
   }

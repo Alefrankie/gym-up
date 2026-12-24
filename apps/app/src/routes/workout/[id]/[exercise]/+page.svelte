@@ -81,13 +81,11 @@
   let splitAsked = $state(false);
   const split = $derived(unilateral && (splitAsked || anySplit));
   const weightHead = $derived(bodyweight ? `${t('workout.addedWeight')} (${view.unit})` : `${t('workout.weightCol')} (${view.unit})`);
-  const heads = $derived<[string, string, string] | undefined>(
-    unilateral
-      ? [t('workout.set'), split ? t('workout.repsLeftRight') : t('workout.repsPerSide'), weightHead]
-      : bodyweight
-        ? [t('workout.set'), t('workout.reps'), weightHead]
-        : undefined,
-  );
+  const heads = $derived<[string, string, string]>([
+    t('workout.set'),
+    !unilateral ? t('workout.reps') : split ? t('workout.repsLeftRight') : t('workout.repsPerSide'),
+    weightHead,
+  ]);
   /** Same rules for either side's box: 1..100 on the left (the set itself), 0..100 on the right (a side may fail). */
   function sideReps(n: number, side: 'left' | 'right', input: HTMLInputElement, phase: 'input' | 'blur' | 'change') {
     const r = ex ? view.row(ex.exerciseId, n) : undefined;

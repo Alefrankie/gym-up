@@ -69,5 +69,7 @@
   /* Beside a long or enlarged label the text wraps; the icon keeps its size. */
   svg {
     flex: none;
+    /* In a button that is plain text, centred on the words. */
+    vertical-align: middle;
   }
 </style>
