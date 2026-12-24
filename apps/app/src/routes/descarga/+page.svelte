@@ -130,7 +130,7 @@
       </p>
     </div>
 
-    <div class="app-preview" aria-label="Resumen de Gym Up">
+    <div class="app-preview" role="group" aria-label="Resumen de Gym Up">
       <div class="preview-top">
         <div>
           <span class="preview-date">VISTA DE EJEMPLO · RUTINA DE TREN</span>

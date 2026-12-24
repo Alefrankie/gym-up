@@ -16,7 +16,7 @@
   --control-edge: #6e6762;
   --text: #f1eeec;
   --muted: #a39d99;
-  --faint: #8a8480;
+  --faint: #948e8a; /* 4.5:1 or more on every surface, --raised included */
   /* Accent theme (DR-0037): one hue drives action, "now", glows and the done tones. Fire is the default. */
   --accent: #ff6a2b;
   --accent-hi: #ff8a57;

@@ -39,8 +39,8 @@
       <span class="ph"><Icon name="utensils" size={22} /></span>
     {/if}
     {#if recipe.ratingAverage !== null}
-      <span class="rate" aria-label={t('recipes.ratingAria', { avg: num(recipe.ratingAverage, 1) })}>
-        ★ {num(recipe.ratingAverage, 1)}
+      <span class="rate">
+        <span class="sr-only">{t('recipes.ratingAria', { avg: num(recipe.ratingAverage, 1) })}</span><span aria-hidden="true">★ {num(recipe.ratingAverage, 1)}</span>
       </span>
     {/if}
     {#if !recipe.coverPhotoId}

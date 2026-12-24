@@ -36,10 +36,11 @@
   const final = $derived(fixedNumber(value, dateLocale(), decimals));
 </script>
 
-<span class="count" aria-label={final}><span aria-hidden="true">{text}</span></span>
+<span class="count"><span class="sr-only">{final}</span><span aria-hidden="true">{text}</span></span>
 
 <style>
   .count {
+    position: relative; /* holds the .sr-only number in place */
     font-variant-numeric: tabular-nums;
   }
 </style>

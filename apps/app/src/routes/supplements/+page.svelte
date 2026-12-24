@@ -124,7 +124,8 @@
     </div>
     {#if list?.items.length}
       {@const done = list.items.filter((s) => s.taken).length}
-      <p class="tally" aria-label={t('supplements.tallyLabel', { n: done, total: list.items.length })}>
+      <p class="tally">
+        <span class="sr-only">{t('supplements.tallyLabel', { n: done, total: list.items.length })}</span>
         <strong aria-hidden="true">{done}/{list.items.length}</strong>
         <span aria-hidden="true">{t('supplements.tally')}</span>
       </p>
@@ -136,7 +137,7 @@
     <ul class="items">
       {#each list.items as s (s.id)}
         <li class="row" class:on={s.taken}>
-          <button type="button" class="mark" aria-pressed={s.taken} aria-label={`${supplementLabel(s.name)}: ${s.taken ? t('supplements.takenToday') : t('supplements.markTaken')}`} onclick={() => toggle(s.id, !s.taken)}>
+          <button type="button" class="mark" aria-pressed={s.taken} onclick={() => toggle(s.id, !s.taken)}>
             <span class="tick" aria-hidden="true">{#if s.taken}<Icon name="check" size={20} />{/if}</span>
             <span class="grow">
               <strong>{supplementLabel(s.name)}</strong>
@@ -145,7 +146,7 @@
               </span>
               <DayStrip days={s.days} today={list.day} label={supplementLabel(s.name)} />
             </span>
-            <span class="state" aria-hidden="true">{s.taken ? t('supplements.rowTaken') : t('supplements.rowMark')}</span>
+            <span class="state">{s.taken ? t('supplements.rowTaken') : t('supplements.rowMark')}</span>
           </button>
           <button type="button" class="ghost del" aria-label={t('supplements.removeLabel', { name: supplementLabel(s.name) })} onclick={() => (removing = { id: s.id, name: supplementLabel(s.name) })}><Icon name="trash" size={18} /></button>
         </li>

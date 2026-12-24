@@ -173,6 +173,7 @@
   role="listbox"
   tabindex="-1"
   aria-label={ariaLabel}
+  aria-labelledby={ariaLabel ? undefined : anchor.id || undefined}
   aria-activedescendant={options[active] ? `${uid}-o${active}` : undefined}
   onkeydown={keys}
 >

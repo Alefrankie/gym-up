@@ -105,9 +105,10 @@
       </section>
     {/each}
   {/if}
+
+  <div class="fab"><IconButton label={t('library.new')} href="/library/new" /></div>
 </main>
 
-<div class="fab"><IconButton label={t('library.new')} href="/library/new" /></div>
 <AppNav />
 
 <style> /* dis-lint-ignore: .fab floats one round IconButton above the dock; it is not a bottom action bar */

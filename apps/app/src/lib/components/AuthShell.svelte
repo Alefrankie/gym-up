@@ -24,7 +24,8 @@
     <span class="word">Gym Up</span>
   </header>
 
-  <div class="body">
+  <!-- role, not <main>: the app's <main> brings the padding and entrance of the signed-in screens. -->
+  <div class="body" role="main">
     <div class="accent-bar" aria-hidden="true"></div>
     <h1>{title}</h1>
     <p class="lead">{lead}</p>

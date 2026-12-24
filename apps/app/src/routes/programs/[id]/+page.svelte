@@ -173,6 +173,8 @@
       <ProgramThumb muscles={perMuscle.map(([k]) => k)} size={72} />
       <div class="hero-text">
         {#if editable}
+          <!-- The name is a field here; the heading still names the screen (screen readers, the tab's title). -->
+          <h1 class="sr-only">{programLabel(program.name)}</h1>
           <TitleField label={t('programs.nameLabel')} bind:value={name} onedit={() => (saved = false)} />
         {:else}
           <h1>{programLabel(program.name)}</h1>

@@ -115,7 +115,8 @@
     {:else}
       <span class="meta">{day(w.workoutDate, { weekday: 'long', day: 'numeric', month: 'long' })}{#if w.durationMinutes}{' · '}{t('community.minutes', { n: w.durationMinutes })}{/if}</span>
     {/if}
-    <h3>{dayLabel(w.dayName)}</h3>
+    <!-- In the feed the card sits right under the page title; on a profile, under a section. -->
+    <h3 aria-level={showAuthor ? 2 : 3}>{dayLabel(w.dayName)}</h3>
     {#if w.routineName}<p class="routine">{programLabel(w.routineName)}</p>{/if}
   </header>
 

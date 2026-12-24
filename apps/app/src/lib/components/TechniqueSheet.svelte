@@ -66,7 +66,7 @@
   {:else if failed}
     <p class="muted">{t('exercise.techniqueOffline')}</p>
   {:else}
-    <div class="ph" aria-busy="true" aria-label={t('common.loading')}></div>
+    <div class="ph" role="status" aria-busy="true" aria-label={t('common.loading')}></div>
   {/if}
 </Sheet>
 

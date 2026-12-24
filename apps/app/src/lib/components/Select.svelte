@@ -33,12 +33,13 @@
   <button
     bind:this={trigger}
     type="button"
+    id={`${uid}-trigger`}
     class="trigger"
     class:open
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-controls={open ? `${uid}-list` : undefined}
-    aria-label={label}
+    aria-label={label && `${label}: ${current?.label ?? ''}`}
     onclick={() => (open = !open)}
     onkeydown={(e) => {
       if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {

@@ -74,7 +74,7 @@
   }
   .v,
   .l {
-    font-size: 0.62rem;
+    font-size: 0.6875rem;
     white-space: nowrap;
     color: var(--muted);
     font-variant-numeric: tabular-nums;

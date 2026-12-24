@@ -68,7 +68,7 @@
             </span>
             {#if s.streak > 1}
               <!-- DR-0037 design: the streak is the tile's number, in amber. -->
-              <span class="streak-big" aria-label={tn('supps.streak', s.streak)}><b>{s.streak}</b><small>{t('supps.streakDays')}</small></span>
+              <span class="streak-big"><span class="sr-only">{tn('supps.streak', s.streak)}</span><b aria-hidden="true">{s.streak}</b><small aria-hidden="true">{t('supps.streakDays')}</small></span>
             {/if}
           </button>
         {/each}

@@ -393,8 +393,6 @@ export const pt: Record<keyof typeof es, string> = {
   'supplements.removeNeedsConnection': 'Precisas de ligação para remover um suplemento',
   'supplements.title': 'Suplementos',
   'supplements.lead': 'Hoje é {date}.',
-  'supplements.takenToday': 'tomado hoje',
-  'supplements.markTaken': 'marcar como tomado',
   'supplements.reminderOff': 'Avisar-me de hora a hora das 9:00 às 22:00',
   'supplements.reminderOn': 'Aviso de hora a hora ativo das 9:00 às 22:00',
   'supplements.reminderChannel': 'Lembretes de creatina',

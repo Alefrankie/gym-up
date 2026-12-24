@@ -225,7 +225,7 @@
           <span></span>
           {#each DAYS as d, i (i)}<span>{d}</span>{/each}
         </div>
-        <div class="heat" bind:this={heat} aria-label={t('progress.yearLabel')}>
+        <div class="heat" bind:this={heat} role="group" aria-label={t('progress.yearLabel')}>
           {#each weeks as col, i (col[0]!.date)}
             <div class="col">
               <span class="m">{monthLabels[i]}</span>

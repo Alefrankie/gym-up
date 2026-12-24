@@ -30,7 +30,7 @@
     flex: 0 1 14px;
     height: 6px;
     border-radius: 3px;
-    background: var(--raised);
+    background: color-mix(in oklab, var(--text) 18%, transparent); /* shows on the plain and on the "taken" row */
   }
   span span.on {
     background: var(--accent);

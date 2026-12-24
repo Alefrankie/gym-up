@@ -186,7 +186,7 @@
     color: var(--text);
   }
   .dstamp small {
-    font-size: 0.6rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.05em;
     color: var(--faint);

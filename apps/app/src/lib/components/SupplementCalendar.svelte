@@ -55,8 +55,8 @@
     <strong>{title}</strong>
     <button type="button" class="icon ghost" aria-label={t('supplements.nextMonth')} disabled={offset >= 0} onclick={() => offset++}><Icon name="right" size={18} /></button>
   </header>
-  <div class="grid" role="grid" aria-label={t('supplements.monthLabel', { month: title })}>
-    {#each t('supplements.weekdays').split(',') as l, i (i)}<span class="wd">{l}</span>{/each}
+  <div class="grid" role="group" aria-label={t('supplements.monthLabel', { month: title })}>
+    {#each t('supplements.weekdays').split(',') as l, i (i)}<span class="wd" aria-hidden="true">{l}</span>{/each}
     {#each cells as c, i (c?.key ?? `pad-${i}`)}
       {#if c}
         <button
