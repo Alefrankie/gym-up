@@ -1,12 +1,13 @@
 import { BadRequestException, Controller, ForbiddenException, Get, Inject, Query, UseGuards } from '@nestjs/common';
 import { adminUserListQuerySchema, type AdminUserDto, type AdminUserListDto } from '@gym-up/contracts';
-import { asc, count, like, or, sql } from 'drizzle-orm';
+import { asc, count, or } from 'drizzle-orm';
 import { profiles } from '@db/schema';
 import type { User } from '@/lib/contexts/auth/auth.types';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
 import { isAdmin } from '../common/admin';
 import { DB } from '../tokens';
 import type { Db } from '@/lib/db/client';
+import { contains, everyWord } from '@/lib/db/search';
 
 @Controller('admin')
 @UseGuards(AuthGuard)
@@ -21,7 +22,7 @@ export class AdminController {
     if (!parsed.success) throw new BadRequestException('Invalid user list query');
     const { q, limit, offset } = parsed.data;
     const filter = q
-      ? or(like(sql`lower(${profiles.displayName})`, `%${q.toLowerCase()}%`), like(sql`lower(${profiles.email})`, `%${q.toLowerCase()}%`))
+      ? everyWord(q, (word) => or(contains(profiles.displayName, word), contains(profiles.email, word))!)
       : undefined;
 
     const [totalRow] = await this.db.select({ total: count() }).from(profiles).where(filter);

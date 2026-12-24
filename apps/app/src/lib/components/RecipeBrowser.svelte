@@ -111,7 +111,7 @@
 
 <form class="search" role="search" onsubmit={(e) => e.preventDefault()}>
   <Icon name="search" size={18} />
-  <input type="search" bind:value={q} placeholder={t('recipes.searchPlaceholder')} aria-label={t('recipes.searchPlaceholder')} />
+  <input type="search" maxlength="80" bind:value={q} placeholder={t('recipes.searchPlaceholder')} aria-label={t('recipes.searchPlaceholder')} />
 </form>
 
 <div class="chips">

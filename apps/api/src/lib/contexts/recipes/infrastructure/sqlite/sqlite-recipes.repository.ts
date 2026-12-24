@@ -6,8 +6,9 @@
 // likes and ratings does not multiply rows. Ingredients, substitutes, steps and photos are loaded only for a
 // detail view, always batched.
 
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql, like as sqlLike, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
+import { contains, everyWord } from '@/lib/db/search';
 import { writeTogether } from '@/lib/db/write';
 import {
   profiles,
@@ -60,8 +61,8 @@ export class SqliteRecipeRepository implements RecipeRepository {
     return sql`exists (select 1 from ${recipePhotos} where ${recipePhotos.recipeId} = ${recipes.id} and ${recipePhotos.stepOrder} is null)`;
   }
 
-  private ingredientExists(term: string): SQL {
-    return sql`exists (select 1 from ${recipeIngredients} where ${recipeIngredients.recipeId} = ${recipes.id} and ${recipeIngredients.name} like ${`%${term}%`})`;
+  private ingredientHas(word: string): SQL {
+    return sql`exists (select 1 from ${recipeIngredients} where ${recipeIngredients.recipeId} = ${recipes.id} and ${contains(recipeIngredients.name, word)})`;
   }
 
   private summaryQuery(viewerId: string) {
@@ -126,7 +127,7 @@ export class SqliteRecipeRepository implements RecipeRepository {
   }
 
   async list(filters: RecipeListFilters): Promise<RecipeSummaryRecord[]> {
-    const where: SQL[] = [
+    const where: (SQL | undefined)[] = [
       isNull(profiles.deletedAt),
       // Published recipes for everyone; a draft only for the member who wrote it.
       or(this.hasCover(), eq(recipes.authorId, filters.viewerId))!,
@@ -141,8 +142,8 @@ export class SqliteRecipeRepository implements RecipeRepository {
         sql`(${recipes.prepMinutes} is not null or ${recipes.cookMinutes} is not null) and (coalesce(${recipes.prepMinutes}, 0) + coalesce(${recipes.cookMinutes}, 0)) <= ${filters.maxMinutes}`,
       );
     }
-    if (filters.ingredient) where.push(this.ingredientExists(filters.ingredient));
-    if (filters.q) where.push(or(sqlLike(recipes.title, `%${filters.q}%`), this.ingredientExists(filters.q))!);
+    if (filters.ingredient) where.push(everyWord(filters.ingredient, (word) => this.ingredientHas(word)));
+    if (filters.q) where.push(everyWord(filters.q, (word) => or(contains(recipes.title, word), this.ingredientHas(word))!));
     if (filters.cursor) {
       const at = new Date(filters.cursor.createdAtMs);
       where.push(or(lt(recipes.createdAt, at), and(eq(recipes.createdAt, at), lt(recipes.id, filters.cursor.id)))!);

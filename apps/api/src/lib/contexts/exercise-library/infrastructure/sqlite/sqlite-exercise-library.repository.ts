@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, like, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
+import { contains, everyWord } from '@/lib/db/search';
 import { exercises, favoriteExercises, workoutEntries, workouts, type Exercise } from '@db/schema';
 import {
   ExerciseLibraryRepository,
@@ -19,10 +20,7 @@ export class SqliteExerciseLibraryRepository implements ExerciseLibraryRepositor
     } else {
       conditions.push(eq(exercises.isArchived, false));
     }
-    if (filter.q) {
-      const term = `%${filter.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      conditions.push(sql`${exercises.name} LIKE ${term} ESCAPE '\\'`);
-    }
+    if (filter.q) conditions.push(everyWord(filter.q, (word) => contains(exercises.name, word)));
     if (filter.muscle) {
       conditions.push(
         or(eq(exercises.muscleGroup, filter.muscle), like(exercises.secondaryMuscles, `%"${filter.muscle}"%`)),

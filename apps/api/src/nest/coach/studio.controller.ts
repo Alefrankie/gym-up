@@ -42,7 +42,7 @@ import {
   type StudioOverview,
   type StudioTakeDto,
 } from '@gym-up/contracts';
-import { and, asc, eq, like, or, sql } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import {
   profiles,
   studioActive,
@@ -55,6 +55,7 @@ import {
   studioVotes,
 } from '@db/schema';
 import type { Db } from '@/lib/db/client';
+import { contains, everyWord } from '@/lib/db/search';
 import type { User } from '@/lib/contexts/auth/auth.types';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
 import { isAdmin } from '../common/admin';
@@ -157,12 +158,11 @@ export class StudioController {
   @Get('users')
   async users(@CurrentUser() user: User, @Query('q') q = '') {
     this.#admin(user);
-    const term = `%${q.trim().toLowerCase()}%`;
     const rows = await this.db
       .select({ userId: profiles.id, displayName: profiles.displayName, email: profiles.email, member: studioMembers.userId })
       .from(profiles)
       .leftJoin(studioMembers, eq(studioMembers.userId, profiles.id))
-      .where(or(like(sql`lower(${profiles.displayName})`, term), like(sql`lower(${profiles.email})`, term)))
+      .where(everyWord(q, (word) => or(contains(profiles.displayName, word), contains(profiles.email, word))!))
       .orderBy(asc(profiles.displayName))
       .limit(20);
     return { items: rows.filter((r) => !isAdmin(r)).map((r) => ({ ...r, member: !!r.member })) };
