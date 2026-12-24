@@ -31,7 +31,7 @@
 </script>
 
 <main>
-  <BackLink href="/community" label={t('common.back')} onclick={() => history.back()} />
+  <BackLink href="/community" label={t('common.back')} anywhere />
   <h1>{t('community.members')}</h1>
   {#if error}<LoadError message={error} retry={!members} />{/if}
   {#if !members && !error}

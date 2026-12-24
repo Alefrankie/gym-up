@@ -321,10 +321,10 @@
     </ul>
 
     <SectionHeader title={t('recipes.steps')} />
-    <ol class="steps">
+    <ol class="steps" class:plain={!recipe.steps.some((s) => s.photoId)}>
       {#each recipe.steps as s (s.order)}
         <li>
-          <div class="thumb" class:shot={!!stepPhotos[s.order]}>
+          <div class="thumb" class:shot={!!stepPhotos[s.order]} class:none={!s.photoId}>
             {#if stepPhotos[s.order]}
               <img src={stepPhotos[s.order]} alt={t('recipes.stepPhotoAlt', { n: s.order, title: recipe.title })} loading="lazy" />
             {/if}
@@ -653,6 +653,23 @@
     color: var(--accent-ink);
     font-size: 11px;
     font-weight: 600;
+  }
+  /* A step without a photo shows its number alone: an empty tile looks like a picture that failed to load. */
+  ol.steps .thumb.none {
+    background: none;
+  }
+  ol.steps .thumb.none .n {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: var(--t-xs);
+  }
+  ol.steps.plain li {
+    grid-template-columns: 28px 1fr;
+  }
+  ol.steps.plain .thumb {
+    width: 28px;
+    height: 28px;
   }
   ol.steps p {
     margin: 0;

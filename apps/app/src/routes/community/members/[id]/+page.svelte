@@ -64,7 +64,7 @@
 </script>
 
 <main>
-  <BackLink href="/community" label={t('common.back')} onclick={() => history.back()} />
+  <BackLink href="/community" label={t('common.back')} anywhere />
   {#if error}<LoadError message={error} retry={!profile && error !== t('community.profileMissing')} />{/if}
 
   {#if !profile && !error}

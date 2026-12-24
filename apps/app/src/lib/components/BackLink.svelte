@@ -1,22 +1,22 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { cameFrom } from '#lib/keep-place';
+  import { cameFrom, cameFromApp } from '#lib/keep-place';
 
   /**
    * The one way back to the parent screen: a small muted text link with a left chevron, at the top of a page.
-   * `onclick` (e.g. `history.back()`) replaces the navigation; `href` stays as the fallback target.
+   * `anywhere` is for a screen reached from several places: it returns to the one before, whichever it was, and to
+   * `href` when the person arrived from outside the app.
    * When the previous screen is that parent it is a real step back: the list keeps its place and history does not pile up.
    * Modals keep their own round back button (Overlay).
    */
-  let { href, label, onclick }: { href: string; label: string; onclick?: () => void } = $props();
+  let { href, label, anywhere = false }: { href: string; label: string; anywhere?: boolean } = $props();
 
   function back(e: MouseEvent) {
     // Ctrl, Shift or the middle button open the link elsewhere, as any link.
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
-    if (!onclick && !cameFrom(href)) return;
+    if (!(anywhere ? cameFromApp() : cameFrom(href))) return;
     e.preventDefault();
-    if (onclick) onclick();
-    else history.back();
+    history.back();
   }
 </script>
 

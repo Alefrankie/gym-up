@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { facts } from '#lib/facts';
   import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
   import { withNamedDays } from '#lib/weekday-routine';
@@ -223,7 +224,7 @@
               <strong>{dayLabel(r.name)}</strong>
               <span class="muted">
                 {#if r.exercises.length}
-                  {r.focus ? `${focusLabel(r.focus)} · ` : ''}{tn('programs.exercises', r.exercises.length)} · {t('programs.minutes', { n: estimateMinutes(r.exercises) })}
+                  {facts(r.focus && focusLabel(r.focus), tn('programs.exercises', r.exercises.length), t('programs.minutes', { n: estimateMinutes(r.exercises) }))}
                 {:else}
                   {t('programs.noExercisesYet')}
                 {/if}
