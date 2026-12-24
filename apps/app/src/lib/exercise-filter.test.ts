@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryExerciseDto } from '@gym-up/contracts';
-import { emptyFilter, filterExercises, groupByMuscle, hasFilter, recentExercises } from './exercise-filter';
+import { emptyFilter, filterExercises, firstRows, groupByMuscle, hasFilter, recentExercises } from './exercise-filter';
 
 const ex = (name: string, primaryMuscle: string, equipment: string, secondaryMuscles: string[] = []): LibraryExerciseDto => ({
   id: name,
@@ -103,6 +103,13 @@ describe('grouping, favourites and recents (DR-0041)', () => {
       ['lats', ['Lat Pulldown']],
       ['neck', ['Neck Curl']],
     ]);
+  });
+
+  it('draws the first rows of a grouped list and keeps the whole count', () => {
+    const cut = (rows: number) => firstRows(groupByMuscle(list), rows).map((g) => [g.muscle, g.drawn.length, g.items.length]);
+    expect(cut(1)).toEqual([['chest', 1, 2]]);
+    expect(cut(3)).toEqual([['chest', 2, 2], ['lats', 1, 1]]);
+    expect(cut(99)).toHaveLength(3);
   });
 
   it('lists the last used exercises, newest first, up to the limit', () => {

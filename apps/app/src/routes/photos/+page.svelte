@@ -33,25 +33,41 @@
   async function load() {
     try {
       photos = (await cachedGet('/photos', photoListResponseSchema, { onCached: (c) => (photos = c.data) })).data;
-      // Thumbnails are fetched one by one with the bearer token and shown through object URLs.
-      for (const p of photos) {
-        if (urls[p.id]) continue;
-        try {
-          urls[p.id] = URL.createObjectURL(await fetchBlob(`/photos/${p.id}/file`));
-        } catch {
-          /* a missing thumbnail must not hide the others */
-        }
-      }
+      void loadThumbnails(photos);
     } catch (e) {
       error = describe(e, t('photos.loadError'));
     }
+  }
+
+  let gone = false;
+  const asked = new Set<string>();
+
+  /** Fetched with the bearer token and shown through object URLs, newest first and a few at a time. */
+  async function loadThumbnails(list: PhotoDto[]) {
+    const waiting = list.filter((p) => !asked.has(p.id));
+    for (const p of waiting) asked.add(p.id);
+    const next = async () => {
+      for (let p = waiting.shift(); p && !gone; p = waiting.shift()) {
+        try {
+          const blob = await fetchBlob(`/photos/${p.id}/file`);
+          if (!gone) urls[p.id] = URL.createObjectURL(blob);
+        } catch {
+          // A missing thumbnail must not hide the others; the next load asks for it again.
+          asked.delete(p.id);
+        }
+      }
+    };
+    await Promise.all([next(), next(), next(), next()]);
   }
 
   onMount(async () => {
     if (await session.require()) await load();
   });
 
-  onDestroy(() => Object.values(urls).forEach((u) => URL.revokeObjectURL(u)));
+  onDestroy(() => {
+    gone = true;
+    Object.values(urls).forEach((u) => URL.revokeObjectURL(u));
+  });
 
   async function pick(event: Event) {
     const input = event.currentTarget as HTMLInputElement;

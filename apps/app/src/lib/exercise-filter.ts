@@ -301,6 +301,21 @@ export function groupByMuscle<T extends { primaryMuscle: string }>(items: readon
   return [...groups.entries()].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)).map(([muscle, list]) => ({ muscle, items: list }));
 }
 
+/** Rows to draw first in a long exercise list (more than a tall phone shows), and how many to add each time. */
+export const FIRST_ROWS = 16;
+export const MORE_ROWS = 48;
+
+/** The groups that hold the first `rows` rows; `drawn` is the part of each one to draw, `items` is still all of it. */
+export function firstRows<G extends { items: readonly unknown[] }>(groups: readonly G[], rows: number): (G & { drawn: G['items'] })[] {
+  const out: (G & { drawn: G['items'] })[] = [];
+  for (const g of groups) {
+    if (rows <= 0) break;
+    out.push({ ...g, drawn: rows >= g.items.length ? g.items : g.items.slice(0, rows) });
+    rows -= g.items.length;
+  }
+  return out;
+}
+
 /** The exercises last logged, most recent first (DR-0041). */
 export function recentExercises<T extends { lastUsedAt?: string | null }>(items: readonly T[], limit = 10): T[] {
   return items

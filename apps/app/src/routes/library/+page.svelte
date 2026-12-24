@@ -17,7 +17,7 @@
   import IconButton from '#lib/components/IconButton.svelte';
   import ExerciseFilters from '#lib/components/ExerciseFilters.svelte';
   import { inSteps } from '#lib/in-steps.svelte';
-  import { emptyFilter, filterExercises, groupByMuscle, type ExerciseFilter } from '#lib/exercise-filter';
+  import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, MORE_ROWS, type ExerciseFilter } from '#lib/exercise-filter';
   import ExerciseThumb from '#lib/components/ExerciseThumb.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
 
@@ -53,7 +53,7 @@
   );
   // Grouped by primary muscle (DR-0041); a search keeps one list ranked by relevance.
   const groups = $derived(filter.q.trim() ? [{ muscle: '', items: visible }] : groupByMuscle(visible));
-  const steps = inSteps(() => groups.length);
+  const steps = inSteps(() => visible.length, FIRST_ROWS, MORE_ROWS);
 
   // Coming back from an exercise finds the same search and filters.
   export const snapshot: Snapshot<{ filter: ExerciseFilter; mineOnly: boolean }> = {
@@ -88,11 +88,11 @@
       <a href="/library/new">{t('library.createOwn')}</a>
     </section>
   {:else}
-    {#each groups.slice(0, steps.shown) as g (g.muscle)}
+    {#each firstRows(groups, steps.shown) as g (g.muscle)}
       <section class="group" aria-label={g.muscle ? muscleLabel(g.muscle) : undefined}>
         {#if g.muscle}<div class="group-head"><SectionHeader title={muscleLabel(g.muscle)} subtitle={tn('workout.exerciseCount', g.items.length)} /></div>{/if}
         <ul class="list">
-          {#each g.items as e (e.id)}
+          {#each g.drawn as e (e.id)}
             <li>
               <a href={`/library/${e.id}`}>
                 <ExerciseThumb name={e.name} primary={e.primaryMuscle} secondary={e.secondaryMuscles} equipment={e.equipment} size={48} />

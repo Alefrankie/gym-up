@@ -10,7 +10,7 @@
   import ExerciseFilters from './ExerciseFilters.svelte';
   import SectionHeader from './SectionHeader.svelte';
   import { inSteps } from '#lib/in-steps.svelte';
-  import { emptyFilter, filterExercises, groupByMuscle, hasFilter, recentExercises } from '#lib/exercise-filter';
+  import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, hasFilter, MORE_ROWS, recentExercises } from '#lib/exercise-filter';
 
   /** Pick one library exercise: the shared bottom sheet with the library filters and a grouped list. */
   let {
@@ -52,7 +52,7 @@
       ...groups,
     ];
   });
-  const steps = inSteps(() => sections.length);
+  const steps = inSteps(() => sections.reduce((n, s) => n + s.items.length, 0), FIRST_ROWS, MORE_ROWS);
   const selectedExercises = $derived(selectedIds.flatMap((id) => {
     const exercise = exercises.find((item) => item.id === id);
     return exercise ? [exercise] : [];
@@ -97,11 +97,11 @@
     <ExerciseFilters bind:filter presentation="picker" />
     {#if matches.length}
       <div class="scroll">
-        {#each sections.slice(0, steps.shown) as s (s.key)}
+        {#each firstRows(sections, steps.shown) as s (s.key)}
           <section class="group" aria-label={s.title || undefined}>
             {#if s.title}<div class="group-head"><SectionHeader title={s.title} /></div>{/if}
             <ul class="list">
-              {#each s.items as ex (ex.id)}
+              {#each s.drawn as ex (ex.id)}
                 <li>
                   <button type="button" class="pick" class:selected={selectedIds.includes(ex.id)} aria-pressed={allowMultiple ? selectedIds.includes(ex.id) : undefined} disabled={allowMultiple && selectedIds.length >= maxSelection && !selectedIds.includes(ex.id)} onclick={() => choose(ex)}>
                     <ExerciseThumb name={ex.name} primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} equipment={ex.equipment} size={44} />
