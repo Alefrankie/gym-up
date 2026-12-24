@@ -344,6 +344,14 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0044",
+      "title": "The streak shown counts weeks that reached the training goal",
+      "status": "accepted",
+      "tier": 1,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -515,6 +523,16 @@
     {
       "from": "DR-0043",
       "to": "DR-0027",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0044",
+      "to": "DR-0031",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0044",
+      "to": "DR-0032",
       "type": "depends_on"
     }
   ]

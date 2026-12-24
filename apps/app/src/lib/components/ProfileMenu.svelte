@@ -63,9 +63,7 @@
   }
   .id strong,
   .id span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .id span {
     font-size: var(--t-sm);

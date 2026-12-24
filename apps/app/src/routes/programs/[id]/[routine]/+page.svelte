@@ -1,6 +1,7 @@
 <script lang="ts">
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
+  import TitleField from '#lib/components/TitleField.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { t, tn } from '#lib/i18n';
@@ -286,7 +287,7 @@
     <Skeleton rows={6} tile={64} height={88} />
   {:else if detail}
     {#if editable}
-      <input class="title-input" maxlength="60" aria-label={t('routine.name')} placeholder={t('routine.name')} bind:value={name} oninput={touch} />
+      <TitleField label={t('routine.name')} placeholder={t('routine.name')} bind:value={name} onedit={touch} />
       <input class="focus" maxlength="80" aria-label={t('routine.focus')} placeholder={t('routine.focusPlaceholder')} bind:value={focus} oninput={touch} />
       <div class="weekday">
         <span class="muted">{t('routine.weekday')}</span>

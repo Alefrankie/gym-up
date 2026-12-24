@@ -242,9 +242,7 @@
     font-size: var(--t-base);
     font-weight: 550;
     line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .meta {
     display: inline-flex;

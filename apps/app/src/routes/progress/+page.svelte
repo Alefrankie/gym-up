@@ -189,8 +189,8 @@
   {#if streak}
     <div class="tiles">
       <!-- Tablero tiles (DR-0037): the number is the tile; the caption says what it counts. -->
-      <StatTile href="/history" label={t('progress.currentStreak')} value={streak.current} unit={tn('progress.unitDays', streak.current)} tone="ember" size="lg" />
-      <StatTile href="/history" label={t('progress.thisWeek')} value={thisWeek} unit={tn('progress.unitWorkouts', thisWeek)} size="lg" />
+      <StatTile href="/history" label={t('progress.currentStreak')} value={streak.weeks} unit={tn('progress.unitWeeks', streak.weeks)} tone="ember" size="lg" />
+      <StatTile href="/history" label={t('progress.thisWeek')} value={thisWeek} unit={streak.weekTarget ? `/${streak.weekTarget}` : tn('progress.unitWorkouts', thisWeek)} size="lg" />
       <StatTile href="/history" label={monthName(now.getMonth(), 'long').replace(/^./, (c) => c.toUpperCase())} value={thisMonth} unit={tn('progress.unitWorkouts', thisMonth)} size="lg" />
       <StatTile href="/history" label={t('progress.totalWorkouts')} value={streak.total} size="lg" />
     </div>
@@ -303,7 +303,7 @@
   }
   .tiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.75rem;
     margin-bottom: 0.75rem;
   }

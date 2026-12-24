@@ -41,7 +41,7 @@ export const pt: Record<keyof typeof es, string> = {
   'home.restDay': 'Dia de descanso',
   'home.thisWeek': 'Esta semana',
   'home.weekVolume': 'Volume da semana',
-  'home.vsLastWeek': '{n} % vs anterior',
+  'home.vsLastWeek': '{n} % vs há 7 dias',
   'week.title': 'Esta semana',
   'week.noWorkout': 'Sem treino',
   'week.log': 'Registar',

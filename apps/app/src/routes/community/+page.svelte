@@ -96,9 +96,10 @@
 <style>
   .top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0 1rem;
   }
   .top h1 {
     margin: 0;
@@ -142,6 +143,7 @@
   }
   .feed {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     margin-top: 1rem;
   }

@@ -107,6 +107,9 @@
     justify-content: center;
     min-height: 50px;
     margin-top: 0.75rem;
+    padding: 0.5rem 1rem;
+    text-align: center;
+    line-height: 1.2;
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);

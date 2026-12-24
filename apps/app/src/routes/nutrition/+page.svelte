@@ -372,11 +372,12 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0.75rem 0;
   }
   .row > * {
-    flex: 1;
+    flex: 1 1 7rem;
   }
   .row .primary {
     margin-top: 0;

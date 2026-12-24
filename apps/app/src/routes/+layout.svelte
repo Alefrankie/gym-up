@@ -25,6 +25,12 @@
     return () => clearTimeout(timer);
   });
   const showSync = $derived((sync.pending > 0 && (sync.offline || syncStuck)) || sync.failed.length > 0);
+  // During a workout the notice says it once and leaves: it would cover the exercise's name for the whole session.
+  const inWorkout = $derived(page.route.id?.startsWith('/workout/') ?? false);
+  let syncSeen = $state(false);
+  $effect(() => {
+    if (sync.pending === 0) syncSeen = false;
+  });
   const pendingStatus = $derived(sync.offline ? t('sync.offline') : sync.syncing ? t('sync.syncing') : t('sync.pending'));
 
   // Screen changes cross-fade with a slight slide (reversed when going back). Only a change of route animates:
@@ -101,8 +107,11 @@
 
 {#if showSync}
   <div class="sync-dock">
-    {#if sync.pending > 0 && (sync.offline || syncStuck)}
+    {#if sync.pending > 0 && (sync.offline || syncStuck) && !(inWorkout && syncSeen)}
       <FloatingNotice
+        ms={inWorkout ? 6000 : undefined}
+        autoDismiss={inWorkout}
+        ondismiss={inWorkout ? () => (syncSeen = true) : undefined}
         placement="stacked"
         icon="cloud"
         tone="ember"

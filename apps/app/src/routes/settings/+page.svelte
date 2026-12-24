@@ -313,7 +313,7 @@
 <style>
   .accents {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.5rem;
   }
   .accents button {
@@ -352,7 +352,7 @@
   }
   .lang {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.25rem;
     padding: 0.25rem;
     border-radius: var(--radius);
@@ -380,6 +380,7 @@
   }
   .coach {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
   .field {
@@ -387,7 +388,7 @@
     margin-bottom: 0.4rem;
   }
   .lang.two {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   }
   .pick-title {
     margin: 1rem 0 0.4rem;

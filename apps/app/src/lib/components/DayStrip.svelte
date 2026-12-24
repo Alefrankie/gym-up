@@ -27,7 +27,7 @@
     gap: 4px;
   }
   span span {
-    width: 14px;
+    flex: 0 1 14px;
     height: 6px;
     border-radius: 3px;
     background: var(--raised);

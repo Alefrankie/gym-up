@@ -32,6 +32,10 @@ export interface ChartDataPoint {
 export interface Streak {
   current: number; // consecutive days ending today (or yesterday if no workout today)
   total: number; // all-time completed workouts
+  /** Consecutive Monday-to-Sunday weeks that reached `weekTarget`; the current one counts once it does (DR-0044). */
+  weeks: number;
+  /** Training days per week of the active program; null without one (then one workout keeps the week). */
+  weekTarget: number | null;
   /** Yesterday can be frozen (DR-0032: missed training day, streak to save, weekly freeze unused). */
   canFreeze: boolean;
   /** Frozen days, UTC YYYY-MM-DD, oldest first. */

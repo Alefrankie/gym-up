@@ -28,20 +28,22 @@ async function precache() {
   await cache.put(SHELL, page);
 }
 
+/** Keeps the previous version: a tab still open on it may load one of its screens. */
+async function dropOldVersions() {
+  const old = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE_NAME);
+  let previous = null;
+  // Oldest first. The page is saved last, so a copy without it is a download that never finished.
+  for (const key of old) if (await (await caches.open(key)).match(SHELL)) previous = key;
+  await Promise.all(old.filter((key) => key !== previous).map((key) => caches.delete(key)));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => {
-        // Oldest first. The previous version stays: a tab still open on it may load one of its screens.
-        const old = keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE_NAME);
-        return Promise.all(old.slice(0, -1).map((key) => caches.delete(key)));
-      })
-      .then(() => self.clients.claim()),
+    dropOldVersions().then(() => self.clients.claim()),
   );
 });
 

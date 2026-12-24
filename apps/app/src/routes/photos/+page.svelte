@@ -146,11 +146,12 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0.75rem 0 1.25rem;
   }
   .actions > * {
-    flex: 1;
+    flex: 1 1 7rem;
   }
   .cta {
     display: inline-flex;

@@ -12,20 +12,22 @@
   import Icon from '#lib/components/Icon.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
 
-  let history = $state<WorkoutHistoryResponse | null>(null);
-  let page = $state(1);
+  /** Pages loaded so far, newest first; scrolling down adds the next one. */
+  let pages = $state<WorkoutHistoryResponse[]>([]);
+  let loadingMore = $state(false);
+  let moreError = $state(false);
   let error = $state<string | null>(null);
   let stale = $state(false);
 
-  async function load(p: number) {
+  const get = (p: number) =>
+    cachedGet(`/workouts?page=${p}`, workoutHistoryResponseSchema, { onCached: (c) => (pages[p - 1] = c.data) });
+
+  async function load() {
     error = null;
     try {
-      const res = await cachedGet(`/workouts?page=${p}`, workoutHistoryResponseSchema, {
-        onCached: (c) => ((history = c.data), (page = p)),
-      });
-      history = res.data;
+      const res = await get(1);
+      pages[0] = res.data;
       stale = res.stale;
-      page = p;
     } catch (e) {
       error =
         e instanceof NetworkError
@@ -36,13 +38,46 @@
     }
   }
 
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    loadingMore = true;
+    moreError = false;
+    const next = pages.length + 1;
+    try {
+      const res = await get(next);
+      pages[next - 1] = res.data;
+      stale ||= res.stale;
+    } catch {
+      // A saved copy may already be on screen; then there is nothing to report.
+      moreError = pages.length < next;
+    } finally {
+      loadingMore = false;
+    }
+  }
+
   onMount(async () => {
-    if (await session.require()) await load(1);
+    if (await session.require()) await load();
   });
 
+  const hasMore = $derived(pages.length > 0 && pages.length < (pages[0]?.totalPages ?? 0));
+  /** A workout finished since the first page loaded moves the later ones down: the same one may come twice. */
+  const items = $derived([...new Map(pages.flatMap((p) => p.items).map((i) => [i.id, i])).values()]);
+
   const months = $derived(
-    history ? groupHistoryByMonth(history.items, { locale: dateLocale(), bodyWeightKg: bodyWeightKg() }) : [],
+    groupHistoryByMonth(items, { locale: dateLocale(), bodyWeightKg: bodyWeightKg() }),
   );
+  /** The oldest month may continue on the next page; its totals wait until it is whole. */
+  const shown = $derived(hasMore && !moreError && months.length > 1 ? months.slice(0, -1) : months);
+
+  // Loads the next page a screen before its end. Watching again after each page covers a short one that leaves the end in view.
+  let end = $state<HTMLElement>();
+  $effect(() => {
+    if (!end || loadingMore || moreError) return;
+    if (months.length === 1) return void loadMore();
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && void loadMore(), { rootMargin: '800px' });
+    observer.observe(end);
+    return () => observer.disconnect();
+  });
 
   function shortDay(isoDate: string): string {
     return new Date(isoDate)
@@ -55,16 +90,16 @@
   <h1>{t('history.title')}</h1>
   {#if stale}<p class="muted">{t('history.stale')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if !history && !error}
+  {#if !pages.length && !error}
     <Skeleton rows={7} tile={44} height={68} />
-  {:else if history && history.items.length === 0}
+  {:else if pages.length && items.length === 0}
     <section class="card empty">
       <Icon name="dumbbell" size={20} />
       <p>{t('history.empty')}</p>
       <a href="/dashboard">{t('history.startToday')}</a>
     </section>
-  {:else if history}
-    {#each months as g (g.key)}
+  {:else if pages.length}
+    {#each shown as g (g.key)}
       {@const monthVol = formatMonthVolume(g.totalVolume, dateLocale())}
       <section class="month">
         <header class="m-hero">
@@ -127,12 +162,13 @@
       </section>
     {/each}
 
-    {#if history.totalPages > 1}
-      <div class="pager">
-        <button disabled={page <= 1} onclick={() => load(page - 1)}>{t('history.prev')}</button>
-        <span class="muted">{page} / {history.totalPages}</span>
-        <button disabled={page >= history.totalPages} onclick={() => load(page + 1)}>{t('history.next')}</button>
+    {#if moreError}
+      <div class="more-error" role="alert">
+        <p class="error">{t('history.moreError')}</p>
+        <button type="button" onclick={loadMore}>{t('sync.retry')}</button>
       </div>
+    {:else if hasMore}
+      <div class="more" bind:this={end}><Skeleton rows={3} tile={44} height={68} /></div>
     {/if}
   {/if}
 </main>
@@ -168,6 +204,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 0.5rem;
     min-width: 0;
   }
@@ -266,9 +303,7 @@
     color: var(--ember);
     font-weight: 500;
     text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-wrap: balance;
   }
 
   /* Grouped workout list container (DR-0037 inset-grouped surface) */
@@ -286,7 +321,16 @@
     border-top: 1px solid var(--line);
   }
 
-  .pager .muted {
-    font-size: var(--t-sm);
+  .more {
+    margin-top: 1.5rem;
+  }
+  .more-error {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  .more-error p {
+    margin: 0;
   }
 </style>

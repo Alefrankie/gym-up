@@ -346,6 +346,7 @@
     grid-template-columns: 44px 1fr 1fr 44px;
   }
   .chk {
+    position: relative;
     display: grid;
     place-items: center;
     width: 32px;
@@ -358,6 +359,12 @@
     box-shadow: inset 0 0 0 2px var(--line-strong);
     color: var(--text);
     transition: background-color 180ms var(--ease), box-shadow 180ms var(--ease);
+  }
+  /* The circle is 32px; the finger gets 48. */
+  .chk::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
   }
   .set.active .chk {
     box-shadow: inset 0 0 0 2px var(--accent);

@@ -108,11 +108,11 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    white-space: nowrap;
+    min-height: 48px;
     font-size: var(--t-sm);
   }
   .count {
-    margin: 1rem 0 0;
+    margin: 0.25rem 0 0;
     font-size: var(--t-xs);
   }
   /* Each muscle's title stays in view while its rows scroll; off-screen groups skip layout and paint. */

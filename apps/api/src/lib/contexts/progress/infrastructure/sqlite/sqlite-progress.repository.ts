@@ -72,15 +72,16 @@ export class SqliteProgressRepository implements ProgressRepository {
   }
 
   async getStreak(userId: string): Promise<Streak> {
-    const [dateRows, freezeRows, restDays] = await Promise.all([
+    const [dateRows, freezeRows, plan] = await Promise.all([
       this.db
         .selectDistinct({ workoutDate: workouts.workoutDate })
         .from(workouts)
         .where(and(eq(workouts.userId, userId), eq(workouts.status, 'completed')))
         .orderBy(asc(workouts.workoutDate)),
       this.db.select({ day: streakFreezes.day }).from(streakFreezes).where(eq(streakFreezes.userId, userId)),
-      this.getPlannedRestDays(userId),
+      this.getWeekPlan(userId),
     ]);
+    const { restDays } = plan;
 
     const dateSet = new Set(dateRows.map((r) => toDateKey(r.workoutDate)));
     const total = dateSet.size;
@@ -109,27 +110,42 @@ export class SqliteProgressRepository implements ProgressRepository {
     }
 
     // One freeze per ISO week (Mon–Sun) of yesterday, only for a missed training day with a streak to save.
-    const monday = addDays(yesterday, -((yesterday.getUTCDay() + 6) % 7));
+    const monday = mondayOf(yesterday);
     const weekUsed = [0, 1, 2, 3, 4, 5, 6].some((i) => frozen.has(toDateKey(addDays(monday, i))));
+    // A program without weekdays has no missed day: any other day of the week can make up for it.
     const canFreeze =
-      !dateSet.has(toDateKey(yesterday)) && !neutral(yesterday) && !weekUsed && countFrom(addDays(yesterday, -1)) > 0;
+      !plan.anyDay && !dateSet.has(toDateKey(yesterday)) && !neutral(yesterday) && !weekUsed && countFrom(addDays(yesterday, -1)) > 0;
 
-    return { current, total, canFreeze, frozenDays };
+    // Training days per week, keyed by its Monday. A frozen day stands in for the one missed.
+    const perWeek = new Map<number, number>();
+    for (const key of new Set([...dateSet, ...frozen])) {
+      const week = mondayOf(new Date(key)).getTime();
+      perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
+    }
+    const reached = (week: Date) => (perWeek.get(week.getTime()) ?? 0) >= (plan.target ?? 1);
+    const thisWeek = mondayOf(today);
+    let weeks = reached(thisWeek) ? 1 : 0;
+    for (let w = addDays(thisWeek, -7); reached(w); w = addDays(w, -7)) weeks++;
+
+    return { current, total, weeks, weekTarget: plan.target, canFreeze, frozenDays };
   }
 
   async addFreeze(userId: string, day: string): Promise<void> {
     await this.db.insert(streakFreezes).values({ userId, day, createdAt: Date.now() }).onConflictDoNothing();
   }
 
-  /** Weekdays omitted from the active program schedule are planned rest days. */
-  private async getPlannedRestDays(userId: string): Promise<Set<number>> {
+  /**
+   * What the active program asks of a week. Weekdays omitted from its schedule are planned rest days;
+   * a program without any (`anyDay`) is a rotation: each routine once a week, whichever the day.
+   */
+  private async getWeekPlan(userId: string): Promise<{ restDays: Set<number>; target: number | null; anyDay: boolean }> {
     const profileRows = await this.db
       .select({ activeProgramId: profiles.activeProgramId })
       .from(profiles)
       .where(eq(profiles.id, userId))
       .limit(1);
     const programId = profileRows[0]?.activeProgramId;
-    if (!programId) return new Set();
+    if (!programId) return { restDays: new Set(), target: null, anyDay: false };
 
     const [legacyRows, weekdayRows] = await Promise.all([this.db
       .select({ weekday: routineDays.weekday })
@@ -140,9 +156,11 @@ export class SqliteProgressRepository implements ProgressRepository {
       .innerJoin(routineDays, eq(routineDays.id, routineDayWeekdays.routineDayId))
       .where(eq(routineDays.routineId, programId))]);
     const plannedDays = new Set([...legacyRows.flatMap((row) => row.weekday === null ? [] : [row.weekday]), ...weekdayRows.map((row) => row.weekday)]);
-    if (plannedDays.size === 0) return new Set();
+    if (plannedDays.size === 0) {
+      return { restDays: new Set(), target: legacyRows.length ? Math.min(7, legacyRows.length) : null, anyDay: legacyRows.length > 0 };
+    }
 
-    return new Set([0, 1, 2, 3, 4, 5, 6].filter((day) => !plannedDays.has(day)));
+    return { restDays: new Set([0, 1, 2, 3, 4, 5, 6].filter((day) => !plannedDays.has(day))), target: plannedDays.size, anyDay: false };
   }
 }
 
@@ -156,6 +174,11 @@ function toDateKey(d: Date): string {
 /** `d` shifted by whole UTC days. */
 function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 86_400_000);
+}
+
+/** Monday (midnight UTC) of the day's week. */
+function mondayOf(d: Date): Date {
+  return addDays(d, -((d.getUTCDay() + 6) % 7));
 }
 
 /** Midnight UTC of the current calendar day. */

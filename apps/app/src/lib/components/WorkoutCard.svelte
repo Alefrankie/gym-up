@@ -177,6 +177,7 @@
 <style>
   .post {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.875rem;
     padding: 1rem;
     background: var(--surface);
@@ -250,13 +251,15 @@
   }
   .lifts li {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0 1rem;
     padding: 0.5rem 0;
     border-top: 1px solid var(--line);
     font-size: var(--t-sm);
   }
   .lifts .name {
+    flex: 1 1 6rem;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -265,6 +268,7 @@
     white-space: nowrap;
   }
   .lifts .num {
+    margin-left: auto;
     color: var(--muted);
   }
   .more {
@@ -274,6 +278,7 @@
   }
   footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;

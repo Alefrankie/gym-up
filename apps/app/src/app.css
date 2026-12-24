@@ -102,7 +102,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 100%; /* the reader's own text size */
   line-height: 1.4;
   font-feature-settings: 'cv11', 'ss01';
   font-variant-numeric: tabular-nums;
@@ -522,6 +522,11 @@ button.icon {
   font-weight: 500;
 }
 
+/* A chip you press is a full finger tall; a chip that only labels stays small. */
+:is(a, button).chip {
+  min-height: 44px;
+}
+
 .chip.on {
   background: var(--accent-soft);
   box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.5) inset;
@@ -544,13 +549,6 @@ button.icon {
   font-weight: 700;
   font-size: var(--t-num);
   line-height: 1;
-}
-
-.pager {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 0.5rem;
 }
 
 .rest {
@@ -606,7 +604,10 @@ main {
   box-shadow: none;
   font-size: var(--t-xl);
   font-weight: 650;
+  line-height: 1.2;
   letter-spacing: -0.015em;
+  resize: none;
+  field-sizing: content;
 }
 .title-input:focus {
   background: var(--surface);

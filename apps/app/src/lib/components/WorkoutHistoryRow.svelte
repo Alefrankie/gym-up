@@ -147,7 +147,8 @@
 
   /* Full variant (History screen: date stamp + relative volume bar + peak highlight) */
   .row.full {
-    gap: 0.7rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.7rem;
     min-height: 70px;
     padding: 0.75rem 0.8rem;
     border-bottom: 0;
@@ -165,8 +166,9 @@
 
   .dstamp {
     flex: none;
-    width: 44px;
-    height: 46px;
+    min-width: 44px;
+    min-height: 46px;
+    padding: 0 0.25rem;
     border-radius: 13px;
     background: var(--surface-hi);
     box-shadow: inset 0 0 0 1px var(--line);
@@ -206,7 +208,7 @@
   }
 
   .wmid {
-    flex: 1;
+    flex: 1 1 6rem;
     min-width: 0;
     display: grid;
     gap: 0.18rem;
@@ -236,9 +238,6 @@
   }
   .wmeta {
     font-size: 0.8rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .kcal {
     color: var(--ember);
@@ -264,6 +263,7 @@
 
   .wright {
     flex: none;
+    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 0.25rem;

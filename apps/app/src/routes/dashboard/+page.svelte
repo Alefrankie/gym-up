@@ -114,13 +114,14 @@
     void cachedGet('/workouts?page=1', workoutHistoryResponseSchema, { onCached: (c) => ((historyItems = c.data.items), (recent = c.data.items.slice(0, 3))) })
       .then((r) => ((historyItems = r.data.items), (recent = r.data.items.slice(0, 3))))
       .catch(() => {});
+    // A workout cancelled here but not yet discarded on the server is not "in progress" any more.
+    const clean = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
+      d.kind === 'workout_day' && d.existingWorkoutId && isDiscarded(d.existingWorkoutId) ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d;
+    const suggestion = cachedGet('/workouts/today', todayWorkoutResponseSchema, { onCached: (c) => (today = clean(c.data)) });
     // In parallel with today's suggestion, so a weekday program never flashes the rotation's pick first.
-    void followWeekday();
+    void followWeekday(suggestion);
     try {
-      // A workout cancelled here but not yet discarded on the server is not "in progress" any more.
-      const clean = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
-        d.kind === 'workout_day' && d.existingWorkoutId && isDiscarded(d.existingWorkoutId) ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d;
-      const res = await cachedGet('/workouts/today', todayWorkoutResponseSchema, { onCached: (c) => (today = clean(c.data)) });
+      const res = await suggestion;
       today = clean(res.data);
       stale = res.stale;
     } catch (e) {
@@ -155,10 +156,15 @@
       cachedGet(path, schema, { onCached: (c) => resolve(c.data) }).then((r) => resolve(r.data), reject);
     });
 
-  async function followWeekday() {
+  async function followWeekday(suggestion: Promise<unknown>) {
     try {
       // The schedule changes rarely: paint it from the saved program so today's card never waits on the network.
-      const list = await savedFirst('/programs', programListResponseSchema);
+      let list = await savedFirst('/programs', programListResponseSchema);
+      if (!list.activeProgramId) {
+        // A new account gets its first program from today's suggestion, so ask again once that has answered.
+        await suggestion;
+        list = (await cachedGet('/programs', programListResponseSchema)).data;
+      }
       if (!list.activeProgramId) return;
       activeProgramId = list.activeProgramId;
       const program = await savedFirst(`/programs/${list.activeProgramId}`, programDetailDtoSchema);
@@ -285,14 +291,19 @@
   const trainedDays = $derived(new Set(calendar.filter((d) => d.hasWorkout).map((d) => d.date)));
   const weekDone = $derived(weekDays.filter((d) => trainedDays.has(d)).length);
   const weekTarget = $derived(today?.kind === 'workout_day' && today.week?.target ? today.week.target : 5);
-  /** Completed volume this week and last week, in kg, from the history page already loaded. */
+  /**
+   * Completed volume this week, and last week up to the same day, in kg, from the history page already loaded.
+   * Half a week against a whole one would always read as a drop. Today counts once it is trained.
+   */
   const weekVolume = $derived.by(() => {
     const done = historyItems.filter((w) => w.status === 'completed');
     const day = (w: WorkoutHistoryItemDto) => localDay(new Date(w.workoutDate));
     const prevStart = localDay(new Date(new Date(weekDays[0] + 'T12:00:00').getTime() - 7 * 86_400_000));
     const sum = (from: string, to: string) => done.filter((w) => day(w) >= from && day(w) < to).reduce((n, w) => n + w.totalVolume, 0);
+    const today = localDay();
+    const through = new Date(new Date(today + 'T12:00:00').getTime() - (done.some((w) => day(w) === today) ? 6 : 7) * 86_400_000);
     const end = localDay(new Date(new Date(weekDays[6] + 'T12:00:00').getTime() + 86_400_000));
-    return { now: sum(weekDays[0]!, end), prev: sum(prevStart, weekDays[0]!) };
+    return { now: sum(weekDays[0]!, end), prev: sum(prevStart, localDay(through)) };
   });
   /** "Next up: Monday, on Monday." says the day twice when the routine is named after it. */
   function nextLine(next: { name: string; weekday: number }) {
@@ -662,10 +673,14 @@
   }
   .coach-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     font-size: var(--t-sm);
+  }
+  .coach-line > span {
+    flex: 1 1 7rem;
   }
   .coach-line button {
     min-height: 40px;
@@ -900,7 +915,7 @@
   }
   .bento {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.625rem;
     margin-bottom: 1rem;
   }
@@ -1029,6 +1044,7 @@
   }
   .block-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: 0.5rem;
@@ -1037,8 +1053,9 @@
   .block-head h2 {
     margin: 0;
   }
-  .block-head a,
   .block-head a {
+    margin-block: -0.7rem;
+    padding: 0.7rem 0 0.7rem 0.75rem;
     font-weight: 600;
     text-decoration: none;
   }

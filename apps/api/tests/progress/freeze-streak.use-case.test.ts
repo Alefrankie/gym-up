@@ -12,6 +12,7 @@ import {
 } from '@/lib/contexts/progress/application/freeze-streak.use-case';
 import { SqliteProgressRepository } from '@/lib/contexts/progress/infrastructure/sqlite/sqlite-progress.repository';
 import { createTestDb, type TestDbHandle } from './test-db';
+import { eq } from 'drizzle-orm';
 import { profiles, routineDays, routines, streakFreezes, workouts } from '@db/schema';
 
 let handle: TestDbHandle;
@@ -114,5 +115,61 @@ describe('FreezeStreakUseCase', () => {
     setToday('2026-11-10');
     expect((await streak.execute({ userId })).canFreeze).toBe(false);
     await expect(freeze.execute({ userId })).rejects.toBeInstanceOf(StreakFreezeNotAllowedError);
+  });
+});
+
+describe('weekly streak (DR-0044)', () => {
+  let programId: string;
+
+  /** Activates a program with one routine per entry; a number is its weekday, null leaves it without one. */
+  async function activate(weekdays: (number | null)[]) {
+    const [r] = await handle.db.insert(routines).values({ name: 'P', type: 'hombre' }).returning();
+    programId = r.id;
+    await handle.db.insert(routineDays).values(weekdays.map((weekday, i) => ({ routineId: programId, dayNumber: i + 1, dayName: `D${i}`, focus: 'C', weekday })));
+    await handle.db.update(profiles).set({ activeProgramId: programId }).where(eq(profiles.id, userId));
+  }
+  const train = async (...days: string[]) => {
+    for (const d of days) await seedWorkout(d);
+  };
+
+  afterEach(async () => {
+    await handle.db.update(profiles).set({ activeProgramId: null }).where(eq(profiles.id, userId));
+  });
+
+  it('counts the weeks that reached the goal, whichever the days', async () => {
+    await activate([null, null, null]);
+    // Weeks of Mon 2 and Mon 9 Nov with three days each; this one (Mon 16) has one so far.
+    await train('2026-11-02', '2026-11-04', '2026-11-06', '2026-11-10', '2026-11-12', '2026-11-15', '2026-11-16');
+    setToday('2026-11-17');
+    expect(await streak.execute({ userId })).toMatchObject({ weeks: 2, weekTarget: 3, canFreeze: false });
+
+    await train('2026-11-17', '2026-11-18');
+    setToday('2026-11-18');
+    expect((await streak.execute({ userId })).weeks).toBe(3);
+  });
+
+  it('breaks on a week short of the goal', async () => {
+    await activate([null, null]);
+    await train('2026-11-02', '2026-11-03', '2026-11-10', '2026-11-16', '2026-11-17');
+    setToday('2026-11-17');
+    expect((await streak.execute({ userId })).weeks).toBe(1);
+  });
+
+  it('never offers a freeze when the program has no weekdays', async () => {
+    await activate([null, null, null, null]);
+    await train('2026-11-08');
+    setToday('2026-11-10');
+    expect((await streak.execute({ userId })).canFreeze).toBe(false);
+  });
+
+  it('lets a freeze stand in for the missed day of the week', async () => {
+    await activate([1, 3, 5]);
+    // Mon 9 missed and frozen on Tue 10; Wed 11 and Fri 13 trained.
+    await train('2026-11-06');
+    setToday('2026-11-10');
+    await freeze.execute({ userId });
+    await train('2026-11-11', '2026-11-13');
+    setToday('2026-11-14');
+    expect(await streak.execute({ userId })).toMatchObject({ weeks: 1, weekTarget: 3 });
   });
 });

@@ -125,11 +125,11 @@
   .first { margin: 0 0 .75rem; }
   form { display: grid; gap: .75rem; }
   textarea { resize: vertical; }
-  .board { display: grid; gap: .75rem; margin: 1rem 0 6rem; }
+  .board { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin: 1rem 0 6rem; }
   .item { padding: 1rem; }
   .item h2 { margin: .65rem 0 .35rem; font-size: var(--t-lg); }
   .description { margin: 0 0 .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .top, .foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .top, .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
   .status { border-radius: var(--radius-pill); padding: .25rem .6rem; font-size: var(--t-xs); }
   .status { background: var(--raised); color: var(--muted); }
   .status.done { color: var(--accent-hi); }
@@ -137,7 +137,7 @@
   .foot { border-top: 1px solid var(--line); padding-top: .65rem; font-size: var(--t-sm); }
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
   .filters .n { opacity: .7; margin-left: .2rem; }
-  .cat { min-height: 40px; margin-left: auto; }
+  .cat { min-width: 0; min-height: 40px; margin-left: auto; }
   .hint { margin: 0; font-size: var(--t-xs); }
   .status-control { display: flex; align-items: center; gap: .4rem; font-size: var(--t-xs); }
 </style>

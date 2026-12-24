@@ -204,9 +204,13 @@
 <style>
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0 1rem;
+  }
+  .head > :first-child {
+    flex: 1 1 9rem;
   }
   .lead {
     margin-top: -0.5rem;
@@ -282,6 +286,7 @@
     margin: 1.25rem 0 0.75rem;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.625rem;
   }
   .row {
@@ -299,8 +304,9 @@
     flex: 1;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.875rem;
+    gap: 0.375rem 0.75rem;
     min-height: 76px;
     padding: 0.75rem 0.25rem 0.75rem 0.875rem;
     border: 0;
@@ -338,7 +344,7 @@
     box-shadow: none;
   }
   .grow {
-    flex: 1;
+    flex: 1 1 6rem;
     min-width: 0;
     display: grid;
     gap: 0.375rem;
@@ -356,6 +362,7 @@
   }
   .state {
     flex: none;
+    margin-left: auto;
     font-size: var(--t-sm);
     color: var(--muted);
   }

@@ -26,6 +26,10 @@ export const streakSchema = z.object({
   current: z.number().int(),
   /** All-time completed workouts. */
   total: z.number().int(),
+  /** Weeks in a row (Monday to Sunday) that reached `weekTarget`; the current week counts once it does (DR-0044). */
+  weeks: z.number().int().default(0),
+  /** Training days a week asks for: the active program's planned days, or its number of routines. */
+  weekTarget: z.number().int().min(1).max(7).nullable().default(null),
   /** Yesterday is a missed training day that can be frozen (1 per week, DR-0032). */
   canFreeze: z.boolean().default(false),
   /** Frozen days, YYYY-MM-DD (UTC). */

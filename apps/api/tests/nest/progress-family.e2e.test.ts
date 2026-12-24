@@ -98,7 +98,7 @@ describe('progress', () => {
 
   it('is empty for a user with no workouts', async () => {
     const s = await register('empty-progress@example.com', 'Empty');
-    expect(streakSchema.parse((await http('GET', '/progress/streak', { token: s.token })).json)).toEqual({ current: 0, total: 0, canFreeze: false, frozenDays: [] });
+    expect(streakSchema.parse((await http('GET', '/progress/streak', { token: s.token })).json)).toEqual({ current: 0, total: 0, weeks: 0, weekTarget: null, canFreeze: false, frozenDays: [] });
     expect(exerciseListResponseSchema.parse((await http('GET', '/progress/exercises', { token: s.token })).json)).toEqual([]);
   });
 

@@ -23,6 +23,7 @@
   import IconButton from '#lib/components/IconButton.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
   import StatTile from '#lib/components/StatTile.svelte';
+  import TitleField from '#lib/components/TitleField.svelte';
   import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
   import FloatingNotice from '#lib/components/FloatingNotice.svelte';
 
@@ -170,7 +171,7 @@
       <ProgramThumb muscles={perMuscle.map(([k]) => k)} size={72} />
       <div class="hero-text">
         {#if editable}
-          <input class="title-input" maxlength="60" aria-label={t('programs.nameLabel')} bind:value={name} oninput={() => (saved = false)} />
+          <TitleField label={t('programs.nameLabel')} bind:value={name} onedit={() => (saved = false)} />
         {:else}
           <h1>{program.name}</h1>
         {/if}
@@ -299,7 +300,7 @@
   }
   .stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
     gap: 0.5rem;
     margin-bottom: 0.5rem;
   }
@@ -339,9 +340,7 @@
   }
   .grow .muted {
     font-size: var(--t-sm);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .chart {
     margin-top: 1.5rem;

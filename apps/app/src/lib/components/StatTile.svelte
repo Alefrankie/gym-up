@@ -109,7 +109,10 @@
   .lg .v {
     font-size: 3rem;
   }
+  /* The unit moves to the next line whole, never letter by letter. */
   .v small {
+    display: inline-block;
+    overflow-wrap: normal;
     margin-left: 0.3rem;
     color: var(--muted);
     font-size: var(--t-base);

@@ -251,9 +251,7 @@
   }
   .grow strong {
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .grow .muted {
     font-size: var(--t-sm);
