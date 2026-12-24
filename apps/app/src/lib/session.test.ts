@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { store, api, goto, token } = vi.hoisted(() => ({
+const { store, api, goto, token, expire } = vi.hoisted(() => ({
+  expire: { run: () => {} },
   store: new Map<string, unknown>(),
   api: vi.fn(),
   goto: vi.fn(async () => {}),
@@ -12,8 +13,9 @@ vi.mock('#lib/i18n', () => ({ t: (k: string) => k, tn: (k: string) => k }));
 vi.mock('#lib/offline/sync.svelte', () => ({ sync: { pending: 0, kick: vi.fn(), refresh: vi.fn(), outbox: { discardAll: vi.fn() } } }));
 vi.mock('#lib/offline/workout-session', () => ({ clearAllSessions: vi.fn() }));
 vi.mock('#lib/offline/cache', () => ({ clearCache: vi.fn() }));
+vi.mock('#lib/offline/recipe-draft', () => ({ clearRecipeDrafts: vi.fn() }));
 vi.mock('#lib/offline/idb', () => ({ kv: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) } }));
-vi.mock('#lib/api/token', () => ({ onSessionExpired: vi.fn(), tokenStore: { get: () => token.value, set: (t: string) => (token.value = t), clear: () => (token.value = null) } }));
+vi.mock('#lib/api/token', () => ({ onSessionExpired: (l: () => void) => (expire.run = l), tokenStore: { get: () => token.value, set: (t: string) => (token.value = t), clear: () => (token.value = null) } }));
 vi.mock('#lib/api/client', async () => ({ ...(await import('#lib/api/errors')), api }));
 // The profile's shape is the contract's own business.
 vi.mock('@gym-up/contracts', () => ({ userSchema: { safeParse: (d: unknown) => (d ? { success: true, data: d } : { success: false }) } }));
@@ -84,5 +86,17 @@ describe('session.require', () => {
     api.mockRejectedValueOnce(new errors.ApiRequestError(401, 'expired'));
     expect(await session.require()).toBeNull();
     expect(goto).toHaveBeenCalledWith('/login', { replace: true });
+  });
+
+  it('remembers the screen of an ended session for the same person only', async () => {
+    vi.stubGlobal('location', { pathname: '/workout/w1', search: '' });
+    store.set(KEY, { data: { id: 'u' } });
+    expire.run();
+    expect(session.endedAt).toBe('/workout/w1');
+    await session.start('two', { id: 'u' } as never);
+    expect(session.endedAt).toBe('/workout/w1');
+    await session.start('three', { id: 'other' } as never);
+    expect(session.endedAt).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

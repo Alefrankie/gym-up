@@ -28,7 +28,10 @@
     try {
       const body = { email, username, password, displayName, routineType };
       const res = await api('/auth/register', { body, schema: sessionResponseSchema });
-      if (await session.start(res.token, res.user)) await goto('/dashboard', { replaceState: true });
+      if (await session.start(res.token, res.user)) {
+        session.endedAt = null;
+        await goto('/dashboard', { replaceState: true });
+      }
     } catch (e) {
       const message = authErrorMessage(e);
       if (error === message && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

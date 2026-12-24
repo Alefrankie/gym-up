@@ -16,6 +16,8 @@ const AUTH_ROUTES = ['/login', '/register'];
 /** Current user, loaded once per app start. `undefined` while loading, `null` when signed out. */
 class Session {
   user = $state<UserDto | null | undefined>(undefined);
+  /** Screen that was open when the server ended the session: login says why it is asking, and goes back there. */
+  endedAt = $state<string | null>(null);
 
   constructor() {
     // The server rejected the stored token while the app was open (expired or revoked session).
@@ -23,6 +25,7 @@ class Session {
     onSessionExpired(() => {
       this.user = null;
       if (typeof location !== 'undefined' && !AUTH_ROUTES.includes(location.pathname)) {
+        this.endedAt = location.pathname + location.search;
         void goto('/login', { replace: true });
       }
     });
@@ -49,6 +52,8 @@ class Session {
         return false;
       }
       await this.discardLocalData();
+      // That screen may belong to the other account.
+      this.endedAt = null;
     }
     tokenStore.set(token);
     await this.set(user);
@@ -118,6 +123,7 @@ class Session {
     tokenStore.clear();
     await this.discardLocalData();
     this.user = null;
+    this.endedAt = null;
     await goto('/login', { replace: true });
   }
 

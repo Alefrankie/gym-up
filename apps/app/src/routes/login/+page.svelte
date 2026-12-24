@@ -24,7 +24,11 @@
     try {
       const body: LoginRequest = { identifier, password };
       const res = await api('/auth/login', { body, schema: sessionResponseSchema });
-      if (await session.start(res.token, res.user)) await goto('/dashboard', { replaceState: true });
+      if (await session.start(res.token, res.user)) {
+        const back = session.endedAt ?? '/dashboard';
+        await goto(back, { replaceState: true });
+        session.endedAt = null;
+      }
     } catch (e) {
       const message = authErrorMessage(e);
       if (error === message && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -43,7 +47,7 @@
 
 <svelte:head><title>{t('auth.login')} · Gym Up</title></svelte:head>
 
-<AuthShell title={t('auth.login')} lead={t('auth.loginLead')}>
+<AuthShell title={t('auth.login')} lead={session.endedAt ? t('auth.sessionEnded') : t('auth.loginLead')}>
   <form id="auth" onsubmit={submit} oninput={() => { if (!busy) { error = null; errorField = null; } }}>
     <label>
       {t('auth.identifier')}

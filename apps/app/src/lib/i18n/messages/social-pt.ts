@@ -438,6 +438,7 @@ export const pt: Record<keyof typeof es, string> = {
   'auth.noServer': 'Sem ligação ao servidor. Verifica a tua rede e tenta outra vez.',
   'auth.login': 'Entrar',
   'auth.loginLead': 'A tua rotina de hoje está à tua espera.',
+  'auth.sessionEnded': 'A tua sessão terminou. Entra de novo para continuares onde estavas; o que registaste continua neste dispositivo.',
   'auth.loggingIn': 'A entrar…',
   'auth.email': 'Email',
   'auth.identifier': 'Email ou nome de utilizador',

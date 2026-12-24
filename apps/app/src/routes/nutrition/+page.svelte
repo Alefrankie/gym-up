@@ -158,8 +158,11 @@
     }
   }
 
+  let savingGoal = $state(false);
+
   async function saveGoal(event: SubmitEvent) {
     event.preventDefault();
+    if (savingGoal) return;
     error = null;
     const value = goalInput.trim() === '' ? null : Number(goalInput);
     const parsed = calorieGoalSchema.safeParse({ dailyCalorieGoal: value });
@@ -167,6 +170,7 @@
       error = t('nutrition.goalInvalid');
       return;
     }
+    savingGoal = true;
     try {
       await api('/nutrition/goal', { method: 'PUT', body: parsed.data, schema: calorieGoalSchema });
       editingGoal = false;
@@ -174,6 +178,8 @@
       await load();
     } catch (e) {
       error = describe(e, t('nutrition.goalSaveError'));
+    } finally {
+      savingGoal = false;
     }
   }
 
@@ -268,7 +274,7 @@
       {#if editingGoal}
         <form class="goal" onsubmit={saveGoal}>
           <label>{t('nutrition.dailyGoal')}<!-- svelte-ignore a11y_autofocus --><input inputmode="numeric" bind:value={goalInput} placeholder={t('nutrition.noGoalPlaceholder')} autofocus /></label>
-          <button type="submit">{t('common.save')}</button>
+          <button type="submit" aria-disabled={savingGoal} aria-busy={savingGoal} aria-label={savingGoal ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if savingGoal}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
         </form>
       {:else}
         <button type="button" class="goal-toggle ghost" onclick={() => (editingGoal = true)}>{goal ? t('nutrition.editGoal') : t('nutrition.setGoal')}</button>
