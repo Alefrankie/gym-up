@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withNamedDays } from '#lib/weekday-routine';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -116,8 +117,8 @@
     try {
       // The saved copy paints at once; the server copy replaces it, since saving sends the whole program.
       const show = (d: ProgramDetailDto) => {
-        detail = d;
-        const r = d.routines.find((x) => x.id === routineId);
+        detail = { ...d, routines: withNamedDays(d.routines) };
+        const r = detail.routines.find((x) => x.id === routineId);
         if (!r) return false;
         name = dayLabel(r.name);
         focus = focusLabel(r.focus);
