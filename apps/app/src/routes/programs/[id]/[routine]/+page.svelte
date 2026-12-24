@@ -1,6 +1,6 @@
 <script lang="ts">
   import { withNamedDays } from '#lib/weekday-routine';
-  import { dayLabel, focusLabel } from '#lib/plan-names';
+  import { dayLabel, focusLabel, renamedForDay } from '#lib/plan-names';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import TitleField from '#lib/components/TitleField.svelte';
@@ -293,7 +293,7 @@
       <input class="focus" maxlength="80" aria-label={t('routine.focus')} placeholder={t('routine.focusPlaceholder')} bind:value={focus} oninput={touch} />
       <div class="weekday">
         <span class="muted">{t('routine.weekday')}</span>
-        <WeekdayPicker bind:selected={weekday} multiple={true} label={t('routine.weekday')} onchange={touch} />
+        <WeekdayPicker bind:selected={weekday} multiple={true} label={t('routine.weekday')} onchange={() => { name = renamedForDay(name, weekday); touch(); }} />
       </div>
     {:else}
       <h1>{name}</h1>
@@ -475,7 +475,7 @@
   .weekday {
     display: grid;
     gap: 0.4rem;
-    margin-top: 0.75rem;
+    margin-block: 0.75rem 1.25rem;
     font-size: var(--t-sm);
   }
   .exercise-settings {

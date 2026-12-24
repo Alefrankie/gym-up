@@ -29,7 +29,7 @@
   import RestCountdown from '#lib/components/RestCountdown.svelte';
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
   import { equipment } from '#lib/labels';
-  import { toDisplay } from '#lib/offline/workout-view.svelte';
+  import { toDisplay, takeJustFinished } from '#lib/offline/workout-view.svelte';
   import { tn } from '#lib/i18n';
 
   const view = useWorkoutView();
@@ -257,17 +257,9 @@
   }
 
   // Celebrate once, right after finishing: not when an old workout is opened from History.
-  const celebrate = $derived.by(() => {
-    const snap = view.snap;
-    if (!view.isCompleted || !snap?.endedAt || Date.now() - Date.parse(String(snap.endedAt)) > 3 * 60_000) return false;
-    try {
-      const key = `gymup.celebrated.${snap.workoutId}`;
-      if (sessionStorage.getItem(key)) return false;
-      sessionStorage.setItem(key, '1');
-    } catch {
-      /* no storage: celebrating twice is harmless */
-    }
-    return true;
+  let celebrate = $state(false);
+  $effect(() => {
+    if (view.isCompleted && takeJustFinished(id)) celebrate = true;
   });
 
   // Asked inside the ⋯ sheet itself (OverflowMenu `confirm`), so no second dialog opens on top.

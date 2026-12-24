@@ -29,6 +29,15 @@ export function dropWeight(weight: number, u: 'kg' | 'lbs'): number {
   return Math.max(0, Math.round((weight * 0.75) / step) * step);
 }
 
+let justFinished: string | null = null;
+
+/** True once, right after this workout was finished here: its summary celebrates then and never when opened later. */
+export function takeJustFinished(id: string): boolean {
+  if (justFinished !== id) return false;
+  justFinished = null;
+  return true;
+}
+
 /**
  * State and actions of one workout, shared by the routine overview and the single-exercise screen. Both read the
  * local snapshot first (works with no signal) and every change is written locally, then queued for the server.
@@ -865,15 +874,18 @@ export class WorkoutView {
     }
     this.finishing = true;
     this.error = null;
+    if (!snap.editing) justFinished = this.#id;
     snap.status = 'completed';
     snap.editing = false;
-    if (durationSeconds) snap.endedAt = snap.startedAt + durationSeconds * 1000;
+    snap.endedAt = durationSeconds ? snap.startedAt + durationSeconds * 1000 : (snap.endedAt ?? Date.now());
     await saveSnapshot(snap);
     await sync.enqueue({ type: 'finish-workout', workoutId: this.#id, durationSeconds });
     await setActiveWorkoutId(null);
     restTimer.skip();
     coachSay('finish');
-    await goto('/history', { replaceState: true });
+    this.finishing = false;
+    // The summary is the reward: time, volume, records and sharing.
+    await goto(`/workout/${this.#id}`, { replaceState: true });
     return true;
   }
 }

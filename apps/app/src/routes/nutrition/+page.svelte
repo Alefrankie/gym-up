@@ -27,8 +27,12 @@
   import Icon from '#lib/components/Icon.svelte';
   import RecipeBrowser from '#lib/components/RecipeBrowser.svelte';
 
-  interface Draft extends MealAnalysisDto {
+  /** The numbers are null while their field is empty. */
+  interface Draft extends Record<'totalCalories' | 'totalProtein' | 'totalCarbs' | 'totalFat', number | null> {
     id: string;
+    foodItems: MealAnalysisDto['foodItems'];
+    /** What it was, for a meal written by hand; undefined when a photo already named its foods. */
+    name?: string;
     userEdited: boolean;
     image?: Blob;
   }
@@ -103,24 +107,26 @@
 
   function manual() {
     error = null;
-    draft = { id: crypto.randomUUID(), totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0, foodItems: [], userEdited: true };
+    draft = { id: crypto.randomUUID(), name: '', totalCalories: null, totalProtein: null, totalCarbs: null, totalFat: null, foodItems: [], userEdited: true };
   }
 
   const touched = () => {
     if (draft) draft.userEdited = true;
   };
 
-  async function save() {
-    if (!draft) return;
+  async function save(event: SubmitEvent) {
+    event.preventDefault();
+    if (!draft || busy) return;
     busy = true;
     error = null;
     try {
-      const { image, ...meal } = draft;
+      const { image, name, ...rest } = draft;
+      const meal = { ...rest, totalCalories: rest.totalCalories ?? 0, totalProtein: rest.totalProtein ?? 0, totalCarbs: rest.totalCarbs ?? 0, totalFat: rest.totalFat ?? 0 };
       const body = {
         ...meal,
         foodItems: meal.foodItems.length
           ? meal.foodItems
-          : [{ name: t('nutrition.meal'), calories: meal.totalCalories, protein: meal.totalProtein, carbs: meal.totalCarbs, fat: meal.totalFat }],
+          : [{ name: name?.trim() || t('nutrition.meal'), calories: meal.totalCalories, protein: meal.totalProtein, carbs: meal.totalCarbs, fat: meal.totalFat }],
         ...(image ? { imageBase64: await blobToBase64(image), mimeType: 'image/jpeg' } : {}),
       };
       await api('/nutrition/entries', { body, schema: nutritionEntrySchema, timeoutMs: 45_000 });
@@ -201,22 +207,25 @@
 
   <!-- Logging the meal comes first; the day's totals and the goal follow. -->
   {#if draft}
-    <section class="card">
-      <SectionHeader title={t('nutrition.review')} />
+    <form class="card meal" onsubmit={save}>
+      <SectionHeader title={t(draft.name === undefined ? 'nutrition.review' : 'nutrition.addMeal')} />
+      {#if draft.name !== undefined}
+        <label>{t('nutrition.what')}<input maxlength="120" placeholder={t('nutrition.whatPlaceholder')} bind:value={draft.name} /></label>
+      {/if}
       {#each draft.foodItems as item}
         <p class="muted">{item.name} · {Math.round(item.calories)} kcal</p>
       {/each}
       <div class="fields">
-        <label>{t('nutrition.calories')}<input type="number" min="0" bind:value={draft.totalCalories} oninput={touched} /></label>
-        <label>{t('nutrition.protein')}<input type="number" min="0" bind:value={draft.totalProtein} oninput={touched} /></label>
-        <label>{t('nutrition.carbs')}<input type="number" min="0" bind:value={draft.totalCarbs} oninput={touched} /></label>
-        <label>{t('nutrition.fat')}<input type="number" min="0" bind:value={draft.totalFat} oninput={touched} /></label>
+        <label>{t('nutrition.calories')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" required bind:value={draft.totalCalories} oninput={touched} /></label>
+        <label>{t('nutrition.protein')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={draft.totalProtein} oninput={touched} /></label>
+        <label>{t('nutrition.carbs')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={draft.totalCarbs} oninput={touched} /></label>
+        <label>{t('nutrition.fat')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={draft.totalFat} oninput={touched} /></label>
       </div>
       <div class="row">
         <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
-        <button type="button" class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined} onclick={save}><span class="busy-label">{t('common.save')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
+        <button type="submit" class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
       </div>
-    </section>
+    </form>
   {:else}
     <div class="row">
       <label class="cta" class:disabled={busy}>
@@ -364,11 +373,16 @@
   .goal label {
     flex: 1;
   }
+  .meal {
+    gap: 0.75rem;
+  }
+  .meal > :global(*) {
+    margin-block: 0;
+  }
   .fields {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.6rem;
-    margin: 0.75rem 0;
   }
   .row {
     display: flex;

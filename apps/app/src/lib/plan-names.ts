@@ -35,6 +35,13 @@ export function dayLabel(name: string): string {
   return key ? t(key) : name;
 }
 
+const WEEK: MessageKey[] = ['programs.weekday.sun', 'programs.weekday.mon', 'programs.weekday.tue', 'programs.weekday.wed', 'programs.weekday.thu', 'programs.weekday.fri', 'programs.weekday.sat'];
+
+/** A routine called just "Monday" takes the name of its new day when moved to a single other one (0 = Sunday). */
+export function renamedForDay(name: string, days: readonly number[]): string {
+  return days.length === 1 && DAYS[norm(name)] ? t(WEEK[days[0]!]!) : name;
+}
+
 /** A routine's focus; translated only when every part is a known muscle group, so it never mixes languages. */
 export function focusLabel(focus: string): string {
   const keys = focus.split('+').map((part) => PARTS[norm(part)]);
