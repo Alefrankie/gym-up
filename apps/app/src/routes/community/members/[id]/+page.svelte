@@ -12,6 +12,7 @@
   import { cachedGet } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import { day, today, volume } from '#lib/community';
+  import { supplementLabel } from '#lib/supplements';
   import { exerciseName } from '#lib/exercise-name';
   import AppNav from '#lib/components/AppNav.svelte';
   import Avatar from '#lib/components/Avatar.svelte';
@@ -134,7 +135,7 @@
       <SectionHeader title={t('community.supplements')} id="supp-title" />
       {#if profile.supplements.length}
         <ul class="chips">
-          {#each profile.supplements as s, i (i)}<li class="chip">{s}</li>{/each}
+          {#each profile.supplements as s, i (i)}<li class="chip">{supplementLabel(s)}</li>{/each}
         </ul>
       {:else}
         <p class="muted">{t('community.noSupplements')}</p>

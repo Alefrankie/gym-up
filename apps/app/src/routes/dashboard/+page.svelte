@@ -924,6 +924,9 @@
     background: var(--accent);
     color: var(--accent-ink);
     font-weight: 600;
+    padding: 0.5rem 1rem;
+    text-align: center;
+    line-height: 1.2;
   }
   .bento {
     display: grid;
