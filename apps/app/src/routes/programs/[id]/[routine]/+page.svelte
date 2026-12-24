@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
   import { withNamedDays } from '#lib/weekday-routine';
   import { dayLabel, dayNameToSave, focusLabel, programLabel, renamedForDay } from '#lib/plan-names';
@@ -104,6 +105,7 @@
   const fingerprint = () =>
     JSON.stringify({ name: name.trim(), focus: focus.trim(), weekdays: [...weekday].sort((a, b) => a - b), exercises: exercises.map((e) => [e.exerciseId, e.sets, e.restSeconds, e.notes]) });
   const dirty = $derived(!!baseline && fingerprint() !== baseline);
+  guardUnsaved(() => dirty);
   let saved = $state(false);
   // The exercise shown on its own screen (details + its sets).
   let open = $state<string | null>(null);

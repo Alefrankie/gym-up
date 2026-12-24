@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import { guardUnsaved } from '#lib/unsaved';
   import { t } from '#lib/i18n';
   import { EQUIPMENT, EXERCISE_STYLES, EXERCISE_TYPES, MUSCLE_GROUPS, type LibraryExerciseDto } from '@gym-up/contracts';
   import { EQUIPMENT_LABELS, MUSCLE_LABELS, STYLE_LABELS, TYPE_LABELS } from '#lib/labels';
@@ -52,19 +53,24 @@
     styles = styles.includes(s) ? styles.filter((x) => x !== s) : [...styles, s];
   }
 
+  const value = (): ExerciseFormValue => ({
+    name,
+    primaryMuscle,
+    secondaryMuscles: secondary.filter((m) => m !== primaryMuscle),
+    equipment,
+    exerciseType,
+    styles,
+    isUnilateral,
+    instructions: instructions || null,
+    videoUrl: videoUrl || null,
+  });
+  const untouched = JSON.stringify(value());
+  // While it saves, the screen leaves by itself.
+  guardUnsaved(() => !busy && JSON.stringify(value()) !== untouched);
+
   function submit(ev: SubmitEvent) {
     ev.preventDefault();
-    onsubmit({
-      name,
-      primaryMuscle,
-      secondaryMuscles: secondary.filter((m) => m !== primaryMuscle),
-      equipment,
-      exerciseType,
-      styles,
-      isUnilateral,
-      instructions: instructions || null,
-      videoUrl: videoUrl || null,
-    });
+    onsubmit(value());
   }
 </script>
 

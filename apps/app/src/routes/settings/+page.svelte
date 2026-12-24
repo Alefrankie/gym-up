@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { guardUnsaved } from '#lib/unsaved';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import ProgressBar from '#lib/components/ProgressBar.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
@@ -49,6 +50,7 @@
     bodyWeight = user.bodyWeightKg ? bodyToDisplay(user.bodyWeightKg, user.weightUnit) : null;
     coachTone = user.coachTone;
     addressForm = user.addressForm;
+    savedProfile = profile();
   });
 
   /** Coach settings save as soon as they change; gymrat asks first because it swears. */
@@ -85,6 +87,11 @@
     nudge.show(line.text, 4000);
     voiceSaid = await coachVoice.test(line.text, line.locale);
   }
+
+  // The profile card saves with its button; everything else here saves as it changes.
+  const profile = () => JSON.stringify([displayName, weightUnit, routineType, bodyWeight || null]);
+  let savedProfile = $state<string | null>(null);
+  guardUnsaved(() => savedProfile !== null && profile() !== savedProfile);
 
   function setVoice(on: boolean) {
     coachVoice.set(on);
@@ -125,6 +132,7 @@
     try {
       const user = await api('/auth/me', { method: 'PATCH', body, schema: userSchema });
       await session.set(user);
+      savedProfile = profile();
       message = t('settings.savedMessage');
     } catch (e) {
       error =

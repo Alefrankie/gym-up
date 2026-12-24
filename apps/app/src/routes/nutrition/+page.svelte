@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
@@ -54,6 +55,9 @@
     tab = next;
     void goto(next === 'recipes' ? '/nutrition?tab=recetas' : '/nutrition', { replaceState: true });
   }
+
+  // A photo already analysed, or a meal with something written in it.
+  guardUnsaved(() => !!draft && (draft.name === undefined || !!draft.name.trim() || draft.totalCalories !== null));
 
   function describe(e: unknown, fallback: string): string {
     if (e instanceof NetworkError) return t('nutrition.needsConnection');

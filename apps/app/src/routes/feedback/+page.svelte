@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
   import Select from '#lib/components/Select.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -20,6 +21,8 @@
   let error = $state('');
   let loadError = $state('');
   let notice = $state('');
+
+  guardUnsaved(() => !!(title.trim() || description.trim()));
 
   async function refresh() {
     loadError = '';

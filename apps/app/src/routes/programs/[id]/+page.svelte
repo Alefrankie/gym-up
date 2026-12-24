@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
   import { withNamedDays } from '#lib/weekday-routine';
   import { dayLabel, focusLabel, programAbout, programLabel, programNameToSave } from '#lib/plan-names';
@@ -49,6 +50,7 @@
   let baseline = $state('');
   const fingerprint = () => JSON.stringify([name.trim(), routines.map((r) => r.id)]);
   const dirty = $derived(!!baseline && fingerprint() !== baseline);
+  const leaveAnyway = guardUnsaved(() => dirty);
 
   function show(d: ProgramDetailDto) {
     program = d;
@@ -159,6 +161,7 @@
     await act(async () => {
       await api(`/programs/${id}`, { method: 'DELETE' });
       await invalidateCache(['/programs', '/workouts/today']);
+      leaveAnyway();
       await goto('/programs');
     }, t('programs.archiveError'));
   }
