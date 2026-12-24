@@ -70,7 +70,7 @@
     <!-- The way out is there from the start: a slow or failed load must not hold anyone on an empty screen. -->
     <BackLink href="/dashboard" label={t('nav.home')} />
   {/if}
-  {#if view.error}<LoadError message={view.error} retry={!view.snap} />{/if}
+  {#if view.error}<LoadError message={view.error} retry={!view.snap && view.error !== t('api.workoutGone')} />{/if}
   {#if !view.snap && !view.error}<Skeleton rows={6} />{/if}
   {#if view.snap}{@render children()}{/if}
 </main>

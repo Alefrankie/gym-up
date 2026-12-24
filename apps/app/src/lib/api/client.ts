@@ -1,9 +1,9 @@
 import type { z } from 'zod';
 import { apiErrorSchema } from '@gym-up/contracts';
 import { timeZone } from '#lib/dates';
-import { t } from '#lib/i18n';
 import { API_URL } from './config';
 import { ApiRequestError, NetworkError } from './errors';
+import { apiMessage } from './messages';
 import { rejectToken, tokenStore } from './token';
 
 export { ApiRequestError, NetworkError } from './errors';
@@ -55,10 +55,7 @@ export async function api<T = void>(path: string, options: RequestOptions<T> = {
     }
     // A wrong password is also a 401, but it says nothing about the stored session.
     if (res.status === 401 && code !== 'InvalidCredentialsError') rejectToken(token);
-    // The server's own words for a crash are English and technical ("Internal Server Error").
-    if (res.status >= 500) message = t('auth.error.server');
-    if (res.status === 429) message = t('auth.error.tooMany');
-    throw new ApiRequestError(res.status, message, code, field);
+    throw new ApiRequestError(res.status, apiMessage(res.status, message, code), code, field);
   }
 
   if (res.status === 204 || !options.schema) return undefined as T;
