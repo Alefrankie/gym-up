@@ -71,10 +71,15 @@ export type LibraryExerciseDto =z.infer<typeof libraryExerciseDtoSchema>;
 export const libraryExerciseListResponseSchema = z.object({ items: z.array(libraryExerciseDtoSchema) });
 export type LibraryExerciseListResponse = z.infer<typeof libraryExerciseListResponseSchema>;
 
+export const MAX_SECONDARY_MUSCLES = 5;
+
+/** Other members open these links: only web addresses, never `javascript:` or the like. */
+export const isWebUrl = (url: string | null | undefined): url is string => /^https?:\/\//i.test(url ?? '');
+
 const exerciseFields = {
   name: z.string().trim().min(2).max(60),
   primaryMuscle: muscleGroupSchema,
-  secondaryMuscles: z.array(muscleGroupSchema).max(5).default([]),
+  secondaryMuscles: z.array(muscleGroupSchema).max(MAX_SECONDARY_MUSCLES).default([]),
   equipment: equipmentSchema,
   exerciseType: exerciseTypeSchema.default('weight_reps'),
   /** Opt-in: a custom exercise joins a collection only when its owner says so. */
@@ -82,7 +87,7 @@ const exerciseFields = {
   /** Worked one side at a time: its sets log reps per side (DR-0040). */
   isUnilateral: z.boolean().default(false),
   instructions: z.string().trim().max(2000).nullish(),
-  videoUrl: z.string().trim().url().max(300).nullish(),
+  videoUrl: z.string().trim().url().max(300).refine(isWebUrl).nullish(),
 };
 
 /** POST /exercises: custom exercise. Idempotent by the client `id` (ADR-025). */

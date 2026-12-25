@@ -17,7 +17,7 @@
 <script lang="ts">
   import { guardUnsaved } from '#lib/unsaved';
   import { t } from '#lib/i18n';
-  import { EQUIPMENT, EXERCISE_STYLES, EXERCISE_TYPES, MUSCLE_GROUPS, type LibraryExerciseDto } from '@gym-up/contracts';
+  import { EQUIPMENT, EXERCISE_STYLES, EXERCISE_TYPES, isWebUrl, MAX_SECONDARY_MUSCLES, MUSCLE_GROUPS, type LibraryExerciseDto } from '@gym-up/contracts';
   import { EQUIPMENT_LABELS, MUSCLE_LABELS, STYLE_LABELS, TYPE_LABELS } from '#lib/labels';
 
   let {
@@ -53,10 +53,26 @@
     styles = styles.includes(s) ? styles.filter((x) => x !== s) : [...styles, s];
   }
 
+  const others = $derived(secondary.filter((m) => m !== primaryMuscle));
+
+  /** "youtube.com/…" as people paste it: the address bar's https:// is implied. */
+  function completeUrl() {
+    const url = videoUrl.trim();
+    videoUrl = !url || /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+  }
+
+  /** Two spaces are not a name, and only web links are shared. */
+  function validate(form: HTMLFormElement): boolean {
+    const box = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    box('name').setCustomValidity(name.trim().length < 2 ? t('exercise.nameShort') : '');
+    box('video').setCustomValidity(videoUrl && !isWebUrl(videoUrl) ? t('exercise.videoInvalid') : '');
+    return form.reportValidity();
+  }
+
   const value = (): ExerciseFormValue => ({
     name,
     primaryMuscle,
-    secondaryMuscles: secondary.filter((m) => m !== primaryMuscle),
+    secondaryMuscles: others,
     equipment,
     exerciseType,
     styles,
@@ -70,21 +86,23 @@
 
   function submit(ev: SubmitEvent) {
     ev.preventDefault();
-    onsubmit(value());
+    completeUrl();
+    if (validate(ev.currentTarget as HTMLFormElement)) onsubmit(value());
   }
 </script>
 
-<form onsubmit={submit}>
-  <label>{t('programs.name')} <input required minlength="2" maxlength="60" bind:value={name} /></label>
+<!-- Checked on submit, in the app's language: the browser's own check would stop a link pasted without https://. -->
+<form novalidate onsubmit={submit}>
+  <label>{t('programs.name')} <input name="name" required maxlength="60" bind:value={name} oninput={(e) => e.currentTarget.setCustomValidity('')} /></label>
   <label>
     {t('exercise.primaryMuscle')}
     <Select bind:value={primaryMuscle} options={MUSCLE_GROUPS.map((m) => ({ value: m, label: MUSCLE_LABELS[m] }))} />
   </label>
   <fieldset>
-    <legend class="muted">{t('exercise.secondaryMuscles')}</legend>
+    <legend class="muted">{t('exercise.secondaryMuscles', { n: MAX_SECONDARY_MUSCLES })}</legend>
     <div class="chips">
       {#each MUSCLE_GROUPS.filter((m) => m !== primaryMuscle) as m}
-        <button type="button" class="chip" class:on={secondary.includes(m)} aria-pressed={secondary.includes(m)} onclick={() => toggleSecondary(m)}>
+        <button type="button" class="chip" class:on={secondary.includes(m)} aria-pressed={secondary.includes(m)} disabled={others.length >= MAX_SECONDARY_MUSCLES && !secondary.includes(m)} onclick={() => toggleSecondary(m)}>
           {MUSCLE_LABELS[m]}
         </button>
       {/each}
@@ -117,7 +135,7 @@
     </div>
   </fieldset>
   <label>{t('exercise.instructions')} <textarea rows="4" maxlength="2000" bind:value={instructions}></textarea></label>
-  <label>{t('exercise.videoUrl')} <input type="url" maxlength="300" bind:value={videoUrl} /></label>
+  <label>{t('exercise.videoUrl')} <input name="video" type="text" inputmode="url" autocapitalize="none" maxlength="300" bind:value={videoUrl} onchange={completeUrl} oninput={(e) => e.currentTarget.setCustomValidity('')} /></label>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <button class="primary" disabled={busy}>{submitLabel}</button>
 </form>

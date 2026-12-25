@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { libraryExerciseDtoSchema, type LibraryExerciseDto } from '@gym-up/contracts';
+  import { isWebUrl, libraryExerciseDtoSchema, type LibraryExerciseDto } from '@gym-up/contracts';
   import { cachedGet } from '#lib/offline/cache';
   import { t } from '#lib/i18n';
   import { equipment, muscle } from '#lib/labels';
@@ -60,7 +60,7 @@
     {#if tip}
       <div class="tip"><b>{t('exercise.tip')}</b><span>{tip}</span></div>
     {/if}
-    {#if exercise.videoUrl}
+    {#if isWebUrl(exercise.videoUrl)}
       <a class="video" href={exercise.videoUrl} target="_blank" rel="noopener noreferrer">▶ {t('exercise.watchVideo')}</a>
     {/if}
   {:else if failed}
