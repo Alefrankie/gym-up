@@ -8,7 +8,8 @@
   import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
   import { startPhotoQueue } from '#lib/offline/photo-queue';
   import { sync } from '#lib/offline/sync.svelte';
-  import { htmlLang, i18n, t, tn } from '#lib/i18n';
+  import { htmlLang, i18n, t } from '#lib/i18n';
+  import { waitingText } from '#lib/sync-text';
   import { rememberPlace, returnToPlace } from '#lib/keep-place';
   import { nudge } from '#lib/nudge.svelte';
   import { appUpdates } from '#lib/updates.svelte';
@@ -20,23 +21,21 @@
   let { children } = $props();
 
   // A change that reaches the server within a few seconds is nothing to report: only offline or stuck sends show.
-  let syncStuck = $state(false);
   $effect(() => {
     if (sync.pending === 0) {
-      syncStuck = false;
+      sync.stuck = false;
       return;
     }
-    const timer = setTimeout(() => (syncStuck = true), 5000);
+    const timer = setTimeout(() => (sync.stuck = true), 5000);
     return () => clearTimeout(timer);
   });
-  const showSync = $derived((sync.pending > 0 && (sync.offline || sync.serverDown || syncStuck)) || sync.failed.length > 0);
-  // During a workout the notice says it once and leaves: it would cover the exercise's name for the whole session.
-  const inWorkout = $derived(page.route.id?.startsWith('/workout/') ?? false);
+  const showSync = $derived(sync.waiting || sync.failed.length > 0);
+  // The notice says it once and leaves: it covers the way back, the title and its buttons. What waits stays told by
+  // the dot on "More" and the card in there.
   let syncSeen = $state(false);
   $effect(() => {
     if (sync.pending === 0) syncSeen = false;
   });
-  const pendingStatus = $derived(sync.offline ? t('sync.offline') : sync.serverDown ? t('sync.serverDown') : sync.syncing ? t('sync.syncing') : t('sync.pending'));
 
   // Screen changes cross-fade with a slight slide (reversed when going back). Only a change of route animates:
   // a query or hash change on the same screen updates in place. Skipped when the API is missing or motion is reduced.
@@ -135,15 +134,15 @@
 
 {#if showSync}
   <div class="sync-dock">
-    {#if sync.pending > 0 && (sync.offline || sync.serverDown || syncStuck) && !(inWorkout && syncSeen)}
+    {#if sync.waiting && !syncSeen && page.route.id !== '/more'}
       <FloatingNotice
-        ms={inWorkout ? 6000 : undefined}
-        autoDismiss={inWorkout}
-        ondismiss={inWorkout ? () => (syncSeen = true) : undefined}
+        ms={6000}
+        autoDismiss
+        ondismiss={() => (syncSeen = true)}
         placement="stacked"
         icon="cloud"
         tone="ember"
-        message="{pendingStatus}: {tn('sync.changesToSend', sync.pending)}"
+        message={waitingText() ?? ''}
         actions={sync.syncing ? [] : [{ label: t('sync.retry'), onclick: () => sync.kick(true) }]}
       />
     {/if}

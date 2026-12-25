@@ -18,10 +18,17 @@ class SyncState {
   offline = $state(false);
   /** True after the server was reached but could not take the change; it will be sent again. */
   serverDown = $state(false);
+  /** True when changes have waited for longer than a normal send takes. */
+  stuck = $state(false);
 
   readonly outbox = new Outbox(sendCommand);
   private started = false;
   private remapListeners = new Set<(remap: Remap) => void>();
+
+  /** Changes on this device that the server does not have, and that will not get there at once. */
+  get waiting(): boolean {
+    return this.pending > 0 && (this.offline || this.serverDown || this.stuck);
+  }
 
   start(): void {
     if (this.started || typeof window === 'undefined') return;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, type MessageKey } from '#lib/i18n';
   import { page } from '$app/state';
+  import { waitingText } from '#lib/sync-text';
   import Icon, { type IconName } from './Icon.svelte';
 
   const links: Array<{ href: string; label: MessageKey; icon: IconName; match: string[] }> = [
@@ -16,8 +17,10 @@
 <nav aria-label={t('nav.main')}>
   {#each links as link}
     {@const active = link.match.some((m) => page.url.pathname.startsWith(m))}
-    <a href={link.href} class:active aria-current={active ? 'page' : undefined} aria-label={t(link.label)} title={t(link.label)}>
+    {@const waiting = link.href === '/more' && page.route.id !== '/more' ? waitingText() : null}
+    <a href={link.href} class:active aria-current={active ? 'page' : undefined} aria-label={waiting ? `${t(link.label)}. ${waiting}` : t(link.label)} title={t(link.label)}>
       <Icon name={link.icon} size={24} />
+      {#if waiting}<span class="dot"></span>{/if}
     </a>
   {/each}
 </nav>
@@ -56,7 +59,21 @@
       padding: 0.5rem 0;
     }
   }
+  /* Changes still on this phone: "More" says how many. */
+  .dot {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ember);
+  }
+  a.active .dot {
+    background: var(--accent-ink);
+  }
   a {
+    position: relative;
     display: grid;
     place-items: center;
     width: 56px;

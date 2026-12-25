@@ -6,6 +6,8 @@
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import { sync } from '#lib/offline/sync.svelte';
+  import { waitingText } from '#lib/sync-text';
   import { appUpdates } from '#lib/updates.svelte';
   import { studioApi } from '#lib/coach/studio-api';
   import type { ComponentProps } from 'svelte';
@@ -100,6 +102,13 @@
 <main>
   <h1>{t('nav.more')}</h1>
   <ProfileMenu />
+  {#if sync.waiting}
+    <section class="card waiting" aria-label={waitingText()}>
+      <span class="ico ember"><Icon name="cloud" size={18} /></span>
+      <p role="status"><strong>{waitingText()}</strong><span class="muted hint">{t('sync.keptHere')}</span></p>
+      <button type="button" aria-busy={sync.syncing} aria-label={sync.syncing ? t('sync.syncing') : undefined} onclick={() => sync.kick(true)}><span class="busy-label">{t('sync.retry')}</span>{#if sync.syncing}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
+    </section>
+  {/if}
   {#each groups as g (g.title)}
     <section class="group" aria-labelledby={`grp-${g.title}`}>
       <SectionHeader title={t(g.title)} id={`grp-${g.title}`} />
@@ -202,6 +211,29 @@
   }
   .hint {
     font-size: var(--t-sm);
+  }
+  .waiting {
+    display: flex;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .waiting p {
+    flex: 1 1 10rem;
+    display: grid;
+    gap: 0.1rem;
+    margin: 0;
+  }
+  .waiting button {
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    font-size: var(--t-sm);
+  }
+  .ico.ember {
+    background: var(--surface-hi);
+    color: var(--ember);
   }
   .share-card {
     display: grid;

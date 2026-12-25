@@ -510,6 +510,7 @@ export const pt: Record<keyof typeof es, string> = {
   'sync.changesToSend.one': '{n} alteração por enviar',
   'sync.changesToSend.other': '{n} alterações por enviar',
   'sync.retry': 'Tentar novamente',
+  'sync.keptHere': 'Guardado neste telemóvel. O envio é automático quando a ligação voltar.',
   'sync.failed': 'Não foi possível guardar uma alteração ({error}).',
   'sync.discard': 'Descartar',
 

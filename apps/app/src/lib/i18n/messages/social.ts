@@ -509,6 +509,7 @@ export const es = {
   'sync.changesToSend.one': '{n} cambio por enviar',
   'sync.changesToSend.other': '{n} cambios por enviar',
   'sync.retry': 'Reintentar',
+  'sync.keptHere': 'Guardado en este teléfono. Se envía solo al volver la conexión.',
   'sync.failed': 'No se pudo guardar un cambio ({error}).',
   'sync.discard': 'Descartar',
 
@@ -1025,6 +1026,7 @@ export const en: Record<keyof typeof es, string> = {
   'sync.changesToSend.one': '{n} change to send',
   'sync.changesToSend.other': '{n} changes to send',
   'sync.retry': 'Retry',
+  'sync.keptHere': 'Saved on this phone. Sent on its own when the connection is back.',
   'sync.failed': "Couldn't save a change ({error}).",
   'sync.discard': 'Discard',
 
