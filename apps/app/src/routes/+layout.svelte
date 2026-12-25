@@ -10,7 +10,7 @@
   import { sync } from '#lib/offline/sync.svelte';
   import { htmlLang, i18n, t } from '#lib/i18n';
   import { waitingText } from '#lib/sync-text';
-  import { rememberPlace, returnToPlace } from '#lib/keep-place';
+  import { rememberPlace, returnToPlace, stayInPlace } from '#lib/keep-place';
   import { nudge } from '#lib/nudge.svelte';
   import { appUpdates } from '#lib/updates.svelte';
   import FloatingNotice from '#lib/components/FloatingNotice.svelte';
@@ -57,15 +57,24 @@
   beforeNavigate(rememberPlace);
   afterNavigate(returnToPlace);
 
-  // The phone keeps the app open overnight: on the next day, the screen that says what today is starts over.
+  // The phone keeps the app open for days: on the next one, or back after a while, the screen asks for its data again.
   let builtOn = localDay();
+  let leftAt = 0;
   afterNavigate((nav) => {
     if (nav.from?.route.id !== nav.to?.route.id) builtOn = localDay();
   });
   function startNewDay() {
-    if (!isStale({ route: page.route.id, builtOn, visible: document.visibilityState === 'visible', busy: isBusy() })) return;
+    if (!isStale({ route: page.route.id, builtOn, visible: document.visibilityState === 'visible', busy: isBusy(), awayMs: leftAt && Date.now() - leftAt })) return;
     builtOn = localDay();
+    stayInPlace();
     reloadScreen();
+  }
+  function onVisibility() {
+    if (document.visibilityState === 'hidden') leftAt = Date.now();
+    else {
+      startNewDay();
+      leftAt = 0;
+    }
   }
   $effect(() => {
     const timer = setInterval(startNewDay, 60_000);
@@ -113,7 +122,7 @@
 
 </script>
 
-<svelte:document onvisibilitychange={startNewDay} />
+<svelte:document onvisibilitychange={onVisibility} />
 
 <!-- Immediate feedback for any screen change: a thin accent bar while the next screen loads. -->
 {#if navigating.to}<div class="nav-progress" role="progressbar" aria-label={t('common.loading')} aria-busy="true"></div>{/if}

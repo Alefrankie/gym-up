@@ -37,7 +37,15 @@ const INPUTS = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
 /** Going back returns to that place while the list fills in; the first touch, wheel or key hands control over. */
 export function returnToPlace(nav: AfterNavigate): void {
   const place = nav.type === 'popstate' && nav.to ? places.get(nav.to.url.href) : undefined;
-  if (!place || (!place.y && !place.link)) return;
+  if (place) hold(place);
+}
+
+/** The same screen is about to be built again: stays where it is while it fills in. */
+export const stayInPlace = (): void => hold({ y: scrollY });
+
+function hold(place: Place): void {
+  stop();
+  if (!place.y && !place.link) return;
   let raf = 0;
   let steady = 0;
   const until = performance.now() + GIVE_UP_MS;
