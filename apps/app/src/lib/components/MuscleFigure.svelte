@@ -171,7 +171,8 @@
         <path d={r.d} class="glow" filter={`url(#${uid}-glow)`} />
         {#if r.mirror}<path d={r.d} class="glow" filter={`url(#${uid}-glow)`} transform="translate(100 0) scale(-1 1)" />{/if}
       {/each}
-      {#each REGIONS.filter((r) => r.view === v) as r}
+      <!-- Untrained muscles are left out: one smooth silhouette, and a list of figures stays light. -->
+      {#each REGIONS.filter((r) => r.view === v && tone(r.muscle) !== 'n') as r}
         <path d={r.d} class={`m ${tone(r.muscle)}`} fill={tone(r.muscle) === 'p' ? `url(#${uid}-hot)` : undefined} />
         {#if r.mirror}
           <path d={r.d} class={`m ${tone(r.muscle)}`} fill={tone(r.muscle) === 'p' ? `url(#${uid}-hot)` : undefined} transform="translate(100 0) scale(-1 1)" />
@@ -190,11 +191,6 @@
   }
   .m {
     stroke-linejoin: round;
-  }
-  /* Untrained muscles are not drawn: one smooth silhouette, like the design. */
-  .m.n {
-    fill: none;
-    stroke: none;
   }
   .m.s {
     fill: var(--done-edge);
