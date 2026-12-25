@@ -96,12 +96,21 @@
     text-align: center;
     text-wrap: balance;
   }
+  /* Date, bar and figure are columns of the whole list: bars of the same length mean the same weight. */
   .sess {
     display: grid;
+    grid-template-columns: auto minmax(1rem, 1fr) auto;
+    column-gap: 0.6rem;
+  }
+  .se,
+  .se-h {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 4.5rem minmax(1rem, 1fr) auto;
+    grid-template-columns: subgrid;
   }
   .se {
-    display: grid;
-    gap: 0.5rem;
+    row-gap: 0.5rem;
     padding: 0.6rem 0;
     border-top: 1px solid var(--line);
   }
@@ -110,21 +119,16 @@
     padding-top: 0.25rem;
   }
   .se-h {
-    /* The figure goes under the date only when large text leaves no room beside it. */
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.6rem;
+    row-gap: 0.25rem;
     font-size: var(--t-sm);
   }
   .se-h small {
-    flex: none;
-    width: 4.5rem;
+    min-width: 4.5rem;
     color: var(--muted);
     font-size: var(--t-xs);
   }
   .se-bar {
-    flex: 1 1 1rem;
     height: 6px;
     border-radius: 3px;
     background: var(--surface-hi);
@@ -140,12 +144,12 @@
     background: var(--accent);
   }
   .se-h b {
-    flex: none;
-    margin-left: auto;
+    text-align: end;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .se-sets {
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
@@ -163,7 +167,17 @@
     color: var(--text);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ember) 45%, transparent);
   }
+  /* Large text leaves no room for three columns: the figure goes under the bar, in every row alike. */
+  @container (max-width: 14em) {
+    .sess {
+      grid-template-columns: auto minmax(1rem, 1fr);
+    }
+    .se-h b {
+      grid-column: 1 / -1;
+    }
+  }
   .last {
+    container-type: inline-size;
     display: block;
     color: inherit;
     text-decoration: none;

@@ -118,7 +118,7 @@
     {/if}
     <!-- In the feed the card sits right under the page title; on a profile, under a section. -->
     <h3 aria-level={showAuthor ? 2 : 3}>{dayLabel(w.dayName)}</h3>
-    {#if w.routineName}<p class="routine">{programLabel(w.routineName)}</p>{/if}
+    {#if w.routineName && programLabel(w.routineName) !== dayLabel(w.dayName)}<p class="routine">{programLabel(w.routineName)}</p>{/if}
   </header>
 
   {#if w.hasPhoto && !photoFailed}
