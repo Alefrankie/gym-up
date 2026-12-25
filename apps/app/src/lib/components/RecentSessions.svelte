@@ -100,17 +100,21 @@
     padding-top: 0.25rem;
   }
   .se-h {
-    display: grid;
-    grid-template-columns: 4.5rem 1fr auto;
+    /* The figure goes under the date only when large text leaves no room beside it. */
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.25rem 0.6rem;
     font-size: var(--t-sm);
   }
   .se-h small {
+    flex: none;
+    width: 4.5rem;
     color: var(--muted);
     font-size: var(--t-xs);
   }
   .se-bar {
+    flex: 1 1 1rem;
     height: 6px;
     border-radius: 3px;
     background: var(--surface-hi);
@@ -126,6 +130,8 @@
     background: var(--accent);
   }
   .se-h b {
+    flex: none;
+    margin-left: auto;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -133,7 +139,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
-    padding-left: 5.1rem;
+    padding-left: min(5.1rem, 32vw);
   }
   .se-c {
     padding: 0.2rem 0.6rem;
@@ -159,6 +165,8 @@
   }
   .last header {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
     justify-content: space-between;
     align-items: baseline;
     margin-bottom: 0.5rem;

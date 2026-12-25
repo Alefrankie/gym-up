@@ -569,10 +569,10 @@
     gap: 0.5rem;
   }
   .row3 {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
   }
   .row4 {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr));
   }
   .ing {
     display: grid;

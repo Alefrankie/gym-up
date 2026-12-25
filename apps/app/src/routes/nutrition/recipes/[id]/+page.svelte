@@ -507,7 +507,7 @@
   }
   .macros {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr));
     gap: 0.25rem;
     text-align: center;
     padding: 0.75rem 0.5rem;
@@ -718,7 +718,7 @@
   }
   .sheet-macros {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr));
     gap: 0.25rem;
     margin-bottom: 1rem;
     padding: 0.75rem 0.5rem;

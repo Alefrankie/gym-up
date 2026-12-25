@@ -459,6 +459,7 @@ button.icon {
   padding: 0;
   margin: 0.5rem 0 1rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -483,12 +484,13 @@ button.icon {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  /* Capped so very large text keeps the width for words, not for gaps. */
+  gap: min(0.7rem, 3.2vw);
   color: var(--text);
   text-decoration: none;
   background: none;
   box-shadow: none;
-  padding: 0.7rem 0.9rem;
+  padding: 0.7rem min(0.9rem, 4vw);
   border-radius: 0;
   min-height: 56px;
   transition: background-color 160ms var(--ease);
@@ -502,6 +504,7 @@ button.icon {
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.1rem;
 }
 
@@ -519,6 +522,7 @@ button.icon {
 }
 
 .list .muted {
+  overflow-wrap: anywhere;
   font-size: var(--t-sm);
 }
 
