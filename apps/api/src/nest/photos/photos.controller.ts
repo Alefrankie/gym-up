@@ -21,6 +21,7 @@ import {
   RemovePhotoUseCase,
   StorePhotoUseCase,
   formatOfKey,
+  takenDate,
 } from '@/lib/contexts/private-photos/application/photos.use-cases';
 import { ContentTypes } from '@/lib/contexts/private-photos/domain/private-photos.types';
 import type { PhotoStorage } from '@/lib/contexts/private-photos/domain/photo-storage';
@@ -72,6 +73,7 @@ export class PhotosController {
     @Param('id', new ZodValidationPipe(idSchema)) id: string,
     @Headers('content-type') contentType: string | undefined,
     @Query('caption') caption: string | undefined,
+    @Query('takenAt') takenAt: string | undefined,
     @Body() body: unknown,
     @Res() res: ResponseLike,
   ): Promise<void> {
@@ -83,6 +85,7 @@ export class PhotosController {
       bytes,
       contentType: (contentType ?? '').split(';')[0]!.trim().toLowerCase(),
       caption,
+      photoDate: takenDate(Number(takenAt)),
     });
     const dto: PhotoDto = {
       id: photo.id,

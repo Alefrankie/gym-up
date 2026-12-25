@@ -108,6 +108,14 @@ describe('photos', () => {
     expect((await call(base, 'GET', '/photos', { token: owner.token })).json).toBeDefined();
   });
 
+  it('keeps the day the photo was taken, and uses today when the phone sends nonsense', async () => {
+    const s = await register(base, 'photo-date@example.com');
+    const taken = Date.UTC(2026, 0, 5, 9);
+    const dateOf = async (query: string) => Date.parse(photoSchema.parse(await (await upload(s.token, crypto.randomUUID(), JPEG, 'image/jpeg', query)).json()).photoDate);
+    expect(await dateOf(`?takenAt=${taken}`)).toBe(taken);
+    for (const bad of ['', '?takenAt=0', '?takenAt=x', `?takenAt=${Date.now() + 9e8}`]) expect(Math.abs((await dateOf(bad)) - Date.now())).toBeLessThan(60_000);
+  });
+
   it('is idempotent by client id: replaying an upload stores one object', async () => {
     const s = await register(base, 'photo-replay@example.com');
     const id = crypto.randomUUID();

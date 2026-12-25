@@ -70,6 +70,14 @@ export function formatOfKey(storagePath: string): PhotoFormat {
   return ext in ContentTypes ? ext : 'jpg';
 }
 
+/**
+ * The day a photo was taken, as the phone reports it. Uploading an old photo must not date it today. Phones can send
+ * nonsense (no date, a clock in the future), and a wrong date is no reason to refuse the photo: then it is now.
+ */
+export function takenDate(ms: number, now = new Date()): Date {
+  return ms >= Date.UTC(2000, 0, 1) && ms <= now.getTime() ? new Date(ms) : now;
+}
+
 export interface StorePhotoInput {
   userId: string;
   /** Client-generated id. */

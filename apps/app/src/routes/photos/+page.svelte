@@ -15,14 +15,16 @@
   import FirstStep from '#lib/components/FirstStep.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Overlay from '#lib/components/Overlay.svelte';
+  import PhotoCompare from '#lib/components/PhotoCompare.svelte';
 
   let photos = $state<PhotoDto[] | null>(null);
   let urls = $state<Record<string, string>>({});
   let error = $state<string | null>(null);
   let busy = $state(false);
   /** Taken but not on the server yet. The id stays with the photo, so sending it again never stores it twice. */
-  let waiting = $state.raw<{ id: string; blob: Blob }[]>([]);
+  let waiting = $state.raw<{ id: string; blob: Blob; takenAt: number }[]>([]);
   let viewing = $state<PhotoDto | null>(null);
+  let comparing = $state(false);
 
   function describe(e: unknown, fallback: string): string {
     if (e instanceof NetworkError) return t('photos.needsConnection');
@@ -79,7 +81,7 @@
     busy = true;
     error = null;
     try {
-      waiting = [...waiting, { id: crypto.randomUUID(), blob: await compressImage(file) }];
+      waiting = [...waiting, { id: crypto.randomUUID(), blob: await compressImage(file), takenAt: file.lastModified }];
     } catch {
       error = t('photos.uploadError');
     }
@@ -98,7 +100,7 @@
     try {
       for (let next = waiting[0]; next; next = waiting[0]) {
         try {
-          await uploadBlob(`/photos/${next.id}`, next.blob);
+          await uploadBlob(`/photos/${next.id}?takenAt=${next.takenAt}`, next.blob);
           sent = true;
         } catch (e) {
           if (worthRetrying(e)) break;
@@ -161,6 +163,9 @@
   {:else if photos && photos.length === 0}
     <FirstStep icon="camera" title={t('photos.empty')} text={t('photos.emptyText')} />
   {:else if photos}
+    {#if photos.length > 1}
+      <button type="button" class="compare" onclick={() => (comparing = true)}><Icon name="swap" size={18} /> {t('photos.compare')}</button>
+    {/if}
     <div class="grid">
       {#each photos as p (p.id)}
         <button type="button" class="thumb" onclick={() => (viewing = p)} aria-label={t('photos.photoOf', { date: fmt(p.photoDate) })}>
@@ -169,6 +174,10 @@
         </button>
       {/each}
     </div>
+  {/if}
+
+  {#if comparing && photos && photos.length > 1}
+    <PhotoCompare {photos} {urls} date={fmt} onclose={() => (comparing = false)} />
   {/if}
 
   {#if viewing}
@@ -196,6 +205,10 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0.75rem 0 1.25rem;
+  }
+  .compare {
+    width: 100%;
+    margin-bottom: 0.75rem;
   }
   .actions > * {
     flex: 1 1 7rem;
