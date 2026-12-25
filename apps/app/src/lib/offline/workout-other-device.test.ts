@@ -52,6 +52,7 @@ const listed = () => view.snap!.exercises.map((e) => [e.exerciseId, view.setNumb
 it('a workout started yesterday on another device keeps its plan, and what was added to it', async () => {
   await view.init(() => {});
   expect(listed()).toEqual([['press', 3], ['row', 3], ['curl', 1]]);
+  expect(view.snap!.exercises.at(-1)).toMatchObject({ targetSets: 1, targetReps: 8 });
   expect(view.row('press', 1)).toMatchObject({ completed: true, reps: 8 });
   expect(view.row('row', 1)?.completed).toBe(false);
 });
@@ -90,4 +91,5 @@ it('an exercise added on the other device appears here; one removed here stays o
   view = new WorkoutView(id);
   await view.init(() => {});
   await vi.waitFor(() => expect(listed()).toEqual([['press', 3], ['row', 3], ['dips', 2]]));
+  expect(view.snap!.exercises.at(-1)!.targetSets).toBe(2);
 });

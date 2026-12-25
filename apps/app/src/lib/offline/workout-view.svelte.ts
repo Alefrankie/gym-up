@@ -23,16 +23,16 @@ const UNNAMED = 'Entrenamiento';
 const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
   e.repsRight != null && e.repsRight !== e.reps ? e.repsRight : null;
 
-/** An exercise known only by the sets the server has of it. */
-const outsidePlan = (e: WorkoutDetailDto['entries'][number], exerciseOrder: number): RoutineExerciseDto => ({
+/** An exercise known only by the sets the server has of it: they are its plan. No planned sets when the rest has no plan either. */
+const outsidePlan = (e: WorkoutDetailDto['entries'][number], exerciseOrder: number, all: WorkoutDetailDto['entries'] | null): RoutineExerciseDto => ({
   id: e.exerciseId,
   exerciseId: e.exerciseId,
   exerciseName: e.exerciseName,
   muscleGroup: e.muscleGroup,
   type: e.exerciseType,
   isUnilateral: e.isUnilateral,
-  targetSets: 0,
-  targetReps: 10,
+  targetSets: all?.reduce((n, x) => (x.exerciseId === e.exerciseId ? Math.max(n, x.setNumber) : n), 0) ?? 0,
+  targetReps: e.reps || 10,
   exerciseOrder,
 });
 
@@ -359,7 +359,7 @@ export class WorkoutView {
       for (const e of detail.entries) {
         if (seen.has(e.exerciseId)) continue;
         seen.add(e.exerciseId);
-        exercises.push(outsidePlan(e, exercises.length + 1));
+        exercises.push(outsidePlan(e, exercises.length + 1, plan ? detail.entries : null));
       }
       const built: WorkoutSnapshot = {
         workoutId: id,
@@ -421,7 +421,7 @@ export class WorkoutView {
         if (mine && pending.has(mine.id)) continue;
         // Added on another device. One removed here is not brought back: its sets are still in this copy.
         if (!mine && !snap.exercises.some((x) => x.exerciseId === e.exerciseId)) {
-          snap.exercises = [...snap.exercises, outsidePlan(e, snap.exercises.length + 1)];
+          snap.exercises = [...snap.exercises, outsidePlan(e, snap.exercises.length + 1, snap.exercises.some((x) => x.targetSets > 0) ? detail.entries : null)];
         }
         snap.rows[k] = {
           id: e.id,
