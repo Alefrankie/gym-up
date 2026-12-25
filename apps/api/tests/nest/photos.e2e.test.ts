@@ -2,7 +2,7 @@
 //
 // Private photos over real HTTP with the real use cases, the SQLite repository and an in-memory object store.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import * as schema from '@db/schema';
 import type { Db } from '@/lib/db/client';
 import type { PasswordHasher } from '@/lib/contexts/auth/auth.types';
 import { InMemoryPhotoStorage } from '@/lib/contexts/private-photos/infrastructure/in-memory-photo-storage';
+import { SqlitePhotoRepository } from '@/lib/contexts/workout-tracking/infrastructure/sqlite/sqlite-photo.repository';
 import { createApp } from '../../src/nest/create-app';
 import { photoListResponseSchema, photoSchema, sessionResponseSchema } from '@gym-up/contracts';
 
@@ -125,8 +126,20 @@ describe('photos', () => {
     expect((await call(base, 'GET', `/photos/${id}/file`, { token: b.token })).status).toBe(404);
     expect((await call(base, 'DELETE', `/photos/${id}`, { token: b.token })).status).toBe(404);
     expect(photoListResponseSchema.parse(await (await call(base, 'GET', '/photos', { token: b.token })).json())).toEqual([]);
+    // Nor can they write over it.
+    expect((await upload(b.token, id)).status).toBe(404);
     // Still there for the owner.
     expect((await call(base, 'GET', `/photos/${id}/file`, { token: a.token })).status).toBe(200);
+  });
+
+  it('reports a failed read as a failure, never as "already deleted"', async () => {
+    const s = await register(base, 'photo-dbdown@example.com');
+    const id = crypto.randomUUID();
+    await upload(s.token, id);
+    const down = vi.spyOn(SqlitePhotoRepository.prototype, 'findById').mockRejectedValueOnce(new Error('D1_ERROR'));
+    expect((await call(base, 'DELETE', `/photos/${id}`, { token: s.token })).status).toBe(500);
+    down.mockRestore();
+    expect((await call(base, 'GET', `/photos/${id}/file`, { token: s.token })).status).toBe(200);
   });
 
   it('validates the upload: type 415, size 413, caption 400, id 400', async () => {

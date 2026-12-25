@@ -197,6 +197,8 @@ export const pt: Record<keyof typeof es, string> = {
   'photos.disabled': 'As fotos ainda não estão ativas no servidor.',
   'photos.loadError': 'Não foi possível carregar as fotos',
   'photos.uploadError': 'Não foi possível enviar a foto',
+  'photos.notSent.one': 'A foto não foi enviada. Tenta de novo antes de sair deste ecrã.',
+  'photos.notSent.other': '{n} fotos por enviar. Tenta de novo antes de sair deste ecrã.',
   'photos.confirmDelete': 'Apagar esta foto? Não pode ser desfeito.',
   'photos.deleteError': 'Não foi possível apagar a foto',
   'photos.privacy': 'Só tu as vês. Não aparecem na Comunidade.',

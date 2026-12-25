@@ -3,7 +3,7 @@
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
-  import { t, dateLocale } from '#lib/i18n';
+  import { t, tn, dateLocale } from '#lib/i18n';
   import { onDestroy, onMount } from 'svelte';
   import { photoListResponseSchema, type PhotoDto } from '@gym-up/contracts';
   import { ApiRequestError, NetworkError } from '#lib/api/client';
@@ -20,6 +20,8 @@
   let urls = $state<Record<string, string>>({});
   let error = $state<string | null>(null);
   let busy = $state(false);
+  /** Taken but not on the server yet. The id stays with the photo, so sending it again never stores it twice. */
+  let waiting = $state.raw<{ id: string; blob: Blob }[]>([]);
   let viewing = $state<PhotoDto | null>(null);
 
   function describe(e: unknown, fallback: string): string {
@@ -77,12 +79,37 @@
     busy = true;
     error = null;
     try {
-      const blob = await compressImage(file);
-      await uploadBlob(`/photos/${crypto.randomUUID()}`, blob);
-      await invalidateCache(['/photos']);
-      await load();
-    } catch (e) {
-      error = describe(e, t('photos.uploadError'));
+      waiting = [...waiting, { id: crypto.randomUUID(), blob: await compressImage(file) }];
+    } catch {
+      error = t('photos.uploadError');
+    }
+    busy = false;
+    await send();
+  }
+
+  /** A lost connection or a server hiccup: the same photo can still go through. */
+  const worthRetrying = (e: unknown) =>
+    e instanceof NetworkError || (e instanceof ApiRequestError && (e.status === 429 || (e.status >= 500 && e.status !== 503)));
+
+  async function send() {
+    if (busy || !waiting.length) return;
+    busy = true;
+    let sent = false;
+    try {
+      for (let next = waiting[0]; next; next = waiting[0]) {
+        try {
+          await uploadBlob(`/photos/${next.id}`, next.blob);
+          sent = true;
+        } catch (e) {
+          if (worthRetrying(e)) break;
+          error = describe(e, t('photos.uploadError'));
+        }
+        waiting = waiting.slice(1);
+      }
+      if (sent) {
+        await invalidateCache(['/photos']);
+        await load();
+      }
     } finally {
       busy = false;
     }
@@ -113,6 +140,8 @@
   <h1>{t('more.photos')}</h1>
   <p class="privacy muted"><Icon name="key" size={16} /> {t('photos.privacy')}</p>
   {#if error}<LoadError message={error} retry={!photos} />{/if}
+
+  {#if waiting.length && !busy}<LoadError message={tn('photos.notSent', waiting.length)} retry onretry={send} />{/if}
 
   <div class="actions">
     <label class="cta" class:disabled={busy}>

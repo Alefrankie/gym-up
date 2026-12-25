@@ -38,7 +38,7 @@ export class LogMealUseCase {
   ) {}
 
   async execute(input: LogMealInput): Promise<{ entry: NutritionEntry; created: boolean }> {
-    const existing = await this.entries.findById(input.id, input.userId).catch(() => undefined);
+    const existing = await this.entries.findById(input.id, input.userId);
     if (existing) return { entry: existing, created: false };
 
     let storagePath = '';
@@ -66,7 +66,8 @@ export class LogMealUseCase {
       return { entry, created: true };
     } catch (err) {
       // The same meal sent twice at once: the other request saved the row, and it uses this same object.
-      const winner = await this.entries.findById(input.id, input.userId).catch(() => undefined);
+      // If that cannot be read, the object stays: the row may exist, and a retry with the same id settles it.
+      const winner = await this.entries.findById(input.id, input.userId);
       if (winner?.storagePath === storagePath) return { entry: winner, created: false };
       if (storagePath && this.storage) await this.storage.delete(storagePath);
       throw err;

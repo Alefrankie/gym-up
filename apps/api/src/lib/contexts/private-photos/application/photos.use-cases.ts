@@ -5,7 +5,7 @@
 // idempotent by client-generated id (ADR-025), so a retry after a dropped connection never stores a second copy.
 
 import type { ProgressPhoto } from '@db/schema';
-import type { PhotoRepository } from '@/lib/contexts/workout-tracking/domain/photo.repository';
+import { PhotoOwnershipError, type PhotoRepository } from '@/lib/contexts/workout-tracking/domain/photo.repository';
 import { PhotoStorage } from '../domain/photo-storage';
 import { ContentTypes, PhotoRules, type PhotoFormat } from '../domain/private-photos.types';
 
@@ -52,6 +52,19 @@ const FORMAT_BY_CONTENT_TYPE: Readonly<Record<string, PhotoFormat>> = {
 
 export const photoKey = (userId: string, photoId: string, format: PhotoFormat) => `photos/${userId}/${photoId}.${format}`;
 
+/**
+ * The caller's own photo. Someone else's id reads as "not there", so ids cannot be probed. A failed read is not
+ * "not there": it goes up as the failure it is, because the app takes a 404 on delete as "already deleted".
+ */
+async function ownPhoto(photos: PhotoRepository, id: string, userId: string): Promise<ProgressPhoto> {
+  const photo = await photos.findById(id, userId).catch((err: unknown) => {
+    if (err instanceof PhotoOwnershipError) return undefined;
+    throw err;
+  });
+  if (!photo) throw new PhotoNotFoundError(id);
+  return photo;
+}
+
 export function formatOfKey(storagePath: string): PhotoFormat {
   const ext = storagePath.split('.').pop() as PhotoFormat;
   return ext in ContentTypes ? ext : 'jpg';
@@ -82,7 +95,9 @@ export class StorePhotoUseCase {
     if (caption && caption.length > PhotoRules.MaxCaptionLength) throw new CaptionTooLongError(caption.length);
 
     // Replay of the same client id: the photo is already stored.
-    const existing = await this.photos.findById(input.id, input.userId).catch(() => undefined);
+    const existing = await this.photos.findById(input.id, input.userId).catch((err: unknown) => {
+      throw err instanceof PhotoOwnershipError ? new PhotoNotFoundError(input.id) : err;
+    });
     if (existing) return { photo: existing, created: false };
 
     const key = photoKey(input.userId, input.id, format);
@@ -95,7 +110,8 @@ export class StorePhotoUseCase {
       return { photo, created: true };
     } catch (err) {
       // The same upload sent twice at once: the other request saved the row, and it uses this same object.
-      const winner = await this.photos.findById(input.id, input.userId).catch(() => undefined);
+      // If that cannot be read, the object stays: the row may exist, and a retry with the same id settles it.
+      const winner = await this.photos.findById(input.id, input.userId);
       if (winner?.storagePath === key) return { photo: winner, created: false };
       await this.storage.delete(key); // never leave an orphan object behind
       throw err;
@@ -119,10 +135,9 @@ export class GetPhotoFileUseCase {
     private readonly storage: PhotoStorage,
   ) {}
 
-  /** Owner only: another user's id is reported as "not found" so photo ids cannot be probed. */
+  /** Owner only. */
   async execute(userId: string, photoId: string): Promise<{ bytes: Uint8Array; contentType: string }> {
-    const photo = await this.photos.findById(photoId, userId).catch(() => undefined);
-    if (!photo || photo.userId !== userId) throw new PhotoNotFoundError(photoId);
+    const photo = await ownPhoto(this.photos, photoId, userId);
     const object = await this.storage.get(photo.storagePath);
     if (!object) throw new PhotoNotFoundError(photoId);
     return { bytes: object.bytes, contentType: ContentTypes[formatOfKey(photo.storagePath)] };
@@ -136,8 +151,7 @@ export class RemovePhotoUseCase {
   ) {}
 
   async execute(userId: string, photoId: string): Promise<void> {
-    const photo = await this.photos.findById(photoId, userId).catch(() => undefined);
-    if (!photo || photo.userId !== userId) throw new PhotoNotFoundError(photoId);
+    const photo = await ownPhoto(this.photos, photoId, userId);
     await this.photos.delete(photoId, userId);
     await this.storage.delete(photo.storagePath);
   }

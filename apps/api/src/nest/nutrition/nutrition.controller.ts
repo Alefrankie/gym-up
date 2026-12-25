@@ -31,7 +31,7 @@ import { GetDailyCalorieSummaryUseCase } from '@/lib/contexts/nutrition/applicat
 import { GetNutritionHistoryUseCase } from '@/lib/contexts/nutrition/application/get-nutrition-history.use-case';
 import { LogMealUseCase, formatOfMealKey } from '@/lib/contexts/nutrition/application/log-meal.use-case';
 import { SetCalorieGoalUseCase } from '@/lib/contexts/nutrition/application/set-calorie-goal.use-case';
-import { NutritionEntryRepository } from '@/lib/contexts/nutrition/domain/nutrition-entry-repository';
+import { NutritionEntryOwnershipError, NutritionEntryRepository } from '@/lib/contexts/nutrition/domain/nutrition-entry-repository';
 import { NutritionGoalRepository } from '@/lib/contexts/nutrition/domain/nutrition-goal-repository';
 import { ContentTypes } from '@/lib/contexts/nutrition/domain/nutrition.types';
 import {
@@ -113,9 +113,19 @@ export class NutritionController {
     return entries.map(toEntryDto);
   }
 
+  /** Someone else's entry reads as "not there"; a failed read goes up as a failure, never as "already deleted". */
+  private async ownEntry(id: string, userId: string) {
+    try {
+      return await this.entries.findById(id, userId);
+    } catch (err) {
+      if (err instanceof NutritionEntryOwnershipError) return undefined;
+      throw err;
+    }
+  }
+
   @Get('entries/:id/photo')
   async photo(@CurrentUser() user: User, @Param('id') id: string, @Res() res: ResponseLike): Promise<void> {
-    const entry = await this.entries.findById(id, user.id).catch(() => undefined);
+    const entry = await this.ownEntry(id, user.id);
     const format = entry ? formatOfMealKey(entry.storagePath) : null;
     if (!entry || !format || !this.storage) throw new NotFoundException('Photo not found');
     const object = await this.storage.get(entry.storagePath);
@@ -128,7 +138,7 @@ export class NutritionController {
   @Delete('entries/:id')
   @HttpCode(204)
   async remove(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
-    const entry = await this.entries.findById(id, user.id).catch(() => undefined);
+    const entry = await this.ownEntry(id, user.id);
     if (!entry) throw new NotFoundException({ message: 'Entry not found', code: 'NutritionEntryNotFoundError' });
     await this.entries.delete(id, user.id);
     if (entry.storagePath && this.storage) await this.storage.delete(entry.storagePath);
