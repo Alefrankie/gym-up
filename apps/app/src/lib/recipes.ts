@@ -51,15 +51,45 @@ export function num(value: number, digits = 0): string {
   return value.toLocaleString(dateLocale(), { minimumFractionDigits: 0, maximumFractionDigits: digits });
 }
 
-/** Ingredient amounts scale with the servings the cook picked. One decimal is plenty for a kitchen. */
+/** Ingredient amounts scale with the servings the cook picked. Small ones keep two decimals: a quarter of a cup is not 0.3. */
 export function scaled(quantity: number, factor: number): number {
-  return Math.round(quantity * factor * 10) / 10;
+  const value = quantity * factor;
+  const precision = value < 10 ? 100 : 10;
+  return Math.round(value * precision) / precision;
 }
 
-/** "400 g", "1 limón", or "al gusto" when the amount was never numeric. */
+const FRACTIONS: [string, number][] = [['¼', 1 / 4], ['⅓', 1 / 3], ['½', 1 / 2], ['⅔', 2 / 3], ['¾', 3 / 4]];
+/** Weighed or measured on a scale or a jug, which read decimals; cups, spoons and pieces read fractions. */
+const METRIC = /^(k|m|c|d)?(g|gr|l|lt)\.?$|^(gram|kilo|litr|liter|mili|milli)/i;
+
+/**
+ * What a cook types as an amount: "1,5", "1.5", "1/2", "1 1/2", "½" or "1½", and "1.200" in a language that
+ * marks thousands with that sign. Null when it is not an amount.
+ */
+export function readAmount(text: string): number | null {
+  const decimal = num(1.5, 1)[1]!;
+  let raw = text.trim();
+  if (/^[1-9]\d?[.,]\d{3}$/.test(raw) && !raw.includes(decimal)) raw = raw.replace(/[.,]/, '');
+  const glyph = FRACTIONS.find(([sign]) => raw.endsWith(sign));
+  const whole = glyph ? raw.slice(0, -1).trim() : raw;
+  if (glyph) return whole === '' ? glyph[1] : /^\d+$/.test(whole) ? Number(whole) + glyph[1] : null;
+  const parts = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/.exec(raw);
+  if (parts) return Number(parts[3]) === 0 ? null : Number(parts[1] ?? 0) + Number(parts[2]) / Number(parts[3]);
+  const value = Number(raw.replace(',', '.'));
+  return raw !== '' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** An amount as a recipe writes it: "1½" of a cup or a lemon, "2,5" of a gram. */
+function kitchen(quantity: number, unit: string | null): string {
+  const whole = Math.floor(quantity);
+  const near = quantity < 10 && !(unit && METRIC.test(unit.trim())) ? FRACTIONS.find(([, part]) => Math.abs(quantity - whole - part) < 0.011) : undefined;
+  return near ? `${whole || ''}${near[0]}` : num(quantity, quantity < 10 ? 2 : 1);
+}
+
+/** "400 g", "½ limón", or "al gusto" when the amount was never numeric. */
 export function amount(quantity: number | null, unit: string | null, toTaste: string): string {
   if (quantity === null) return toTaste;
-  return unit ? `${num(quantity, 1)} ${unit}` : num(quantity, 1);
+  return unit ? `${kitchen(quantity, unit)} ${unit}` : kitchen(quantity, unit);
 }
 
 /** "hace 3 días" / "3 days ago" for the last week, then a plain date. */

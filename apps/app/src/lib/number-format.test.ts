@@ -8,6 +8,6 @@ describe('withoutThousands', () => {
   });
 
   it('leaves decimals and the rest alone', () => {
-    for (const typed of ['480,5', '480.55', '', 'abc']) expect(withoutThousands(typed)).toBe(typed);
+    for (const typed of ['480,5', '480.55', '0.125', '', 'abc']) expect(withoutThousands(typed)).toBe(typed);
   });
 });

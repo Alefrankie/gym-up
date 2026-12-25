@@ -313,7 +313,7 @@
           <li class="subst">
             <span class="q">{t('recipes.substituteQuestion', { name: ing.name })}</span>
             <span class="a">
-              {sub.quantity !== null ? `${num(scaled(sub.quantity, factor), 1)}${sub.unit ? ` ${sub.unit}` : ''} · ` : ''}{sub.name}{#if sub.note}{` · ${sub.note}`}{/if}
+              {sub.quantity !== null ? `${amount(scaled(sub.quantity, factor), sub.unit, '')} · ` : ''}{sub.name}{#if sub.note}{` · ${sub.note}`}{/if}
             </span>
           </li>
         {/each}

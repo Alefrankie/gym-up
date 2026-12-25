@@ -9,4 +9,4 @@ export function fixedNumber(value: number, locale: string, decimals: number): st
 }
 
 /** A whole figure as people write it, thousands mark included: "2.200", "2,200" and "2 200" are 2200. */
-export const withoutThousands = (text: string): string => (/^\d{1,2}[.,\s]\d{3}$/.test(text.trim()) ? text.trim().replace(/\D/, '') : text.trim());
+export const withoutThousands = (text: string): string => (/^[1-9]\d?[.,\s]\d{3}$/.test(text.trim()) ? text.trim().replace(/\D/, '') : text.trim());

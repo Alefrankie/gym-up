@@ -15,7 +15,7 @@
   import { invalidateCache } from '#lib/offline/cache';
   import { dropRecipeDraft, loadRecipeDraft, saveRecipeDraft, type RecipeDraft } from '#lib/offline/recipe-draft';
   import { blobToBase64, compressImage } from '#lib/image';
-  import { photoMime, RECIPE_TAGS, tagKey } from '#lib/recipes';
+  import { photoMime, readAmount, RECIPE_TAGS, tagKey } from '#lib/recipes';
   import { askConfirm } from '#lib/confirm.svelte';
   import { withoutThousands } from '#lib/number-format';
   import { session } from '#lib/session';
@@ -186,7 +186,7 @@
         .filter((i) => i.name.trim())
         .map((i) => ({
           id: i.key,
-          quantity: decOrNull(i.quantity),
+          quantity: readAmount(i.quantity),
           unit: i.unit.trim() || null,
           name: i.name.trim(),
           optional: i.optional,
@@ -220,11 +220,23 @@
     error = null;
 
     if (macrosOn) {
-      const numbers = [macros.calories, macros.protein, macros.carbs, macros.fat].map(decOrNull);
+      const numbers = [withoutThousands(macros.calories), macros.protein, macros.carbs, macros.fat].map(decOrNull);
       if (numbers.some((n) => n === null || n < 0)) {
         error = t('recipes.create.macrosIncomplete');
         return;
       }
+    }
+
+    // A figure that cannot be read is said, never dropped: the recipe would go out without it.
+    const unread = ingredients.find((i) => i.name.trim() && i.quantity.trim() && !((readAmount(i.quantity) ?? Infinity) <= 10_000));
+    if (unread) {
+      error = t('recipes.create.quantityInvalid', { name: unread.name.trim() });
+      return;
+    }
+    const minutes = [prep, cook, ...steps.filter((s) => s.text.trim()).map((s) => s.minutes)].filter((m) => m.trim());
+    if (minutes.some((m) => !((intOrNull(m) ?? -1) >= 0 && intOrNull(m)! <= 600))) {
+      error = t('recipes.create.timeInvalid');
+      return;
     }
 
     const body = draft();
