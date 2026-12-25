@@ -134,12 +134,20 @@
   let stale = $state(false);
 
   const unit = $derived(session.user?.weightUnit ?? 'kg');
+  /** Pull-ups or push-ups without added weight: nothing in kilos ever moves, the reps do (as in the records). */
+  const byReps = $derived(points.length > 0 && points.every((p) => p.weight === 0 && p.reps !== undefined));
+  const metrics = $derived<{ value: 'weight' | 'volume'; label: string }[]>([
+    { value: 'weight', label: t(byReps ? 'progress.bestSet' : 'progress.maxWeight') },
+    { value: 'volume', label: t(byReps ? 'progress.totalReps' : 'progress.volume') },
+  ]);
   /** Weights keep the quarter kilo; a session's volume reads better whole. */
   const convert = (kg: number) => {
     if (metric === 'volume') return toDisplayVolume(kg, unit);
     return Math.round(toDisplay(kg, unit) * 100) / 100;
   };
-  const values = $derived(points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)));
+  const values = $derived(
+    byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
+  );
 
   const reason = (e: unknown, fallback: string) =>
     e instanceof NetworkError ? t('progress.offlineEmpty') : e instanceof ApiRequestError ? e.message : fallback;
@@ -334,16 +342,13 @@
           <p class="muted">{t('progress.noData')}</p>
         {:else}
           <!-- Variant 2 (DR-0037): the shared per-session bars; the metric tabs sit between tiles and bars. -->
-          <SessionBars {values} dates={points.map((p) => p.date)} {unit} label={metric === 'weight' ? t('progress.maxWeight') : t('progress.volume')}>
+          <SessionBars {values} dates={points.map((p) => p.date)} unit={byReps ? tn('progress.repsUnit', 2) : unit} label={metrics.find((m) => m.value === metric)!.label}>
             {#snippet controls()}
               <Segmented
                 style="margin: 0.75rem 0"
                 ariaLabel={t('progress.metric')}
                 bind:value={metric}
-                options={[
-                  { value: 'weight', label: t('progress.maxWeight') },
-                  { value: 'volume', label: t('progress.volume') },
-                ]}
+                options={metrics}
               />
             {/snippet}
           </SessionBars>

@@ -398,6 +398,6 @@ describe('SqliteProgressRepository — days on the person\'s calendar', () => {
   it('the exercise history starts and groups by the same days', () => {
     expect(calculateCutoff('7d', evening, MEXICO)?.toISOString()).toBe('2026-12-18T06:00:00.000Z');
     const at = (iso: string) => ({ workoutDate: new Date(iso), reps: 10, weight: 50 });
-    expect(aggregateByDate([at('2026-12-24T15:00:00Z'), at('2026-12-25T02:30:00Z')], MEXICO)).toEqual([{ date: '2026-12-24', weight: 50, volume: 1000 }]);
+    expect(aggregateByDate([at('2026-12-24T15:00:00Z'), at('2026-12-25T02:30:00Z')], MEXICO)).toEqual([{ date: '2026-12-24', weight: 50, volume: 1000, reps: 10, totalReps: 20 }]);
   });
 });

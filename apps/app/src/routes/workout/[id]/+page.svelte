@@ -7,7 +7,8 @@
   import Confetti from '#lib/components/Confetti.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { facts } from '#lib/facts';
-  import { toDisplay, weightText } from '#lib/weight';
+  import { repsLabel, setText } from '#lib/set-text';
+  import { toDisplay } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { page } from '$app/state';
   import { useWorkoutView } from '#lib/offline/workout-context';
@@ -244,8 +245,7 @@
     const text = t(secs ? 'summary.shareText' : 'summary.shareTextNoTime', {
       name: dayLabel(view.snap?.dayName ?? ''),
       time: formatDuration(secs),
-      volume: view.volume.toLocaleString(dateLocale()),
-      unit: view.unit,
+      total: view.volume > 0 || !view.totalReps ? `${view.volume.toLocaleString(dateLocale())} ${view.unit}` : repsLabel(view.totalReps),
       sets: completedRows.length,
       kcal: estimateKcal(secs),
     });
@@ -299,6 +299,7 @@
   <SessionStats
     sets={completedRows.length}
     volume={view.volume}
+    reps={view.totalReps}
     unit={view.unit}
     kcal={view.finishedSeconds ? estimateKcal(view.finishedSeconds) : null}
     records={view.records}
@@ -363,7 +364,7 @@
       <span id="upnext-label" class="label">{t('workout.upNext')}</span>
       <strong>{exerciseName(upNext.exerciseName)}</strong>
       <span class="muted">{facts(tn('sets.count', upNext.targetSets), t('sets.repsTarget', { reps: upNext.targetReps }), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total }))}</span>
-      {#if upNext.last}<span class="muted">{t('workout.lastTime', { weight: weightText(toDisplay(upNext.last.weight, view.unit)), unit: view.unit, reps: upNext.last.reps })}</span>{/if}
+      {#if upNext.last}<span class="muted">{t('workout.lastTime', { set: setText(toDisplay(upNext.last.weight, view.unit), view.unit, upNext.last.reps) })}</span>{/if}
     </span>
     {#if restTimer.seconds > 0}
       <div class="rest-ctl">

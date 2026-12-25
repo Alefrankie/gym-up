@@ -22,6 +22,10 @@ export interface ChartDataPoint {
   date: string; // YYYY-MM-DD (UTC, calendar day)
   weight: number; // kg
   volume: number; // kg
+  /** Most reps in one set, as the records count them; what moves when an exercise is done without weight. */
+  reps: number;
+  /** Every rep of the day, both sides counted. */
+  totalReps: number;
 }
 
 /**

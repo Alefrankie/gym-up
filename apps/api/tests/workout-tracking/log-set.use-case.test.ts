@@ -430,5 +430,6 @@ describe('LogSetUseCase — per-side reps (DR-0040)', () => {
     const history = await workoutRepo.getHistoryByUser(userId, 10, 0);
     const row = history.find((h) => h.id === workout.id);
     expect(row?.totalVolume).toBe((10 + 8) * 20 + 5 * 100);
+    expect(row?.totalReps).toBe(10 + 8 + 5);
   });
 });

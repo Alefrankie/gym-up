@@ -288,6 +288,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         exerciseCount: sql<number>`COUNT(DISTINCT ${workoutEntries.exerciseId})`,
         // A unilateral set counts both sides (DR-0040); bilateral and older rows keep reps × weight.
         totalVolume: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN (${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight} ELSE 0 END), 0)`,
+        totalReps: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN ${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0) ELSE 0 END), 0)`,
         warmupSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'warmup' THEN 1 ELSE 0 END), 0)`,
         dropSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'drop' AND ${workoutEntries.dropIndex} = 0 THEN 1 ELSE 0 END), 0)`,
         failureSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'failure' THEN 1 ELSE 0 END), 0)`,
@@ -308,6 +309,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       routineDayName: row.routineDayName,
       exerciseCount: Number(row.exerciseCount),
       totalVolume: Number(row.totalVolume),
+      totalReps: Number(row.totalReps),
       warmupSets: Number(row.warmupSets),
       dropSets: Number(row.dropSets),
       failureSets: Number(row.failureSets),

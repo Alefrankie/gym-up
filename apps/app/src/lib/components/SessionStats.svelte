@@ -12,6 +12,7 @@
     seconds = null,
     sets,
     volume,
+    reps,
     unit,
     kcal,
     records = null,
@@ -20,6 +21,8 @@
     seconds?: number | null;
     sets: number;
     volume: number;
+    /** Total reps: they lead when nothing was lifted, instead of "0 kg". */
+    reps: number;
     unit: string;
     kcal: number | null;
     records?: number | null;
@@ -34,7 +37,11 @@
   {#if seconds != null}
     <StatTile label={t('finish.duration')} value={formatDuration(seconds)} />
   {/if}
-  <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide duration={900} />
+  {#if volume > 0 || !reps}
+    <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide duration={900} />
+  {:else}
+    <StatTile label={t('summary.reps')} value={reps} tone="ember" size="lg" wide duration={900} />
+  {/if}
   <StatTile label={t('finish.sets')} value={sets} wide={smallTiles % 2 === 1} />
   {#if kcal}
     <StatTile label={t('summary.energy')} value={kcal} unit="kcal" count={false} />

@@ -31,6 +31,8 @@ export interface WorkoutHistoryItem {
   dropSets: number;
   failureSets: number;
   totalVolume: number; // kg — Σ(reps × weight) over completed entries (matches WorkoutSummary per Q4)
+  /** Every rep of the working sets, both sides of a unilateral one. */
+  totalReps: number;
   status: WorkoutStatus;
   /** Seconds from start to finish; null while in progress. */
   durationSeconds: number | null;

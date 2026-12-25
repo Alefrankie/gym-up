@@ -10,7 +10,7 @@ export type ExerciseDto = z.infer<typeof exerciseSchema>;
 export const dateRangeSchema = z.enum(['7d', '30d', 'all']);
 export type DateRange = z.infer<typeof dateRangeSchema>;
 
-/** One day of an exercise's history. Both values are in kg. */
+/** One day of an exercise's history. Weight and volume are in kg. */
 export const chartPointSchema = z.object({
   /** YYYY-MM-DD (UTC calendar day). */
   date: z.string(),
@@ -18,6 +18,10 @@ export const chartPointSchema = z.object({
   weight: z.number(),
   /** Sum of reps x weight over the day. */
   volume: z.number(),
+  /** Most reps in one set (the weaker side of a unilateral one): the mark of an exercise done without weight. */
+  reps: z.number().optional(),
+  /** Every rep of the day, both sides counted. */
+  totalReps: z.number().optional(),
 });
 export type ChartPointDto = z.infer<typeof chartPointSchema>;
 

@@ -4,6 +4,7 @@
   import { dayOf, daysSince } from '#lib/dates';
   import { cachedGet } from '#lib/offline/cache';
   import { toDisplay, weightText } from '#lib/weight';
+  import { repsLabel, setText } from '#lib/set-text';
   import Icon from './Icon.svelte';
 
   /**
@@ -25,13 +26,13 @@
     emptyNote?: boolean;
   } = $props();
 
-  let trend = $state<{ v: number; d: string; key: string; iso: string }[]>([]);
+  let trend = $state<{ v: number; r: number; d: string; key: string; iso: string }[]>([]);
   /** The server answered and there is nothing to show; not while loading or without signal. */
   let never = $state(false);
   $effect(() => {
     const id = exerciseId;
-    const take = (points: { weight: number; date: string }[]) =>
-      (trend = points.slice(-8).map((p) => ({ v: toDisplay(p.weight, unit), iso: p.date, key: p.date.slice(0, 10), d: new Date(`${p.date.slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }).replace('.', '') })));
+    const take = (points: { weight: number; reps?: number; date: string }[]) =>
+      (trend = points.slice(-8).map((p) => ({ v: toDisplay(p.weight, unit), r: p.reps ?? 0, iso: p.date, key: p.date.slice(0, 10), d: new Date(`${p.date.slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }).replace('.', '') })));
     cachedGet(`/progress/exercises/${id}/history?range=all`, exerciseHistoryResponseSchema, { onCached: (c) => take(c.data) })
       .then((r) => (take(r.data), (never = r.data.length === 0)))
       .catch(() => {});
@@ -48,6 +49,11 @@
   const head = $derived(lastBest ? null : (trend.at(-1) ?? null));
   const older = $derived(trend.filter((p) => p.key !== (last ? dayOf(last.date) : head?.key)).slice(-3).reverse());
   const top = $derived(Math.max(lastBest?.w ?? 0, head?.v ?? 0, ...older.map((p) => p.v)));
+  const topReps = $derived(Math.max(1, lastBest?.r ?? 0, head?.r ?? 0, ...older.map((p) => p.r)));
+  /** Without weight on any of them the reps are the mark, as in the records. */
+  const share = (weight: number, reps: number) => `${(top > 0 ? weight / top : reps / topReps) * 100}%`;
+  /** A day's mark: its heaviest set, or its longest one when it had no weight. */
+  const mark = (p: { v: number; r: number }) => (p.v > 0 || !p.r ? `${weightText(p.v)} ${unit}` : repsLabel(p.r));
 </script>
 
 {#if lastBest || head}
@@ -59,19 +65,19 @@
     <div class="sess">
       {#if lastBest}
         <div class="se cur">
-          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={`${(lastBest.w / top) * 100}%`}></i></span><b>{weightText(lastBest.w)} {unit} × {lastBest.r}</b></div>
+          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={share(lastBest.w, lastBest.r)}></i></span><b>{setText(lastBest.w, unit, lastBest.r)}</b></div>
           <div class="se-sets">
-            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{weightText(x.w)} × {x.r}</span>{/each}
+            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w > 0 ? `${weightText(x.w)} × ${x.r}` : repsLabel(x.r)}</span>{/each}
           </div>
         </div>
       {:else if head}
         <div class="se cur">
-          <div class="se-h"><small>{ago(head.iso)}</small><span class="se-bar"><i style:width={`${(head.v / top) * 100}%`}></i></span><b>{weightText(head.v)} {unit}</b></div>
+          <div class="se-h"><small>{ago(head.iso)}</small><span class="se-bar"><i style:width={share(head.v, head.r)}></i></span><b>{mark(head)}</b></div>
         </div>
       {/if}
       {#each older as p (p.key)}
         <div class="se">
-          <div class="se-h"><small>{p.d}</small><span class="se-bar"><i style:width={`${(p.v / top) * 100}%`}></i></span><b>{weightText(p.v)} {unit}</b></div>
+          <div class="se-h"><small>{p.d}</small><span class="se-bar"><i style:width={share(p.v, p.r)}></i></span><b>{mark(p)}</b></div>
         </div>
       {/each}
     </div>

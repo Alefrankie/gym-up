@@ -8,6 +8,7 @@
   import Icon from './Icon.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import SetTypeBadge from './SetTypeBadge.svelte';
+  import { loadText } from '#lib/set-text';
   import { groupSets } from '#lib/set-groups';
   import KebabButton from './KebabButton.svelte';
 
@@ -49,7 +50,9 @@
   const repsText = (s: LoggedSet) =>
     s.repsRight != null && s.repsRight !== s.reps ? `${t('workout.sideLeftShort')} ${s.reps} / ${t('workout.sideRightShort')} ${s.repsRight}` : String(s.reps);
   /** Both sides of a unilateral set count toward volume. */
-  const setVolume = (s: LoggedSet) => (s.reps + (s.repsRight ?? 0)) * s.weight + (s.drops ?? []).reduce((m, d) => m + d.reps * d.weight, 0);</script>
+  const setVolume = (s: LoggedSet) => (s.reps + (s.repsRight ?? 0)) * s.weight + (s.drops ?? []).reduce((m, d) => m + d.reps * d.weight, 0);
+  const volume = $derived(Math.round((sets ?? []).filter((s) => s.type !== 'warmup').reduce((n, s) => n + setVolume(s), 0)));
+</script>
 
 {#snippet inner()}
   <span class="tile" class:compact>
@@ -60,14 +63,14 @@
     {#if sets?.length && lines}
       <span class="lines">
         {#each groupSets(sets) as { set: s, count } (s.n)}
-          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} × {#if s.body}{weightText(s.body)} + {/if}{weightText(s.weight)} {unit}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if count > 1}<span class="count">· {tn('sets.count', count)}</span>{/if}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
+          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} {#if loadText(s.weight, s.body)}× {loadText(s.weight, s.body)} {unit}{:else}{tn('progress.repsUnit', s.reps)}{/if}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if count > 1}<span class="count">· {tn('sets.count', count)}</span>{/if}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
         {/each}
-        <span class="vol">{t('summary.exerciseVolume', { v: Math.round(sets.filter((s) => s.type !== 'warmup').reduce((n, s) => n + setVolume(s), 0)).toLocaleString(dateLocale()), unit })}</span>
+        {#if volume}<span class="vol">{t('summary.exerciseVolume', { v: volume.toLocaleString(dateLocale()), unit })}</span>{/if}
       </span>
     {:else if sets?.length}
       <span class="sets">
         {#each sets as s (s.n)}
-          <span class="set" class:record={s.record}><SetTypeBadge type={s.type} n={s.n} />{repsText(s)}×{#if s.body}{weightText(s.body)}+{/if}{weightText(s.weight)}{#each s.drops ?? [] as d}→{d.reps}×{weightText(d.weight)}{/each}{#if s.record}<Icon name="flame" size={12} />{/if}</span>
+          <span class="set" class:record={s.record}><SetTypeBadge type={s.type} n={s.n} />{repsText(s)}{#if loadText(s.weight, s.body)}×{loadText(s.weight, s.body, '+')}{/if}{#each s.drops ?? [] as d}→{d.reps}×{weightText(d.weight)}{/each}{#if s.record}<Icon name="flame" size={12} />{/if}</span>
         {/each}
       </span>
     {:else}
@@ -75,7 +78,7 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        {facts(ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), t('sets.repsTarget', { reps: ex.targetReps }), ex.last && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`)}
+        {facts(ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), t('sets.repsTarget', { reps: ex.targetReps }), !!ex.last?.weight && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`)}
       </span>
     {/if}
   </span>

@@ -60,24 +60,29 @@ export function calculateCutoff(range: DateRange, now: Date, timeZone?: string):
  * Aggregate raw entries (per-set rows) into one chart point per day on the person's calendar.
  * - `weight` = max weight lifted that day
  * - `volume` = sum of (reps × weight) for all completed sets that day
+ * - `reps` = most reps in one set, the weaker side of a unilateral one (as `computeRecords`)
+ * - `totalReps` = every rep of the day
  *
  * Exported for unit testing.
  */
 export function aggregateByDate(entries: RawEntry[], timeZone?: string): ChartDataPoint[] {
-  const byDate = new Map<string, { weight: number; volume: number }>();
+  const byDate = new Map<string, Omit<ChartDataPoint, 'date'>>();
   // Every set of a workout shares its instant: its day is worked out once.
   const days = new Map<number, string>();
   for (const entry of entries) {
     const at = entry.workoutDate.getTime();
     const dateKey = days.get(at) ?? dayKey(entry.workoutDate, timeZone);
     days.set(at, dateKey);
-    const existing = byDate.get(dateKey) ?? { weight: 0, volume: 0 };
+    const existing = byDate.get(dateKey) ?? { weight: 0, volume: 0, reps: 0, totalReps: 0 };
     existing.weight = Math.max(existing.weight, entry.weight);
     // A unilateral set counts both sides (DR-0040).
-    existing.volume += (entry.reps + (entry.repsRight ?? 0)) * entry.weight;
+    const done = entry.reps + (entry.repsRight ?? 0);
+    existing.volume += done * entry.weight;
+    existing.totalReps += done;
+    existing.reps = Math.max(existing.reps, Math.min(entry.reps, entry.repsRight ?? entry.reps));
     byDate.set(dateKey, existing);
   }
   return Array.from(byDate.entries())
-    .map(([date, { weight, volume }]) => ({ date, weight, volume }))
+    .map(([date, day]) => ({ date, ...day }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }

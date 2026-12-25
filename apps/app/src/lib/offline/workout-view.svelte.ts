@@ -168,6 +168,15 @@ export class WorkoutView {
    * set (DR-0040). Warm-ups do not count; drops count with their own reps and weight.
    */
   get volume(): number {
+    return Math.round(this.#addUp((reps, weight) => reps * weight));
+  }
+
+  /** Reps of the same sets: what the session adds up to when nothing was lifted. */
+  get totalReps(): number {
+    return this.#addUp((reps) => reps);
+  }
+
+  #addUp(of: (reps: number, weight: number) => number): number {
     const snap = this.snap;
     if (!snap) return 0;
     let total = 0;
@@ -175,10 +184,10 @@ export class WorkoutView {
       if (!r.completed || r.type === 'warmup') continue;
       const exerciseId = key.slice(0, key.lastIndexOf(':'));
       const right = this.isUnilateral(exerciseId) ? (r.repsRight ?? r.reps) : 0;
-      total += (r.reps + right) * r.weight;
-      for (const d of r.drops ?? []) if (d.completed) total += d.reps * d.weight;
+      total += of(r.reps + right, r.weight);
+      for (const d of r.drops ?? []) if (d.completed) total += of(d.reps, d.weight);
     }
-    return Math.round(total);
+    return total;
   }
 
   /** Completed / total sets of one exercise. */

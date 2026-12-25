@@ -3,7 +3,7 @@
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { localDay } from '#lib/dates';
-  import { volumeText, weightUnit } from '#lib/weight';
+  import { sessionTotal } from '#lib/set-text';
   import Sheet from './Sheet.svelte';
 
   /** The week behind Home's "This week" tile: each day with what was trained, or a way to log or train it. */
@@ -45,11 +45,12 @@
       <li class:done={!!w} class:now={d === todayKey}>
         <span class="dd">{label(d)}</span>
         {#if w}
+          {@const total = w.status === 'completed' ? sessionTotal(w) : null}
           <a class="what" href={`/workout/${w.id}`}>
             <strong>{dayLabel(w.routineDayName)}</strong>
             <span class="muted">{tn('week.exercises', w.exerciseCount)}</span>
           </a>
-          {#if w.status === 'completed'}<span class="kg">{volumeText(w.totalVolume)} {weightUnit()}</span>{/if}
+          {#if total}<span class="kg">{total.value} {total.unit}</span>{/if}
         {:else if future}
           <span class="what muted">{t('week.upcoming')}</span>
         {:else}

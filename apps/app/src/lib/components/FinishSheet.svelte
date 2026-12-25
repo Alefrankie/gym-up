@@ -76,7 +76,7 @@
   </section>
 
   <!-- The duration is in the boxes above. -->
-  <SessionStats sets={rows.length} {volume} unit={view.unit} {kcal} records={view.records} rest={restStats(rows.map((r) => r.doneAt))} />
+  <SessionStats sets={rows.length} {volume} reps={view.totalReps} unit={view.unit} {kcal} records={view.records} rest={restStats(rows.map((r) => r.doneAt))} />
   <label class="body muted">
     {t('finish.bodyWeight')}
     <input type="number" inputmode="decimal" min={bodyLimits(view.unit).min} max={bodyLimits(view.unit).max} step="0.1" placeholder={String(Math.round(bodyToDisplay(bodyWeightKg(), view.unit)))} bind:value={body} />

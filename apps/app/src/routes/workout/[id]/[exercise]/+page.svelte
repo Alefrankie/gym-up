@@ -5,6 +5,7 @@
   import { askConfirm } from '#lib/confirm.svelte';
   import { untrack } from 'svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { setText } from '#lib/set-text';
   import { parseWeight, toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { goto } from '$app/navigation';
@@ -145,7 +146,7 @@
     step={t('workout.exerciseOf', { n: index + 1, total: exercises.length })}
     top={[muscle(ex.muscleGroup), ex.equipment ? equipment(ex.equipment) : null].filter(Boolean).join(' · ')}
   >
-    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{weightText(toDisplay(ex!.last.record.weight, view.unit))} {view.unit} × {ex!.last.record.reps}</b>{:else if !ex!.last}{' · '}{t('workout.firstTime')}{/if}{/snippet}
+    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps)}</b>{:else if !ex!.last}{' · '}{t('workout.firstTime')}{/if}{/snippet}
     {#if bodyweight && !bodyWeight}<a class="hlink" href="/settings">{t('workout.bodyWeightUnset')}</a>{/if}
   </ExerciseHero>
 

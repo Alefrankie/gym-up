@@ -3,7 +3,7 @@
   import type { WorkoutHistoryItemDto } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { estimateKcal } from '#lib/workout-math';
-  import { volumeText, weightUnit } from '#lib/weight';
+  import { sessionTotal } from '#lib/set-text';
   import { formatCompactDuration, isMeaningfulDuration } from '#lib/history-month';
   import Icon from './Icon.svelte';
   import SetTypeBadge from './SetTypeBadge.svelte';
@@ -37,6 +37,7 @@
       .toUpperCase(),
   );
   const meaningfulDuration = $derived(isMeaningfulDuration(item.durationSeconds) ? item.durationSeconds : null);
+  const total = $derived(item.status === 'in_progress' ? null : sessionTotal(item));
   const volPct = $derived(
     item.status !== 'in_progress' && maxVolume > 0 && item.totalVolume > 0
       ? Math.max(8, Math.min(100, Math.round((item.totalVolume / maxVolume) * 100)))
@@ -53,8 +54,8 @@
         {#if item.status === 'in_progress'}<span class="live">{t('workout.inProgress')}</span>{' · '}{/if}{date} · {tn('workout.exerciseCount', item.exerciseCount)}
       </span>
     </span>
-    {#if item.status !== 'in_progress'}
-      <span class="vol"><b>{volumeText(item.totalVolume)}</b> {weightUnit()}</span>
+    {#if total}
+      <span class="vol"><b>{total.value}</b> {total.unit}</span>
     {/if}
   </a>
 {:else}
@@ -100,8 +101,8 @@
     </span>
 
     <span class="wright">
-      {#if item.status !== 'in_progress'}
-        <span class="vol"><b>{volumeText(item.totalVolume)}</b> {weightUnit()}</span>
+      {#if total}
+        <span class="vol"><b>{total.value}</b> {total.unit}</span>
       {/if}
       <span class="chev" aria-hidden="true"><Icon name="right" size={16} /></span>
     </span>

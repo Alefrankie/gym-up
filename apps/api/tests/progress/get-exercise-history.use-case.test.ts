@@ -7,7 +7,7 @@
 // sum volume/day = Σ(reps × weight), date filter) is tested here.
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { GetExerciseHistoryUseCase } from '@/lib/contexts/progress/application/get-exercise-history.use-case';
+import { aggregateByDate, GetExerciseHistoryUseCase } from '@/lib/contexts/progress/application/get-exercise-history.use-case';
 import { SqliteProgressRepository } from '@/lib/contexts/progress/infrastructure/sqlite/sqlite-progress.repository';
 import { createTestDb, type TestDbHandle } from './test-db';
 import {
@@ -102,7 +102,7 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
     const wid = await seedWorkout(new Date('2026-08-01T12:00:00Z'));
     await seedEntry(wid, benchId, 10, 60);
     const result = await useCase.execute({ userId, exerciseId: benchId, range: 'all' });
-    expect(result).toEqual([{ date: '2026-08-01', weight: 60, volume: 600 }]);
+    expect(result).toEqual([{ date: '2026-08-01', weight: 60, volume: 600, reps: 10, totalReps: 10 }]);
   });
 
   it('takes max weight per day', async () => {
@@ -133,8 +133,21 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
 
     const result = await useCase.execute({ userId, exerciseId: benchId, range: 'all' });
     expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({ date: '2026-08-01', weight: 60, volume: 980 });
-    expect(result[1]).toEqual({ date: '2026-08-02', weight: 70, volume: 350 });
+    expect(result[0]).toEqual({ date: '2026-08-01', weight: 60, volume: 980, reps: 10, totalReps: 18 });
+    expect(result[1]).toEqual({ date: '2026-08-02', weight: 70, volume: 350, reps: 5, totalReps: 5 });
+  });
+
+  it('keeps the reps of an exercise done without weight: the best set and all of them', async () => {
+    const wid = await seedWorkout(new Date('2026-08-01T12:00:00Z'));
+    await seedEntry(wid, benchId, 12, 0);
+    await seedEntry(wid, benchId, 9, 0);
+    const result = await useCase.execute({ userId, exerciseId: benchId, range: 'all' });
+    expect(result).toEqual([{ date: '2026-08-01', weight: 0, volume: 0, reps: 12, totalReps: 21 }]);
+  });
+
+  it('counts the weaker side as the set, and both sides in the total', () => {
+    const at = new Date('2026-08-01T12:00:00Z');
+    expect(aggregateByDate([{ workoutDate: at, reps: 10, repsRight: 8, weight: 0 }])).toEqual([{ date: '2026-08-01', weight: 0, volume: 0, reps: 8, totalReps: 18 }]);
   });
 
   it('orders results by date ASC', async () => {

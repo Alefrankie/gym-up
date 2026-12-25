@@ -37,7 +37,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Lista desplegable | `Dropdown` | La única lista flotante (desplegables A): anclada a su disparador, en la capa superior (`popover`), abre abajo si cabe y si no arriba, se ajusta al viewport (8px + safe area) con scroll interno; filas de 48px, la elegida en `--surface-hi` con texto de acento y check, `sub`/`badge` o `lead` opcionales; flechas/Home/End/Enter/Escape y vuelta del foco. La usan `Select`, `SetTypeCell` (tipo de serie) y "Añadir serie" del ejercicio en curso. Nunca un popover propio. |
 | Desplegable de formulario | `Select` | Campo con aspecto de input que abre `Dropdown`. Nunca `<select>` nativo. |
 | Cifra | `StatTile` | `size`, `tone="ember"`, `inset` dentro de tarjeta. En `sm` la cifra larga encoge, no se parte. |
-| Resumen de sesión | `SessionStats` | Sobre `StatTile`. |
+| Resumen de sesión | `SessionStats` | Sobre `StatTile`. Sin kilos, las repeticiones ocupan el lugar del volumen (`sessionTotal`, `setText`): nunca «0 kg». |
 | Progreso circular | `ProgressRing` | |
 | Barra de progreso | `ProgressBar` | `value` null = indeterminado. |
 | Conteo animado | `CountUp` | |

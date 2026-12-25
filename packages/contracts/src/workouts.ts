@@ -129,6 +129,8 @@ export const workoutHistoryItemSchema = z.object({
   exerciseCount: z.number().int(),
   /** Sum of reps x weight over completed entries, in kg. */
   totalVolume: z.number(),
+  /** Every rep of the working sets, both sides counted: what a session without weight adds up to. */
+  totalReps: z.number().optional(),
   /** Completed warm-up, drop and to-failure sets. */
   warmupSets: z.number().int().default(0),
   dropSets: z.number().int().default(0),
