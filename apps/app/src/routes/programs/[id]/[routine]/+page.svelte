@@ -27,7 +27,7 @@
   import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { equipment, muscle } from '#lib/labels';
-  import { saveBody } from '#lib/programs';
+  import { saveProgram } from '#lib/programs';
   import { session } from '#lib/session';
   import ExercisePicker from '#lib/components/ExercisePicker.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -238,11 +238,7 @@
           ? { ...r, name: dayNameToSave(name, r.name), focus, weekday: weekday[0] ?? null, weekdays: [...weekday], exercises: exercises.map((e) => ({ ...e, muscleGroup: e.muscleGroup, id: e.id ?? crypto.randomUUID() })) }
           : r,
       );
-      detail = await api(`/programs/${programId}`, {
-        method: 'PUT',
-        body: saveBody(detail, { routines: routines as ProgramDetailDto['routines'] }),
-        schema: programDetailDtoSchema,
-      });
+      detail = await saveProgram(detail, { routines: routines as ProgramDetailDto['routines'] });
       const r = detail.routines.find((x) => x.id === routineId);
       if (r) exercises = r.exercises.map((e) => ({ ...e, key: e.id, secondaryMuscles: e.secondaryMuscles ?? [], sets: planOf(e) }));
       baseline = fingerprint();

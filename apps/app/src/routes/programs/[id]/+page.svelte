@@ -18,7 +18,7 @@
   import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { muscle } from '#lib/labels';
-  import { saveBody } from '#lib/programs';
+  import { saveProgram } from '#lib/programs';
   import { estimateMinutes, totalSets } from '#lib/workout-math';
   import { session } from '#lib/session';
   import BarList from '#lib/components/BarList.svelte';
@@ -108,11 +108,7 @@
     error = null;
     try {
       show(
-        await api(`/programs/${id}`, {
-          method: 'PUT',
-          body: saveBody(program, { name: programNameToSave(name, program.name), routines }),
-          schema: programDetailDtoSchema,
-        }),
+        await saveProgram({ ...program, routines: withNamedDays(program.routines) }, { name: programNameToSave(name, program.name), routines: $state.snapshot(routines) as ProgramDetailDto['routines'] }),
       );
       await invalidateCache(['/programs', '/workouts/today']);
       saved = true;
