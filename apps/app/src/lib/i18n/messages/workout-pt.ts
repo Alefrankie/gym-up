@@ -150,6 +150,7 @@ export const pt: Record<keyof typeof es, string> = {
   'workout.stepUp': 'Da última vez completaste todas as séries com {weight}.',
   'workout.stepUpLast': 'Da última vez levantaste {weight}, mais do que diz a tua rotina.',
   'workout.stepUpGo': 'Subir para {weight}',
+  'workout.stepUpDone': 'As séries por fazer ficam com {weight}.',
   'workout.removeSet': 'Eliminar série {n}',
   'workout.removeSetConfirm': 'A série {n} já está feita. Eliminar?',
   'workout.addDrop': 'Descida',

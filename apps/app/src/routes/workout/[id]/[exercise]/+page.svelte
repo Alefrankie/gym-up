@@ -3,7 +3,7 @@
   import ExerciseHero from '#lib/components/ExerciseHero.svelte';
   import RecentSessions from '#lib/components/RecentSessions.svelte';
   import { askConfirm } from '#lib/confirm.svelte';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { distanceUnit, distanceValue, parseDistance } from '#lib/distance';
   import { clock, isTimed, parseClock } from '#lib/timed';
@@ -60,6 +60,17 @@
   });
   const active = $derived(ex ? view.activeSet(ex) : null);
   const stepUp = $derived(ex ? view.stepUp(ex) : null);
+  let table = $state<HTMLElement>();
+  /** Told to screen readers: the button leaves with the offer. */
+  let stepped = $state<{ exerciseId: string; weight: string } | null>(null);
+  async function takeStepUp(to: number) {
+    if (!ex) return;
+    stepped = { exerciseId: ex.exerciseId, weight: `${weightText(to)} ${view.unit}` };
+    await view.takeStepUp(ex);
+    await tick();
+    // The keyboard goes on from the next set, not from the top of the page.
+    table?.querySelector<HTMLElement>('button[aria-pressed="false"]')?.focus({ preventScroll: true });
+  }
   /** The sets as rows of the shared set table; a set whose data has not arrived keeps its place, empty. */
   const setRows = $derived.by((): SetRowItem[] => {
     if (!ex) return [];
@@ -198,9 +209,11 @@
   {#if stepUp}
     <div class="stepup">
       <p>{t(stepUp.mastered ? 'workout.stepUp' : 'workout.stepUpLast', { weight: `${weightText(stepUp.from)} ${view.unit}` })}</p>
-      <button type="button" onclick={() => void view.takeStepUp(ex!)}><Icon name="up" size={16} /> {t('workout.stepUpGo', { weight: `${weightText(stepUp.to)} ${view.unit}` })}</button>
+      <button type="button" onclick={() => void takeStepUp(stepUp.to)}><Icon name="up" size={16} /> {t('workout.stepUpGo', { weight: `${weightText(stepUp.to)} ${view.unit}` })}</button>
     </div>
   {/if}
+  <p class="sr-only" role="status">{#if stepped?.exerciseId === ex.exerciseId}{t('workout.stepUpDone', { weight: stepped.weight })}{/if}</p>
+  <div bind:this={table}>
   <SetRows
     mode="log"
     rows={setRows}
@@ -314,6 +327,7 @@
       {/if}
     {/snippet}
   </SetRows>
+  </div>
 
   {#if barWeight > 0}<PlateLine weight={barWeight} unit={view.unit} exerciseId={ex.exerciseId} />{/if}
 
