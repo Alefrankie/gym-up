@@ -4,7 +4,10 @@
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { onDestroy, onMount, type Snippet } from 'svelte';
+  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import { askConfirm } from '#lib/confirm.svelte';
+  import { cancelWorkoutById } from '#lib/offline/start-workout';
+  import { sync } from '#lib/offline/sync.svelte';
   import { restTimer } from '#lib/offline/rest.svelte';
   import { setClock } from '#lib/offline/set-clock.svelte';
   import { WorkoutView } from '#lib/offline/workout-view.svelte';
@@ -60,6 +63,22 @@
     if (!view.live) void cancelWorkoutNotification(snap.startedAt);
     else void startWorkoutNotification(snap.startedAt);
   });
+  // Deleted on another device while it was open here: from then on no set could be saved. The person decides, once.
+  let asked = false;
+  $effect(() => {
+    if (sync.failed.some((f) => f.status === 404 && 'workoutId' in f.command && f.command.workoutId === id)) untrack(() => asked || view.checkGone());
+  });
+  $effect(() => {
+    if (view.gone && !asked) untrack(() => void decide());
+  });
+  async function decide() {
+    asked = true;
+    // Closing the dialog keeps the workout: nothing is lost by accident.
+    const remove = await askConfirm({ title: t('workout.goneTitle'), message: t('workout.goneAsk'), confirmLabel: t('workout.goneRemove'), cancelLabel: t('workout.goneKeep') });
+    if (!remove) return view.saveAgain();
+    await cancelWorkoutById(id);
+    await goto('/dashboard', { replaceState: true });
+  }
   onDestroy(() => {
     view.destroy();
     if (view.snap) void cancelWorkoutNotification(view.snap.startedAt);

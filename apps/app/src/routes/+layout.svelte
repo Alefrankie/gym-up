@@ -203,6 +203,7 @@
       title={req.title ?? t('common.confirmTitle')}
       message={req.message}
       confirmLabel={req.confirmLabel ?? t('common.confirm')}
+      cancelLabel={req.cancelLabel}
       danger={req.danger ?? true}
       onanswer={answerConfirm}
     />

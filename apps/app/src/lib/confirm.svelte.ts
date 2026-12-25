@@ -6,6 +6,8 @@ export type ConfirmRequest = {
   message: string;
   title?: string;
   confirmLabel?: string;
+  /** Says what the safe choice does, when "Cancel" would not. */
+  cancelLabel?: string;
   danger?: boolean;
 };
 

@@ -6,9 +6,10 @@
     title,
     message,
     confirmLabel,
+    cancelLabel = t('common.cancel'),
     danger = true,
     onanswer,
-  }: { title: string; message: string; confirmLabel: string; danger?: boolean; onanswer: (ok: boolean) => void } = $props();
+  }: { title: string; message: string; confirmLabel: string; cancelLabel?: string; danger?: boolean; onanswer: (ok: boolean) => void } = $props();
 
   let dialog: HTMLDialogElement;
   let cancelButton: HTMLButtonElement;
@@ -39,7 +40,7 @@
     <h2 id="{id}-title">{title}</h2>
     <p id="{id}-msg">{message}</p>
     <div class="actions">
-      <button type="button" bind:this={cancelButton} class="ghost" onclick={() => onanswer(false)}>{t('common.cancel')}</button>
+      <button type="button" bind:this={cancelButton} class="ghost" onclick={() => onanswer(false)}>{cancelLabel}</button>
       <button type="button" class:danger onclick={() => onanswer(true)}>{confirmLabel}</button>
     </div>
   </div>

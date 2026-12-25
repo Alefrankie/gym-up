@@ -75,6 +75,8 @@ export class WorkoutView {
   snap = $state<WorkoutSnapshot | null>(null);
   error = $state<string | null>(null);
   finishing = $state(false);
+  /** The server no longer has this workout: it was deleted on another device. */
+  gone = $state(false);
   cancelling = $state(false);
   now = $state(Date.now());
 
@@ -448,10 +450,38 @@ export class WorkoutView {
     }
   }
 
+  /** The server refused a set because its workout is not there: finds out whether it was deleted on another device. */
+  checkGone(): void {
+    if (!this.gone) void this.#mergeServer();
+  }
+
+  /** Deleted on another device but kept on this one: the server gets it again, whole. */
+  async saveAgain(): Promise<void> {
+    const snap = this.snap;
+    if (!snap) return;
+    this.gone = false;
+    await sync.outbox.dropWorkout(this.#id);
+    await sync.enqueue({ type: 'start-workout', id: this.#id, routineDayId: snap.routineDayId, ...(snap.day ? { date: snap.day } : { startedOn: localDay(new Date(snap.startedAt)) }) });
+    for (const ex of snap.exercises) {
+      for (const n of this.setNumbers(ex)) {
+        const r = this.row(ex.exerciseId, n);
+        if (!r?.completed) continue;
+        await this.#send(ex.exerciseId, n, r, true);
+        for (const [i, d] of (r.drops ?? []).entries()) if (d.completed) await this.#sendDrop(ex.exerciseId, n, i, d);
+      }
+    }
+    if (snap.status === 'completed') {
+      const durationSeconds = snap.endedAt ? Math.round((snap.endedAt - snap.startedAt) / 1000) : 0;
+      await sync.enqueue({ type: 'finish-workout', workoutId: this.#id, ...(durationSeconds > 0 ? { durationSeconds } : {}) });
+    }
+    await saveSnapshot(snap);
+  }
+
   /** Brings in what the server knows, without touching sets that still have a pending local change. */
   async #mergeServer(again = 2): Promise<void> {
     const snap = this.snap;
     if (!snap) return;
+    const starting = await sync.outbox.hasPendingStart(this.#id);
     try {
       // What was waiting when the question was asked, or was queued since, may be missing from the answer even if it
       // has been sent by now.
@@ -499,7 +529,8 @@ export class WorkoutView {
       }
       if (detail.workout.status === 'completed' && !snap.editing) snap.status = 'completed';
       await saveSnapshot(snap);
-    } catch {
+    } catch (e) {
+      if (!starting && e instanceof ApiRequestError && e.code === 'WorkoutNotFoundError') this.gone = true;
       /* offline or the start command has not reached the server yet: keep the local copy */
     }
   }

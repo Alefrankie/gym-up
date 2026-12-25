@@ -185,6 +185,8 @@ export class Outbox {
       if (c.type === 'start-workout') startNeverSent = i.attempts === 0 && i.seq !== this.sending;
       await idb.delete('outbox', i.seq!);
     }
+    // What the server refused goes too: trying it again only makes sense with its workout.
+    for (const f of await this.failed()) if ('workoutId' in f.command && f.command.workoutId === workoutId) await idb.delete('failed', f.seq);
     return startNeverSent;
   }
 
@@ -203,6 +205,11 @@ export class Outbox {
       if (i.command.type === 'upsert-set' && i.command.workoutId === workoutId) ids.add(i.command.set.id);
     }
     return ids;
+  }
+
+  /** True while the server has yet to hear of this workout: until then, not finding it there means nothing. */
+  async hasPendingStart(workoutId: string): Promise<boolean> {
+    return (await this.items()).some((i) => i.command.type === 'start-workout' && i.command.id === workoutId);
   }
 
   /** True while a set removal of this workout has not reached the server: its set numbers there are still the old ones. */
