@@ -207,6 +207,7 @@ export const pt: Record<keyof typeof es, string> = {
   'sets.count.other': '{n} séries',
   'sets.repsTarget': '{reps} reps',
   'sets.changeType': 'Série {n}: {type}. Mudar tipo',
+  'sets.holdToChange': 'Série {n}: {type}. Mantém premido para mudar o tipo',
   'sets.normal.label': 'Normal',
   'sets.normal.short': '',
   'sets.normal.hint': 'Série de trabalho',

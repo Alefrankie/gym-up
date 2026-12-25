@@ -1,5 +1,5 @@
 import { API_URL } from './config';
-import { alreadyGone, NetworkError } from './errors';
+import { alreadyGone, arrived, NetworkError } from './errors';
 import { failure } from './failure';
 import { tokenStore } from './token';
 
@@ -24,7 +24,7 @@ async function send(path: string, init: RequestInit & { timeoutMs?: number }): P
 
 /** Downloads an owner-only image (an `<img>` tag cannot send the bearer token). */
 export async function fetchBlob(path: string): Promise<Blob> {
-  return (await send(path, { method: 'GET' })).blob();
+  return arrived((await send(path, { method: 'GET' })).blob());
 }
 
 /** Uploads raw bytes (photos). Idempotent on the server by the id in the path. */

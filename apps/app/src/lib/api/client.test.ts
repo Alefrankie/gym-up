@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteRequest } from './binary';
-import { api, ApiRequestError } from './client';
+import { z } from 'zod';
+import { deleteRequest, fetchBlob } from './binary';
+import { api, ApiRequestError, NetworkError } from './client';
 import { t } from '#lib/i18n';
 import { onSessionExpired, tokenStore } from './token';
 
@@ -116,5 +117,31 @@ describe('deleting what is already gone', () => {
   it('still fails for an address that does not exist', async () => {
     gone({ statusCode: 404, message: 'Cannot DELETE /suplements/x' });
     await expect(api('/suplements/x', { method: 'DELETE' })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('an answer that does not arrive whole', () => {
+  const cut = () =>
+    vi.fn(async () => {
+      let sent = false;
+      const body = new ReadableStream({
+        pull(c) {
+          if (sent) return c.error(new DOMException('signal timed out', 'TimeoutError'));
+          sent = true;
+          c.enqueue(new TextEncoder().encode('{"id":'));
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+
+  it('is a lost connection, so the saved copy shows and a queued change is sent again', async () => {
+    vi.stubGlobal('fetch', cut());
+    await expect(api('/workouts', { body: {}, schema: z.object({ id: z.string() }) })).rejects.toBeInstanceOf(NetworkError);
+    await expect(fetchBlob('/photos/1')).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('is the same when a page answers instead of the server', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Accept the terms</html>', { status: 200 })));
+    await expect(api('/programs', { schema: z.object({}) })).rejects.toBeInstanceOf(NetworkError);
   });
 });

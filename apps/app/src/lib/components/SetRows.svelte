@@ -147,7 +147,6 @@
               {disabled}
               onactivate={() => onactivate?.(r)}
               onpick={(type) => onretype(r, type)}
-              label={toggleLabel(r)}
             >{r.mark}</SetTypeCell>
           {:else}
             <SetTypeCell n={r.cellN} type={r.type} triggerClass="mark" {disabled} onpick={(type) => onretype(r, type)} />

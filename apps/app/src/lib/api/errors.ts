@@ -29,3 +29,15 @@ export class NetworkError extends Error {
     this.name = 'NetworkError';
   }
 }
+
+/**
+ * The content of an answer that began well. The signal can still drop halfway, or someone else's page can answer:
+ * either way the server's word never arrived, which is not the same as the server refusing.
+ */
+export async function arrived<T>(content: Promise<T>): Promise<T> {
+  try {
+    return await content;
+  } catch {
+    throw new NetworkError();
+  }
+}

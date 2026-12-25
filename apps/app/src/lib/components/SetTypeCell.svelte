@@ -17,7 +17,6 @@
     disabled = false,
     onpick,
     onactivate,
-    label,
     triggerClass = '',
     children,
   }: {
@@ -26,7 +25,6 @@
     disabled?: boolean;
     onpick: (type: SetType) => void;
     onactivate?: () => void;
-    label?: string;
     triggerClass?: string;
     children?: Snippet;
   } = $props();
@@ -71,7 +69,7 @@
   {disabled}
   aria-haspopup={onactivate ? undefined : 'listbox'}
   aria-expanded={open}
-  aria-label={label ?? t('sets.changeType', { n, type: st.label })}
+  aria-label={t(onactivate ? 'sets.holdToChange' : 'sets.changeType', { n, type: st.label })}
   class:custom={!!onactivate}
   data-nodrag={onactivate ? '' : undefined}
   onpointerdown={pressStart}
