@@ -76,8 +76,17 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Hours and minutes for two boxes, rounded together: 59 min 40 s is 1 h 0 min, never "60 min". */
+export function hoursMinutes(seconds: number): [number, number] {
+  const total = Math.round(seconds / 60);
+  return [Math.floor(total / 60), total % 60];
+}
+
 /** "3'30\"" */
-export const formatRest = (seconds: number) => `${Math.floor(seconds / 60)}'${String(Math.round(seconds % 60)).padStart(2, '0')}"`;
+export function formatRest(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`;
+}
 
 /**
  * Average and median rest between ticked sets, from when each was ticked. Gaps over 15 min are a pause,

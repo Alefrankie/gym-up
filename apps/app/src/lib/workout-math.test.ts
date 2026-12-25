@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { estimateMinutes } from './workout-math';
+import { estimateMinutes, formatRest, hoursMinutes } from './workout-math';
+
+describe('rounding', () => {
+  it('never shows 60 minutes or 60 seconds', () => {
+    expect(hoursMinutes(3580)).toEqual([1, 0]);
+    expect(hoursMinutes(2700)).toEqual([0, 45]);
+    expect(formatRest(119.6)).toBe(`2'00"`);
+    expect(formatRest(90)).toBe(`1'30"`);
+  });
+});
 
 describe('estimateMinutes', () => {
   it('counts 45 s of work and 90 s of rest a set', () => {

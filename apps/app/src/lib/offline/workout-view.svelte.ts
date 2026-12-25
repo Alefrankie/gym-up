@@ -949,7 +949,12 @@ export class WorkoutView {
     const snap = this.snap;
     if (!snap) return { clockSeconds: null, suggestedSeconds: 0, doubtful: false };
     const rows = Object.values(snap.rows).filter((r) => r.completed);
-    const estimate = Math.max(10, Math.round((rows.length * 135 + 300) / 300) * 5) * 60;
+    // The work of each set done (its own time when it has one) plus its rest, and five minutes to get going.
+    const work = snap.exercises.reduce(
+      (n, e) => n + this.doneSets(e).reduce((m, s) => m + (s.seconds ?? 45) + (e.restSeconds ?? REST_SECONDS), 0),
+      300,
+    );
+    const estimate = Math.max(10, Math.min(360, Math.round(work / 300) * 5)) * 60;
     const before = snap.endedAt ? Math.round((snap.endedAt - snap.startedAt) / 1000) : 0;
     if (snap.editing && before > 0) return { clockSeconds: null, suggestedSeconds: before, doubtful: false };
     if (snap.day) return { clockSeconds: null, suggestedSeconds: estimate, doubtful: true };

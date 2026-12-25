@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { t, tn } from '#lib/i18n';
   import type { WorkoutView } from '#lib/offline/workout-view.svelte';
-  import { bodyWeightKg, estimateKcal, formatDuration, knownBodyWeightKg, restStats, saveBodyWeightKg } from '#lib/workout-math';
+  import { bodyWeightKg, estimateKcal, formatDuration, hoursMinutes, knownBodyWeightKg, restStats, saveBodyWeightKg } from '#lib/workout-math';
   import { bodyLimits, bodyToDisplay, bodyToKg } from '#lib/weight';
   import Icon from './Icon.svelte';
   import SessionStats from './SessionStats.svelte';
@@ -15,8 +15,9 @@
   let { view, onclose }: { view: WorkoutView; onclose: () => void } = $props();
 
   const d = untrack(() => view.duration);
-  let hours = $state(Math.floor(d.suggestedSeconds / 3600));
-  let minutes = $state(Math.round((d.suggestedSeconds % 3600) / 60));
+  const suggested = hoursMinutes(d.suggestedSeconds);
+  let hours = $state(suggested[0]);
+  let minutes = $state(suggested[1]);
   // Shown in the unit of the workout, stored in kg. Empty until the person gives one; the estimate is only a placeholder.
   const known = knownBodyWeightKg();
   const shownBody = untrack(() => (known === null ? null : bodyToDisplay(known, view.unit)));
@@ -39,8 +40,7 @@
 
   function useClock() {
     if (d.clockSeconds == null) return;
-    hours = Math.floor(d.clockSeconds / 3600);
-    minutes = Math.round((d.clockSeconds % 3600) / 60);
+    [hours, minutes] = hoursMinutes(d.clockSeconds);
   }
 
   async function save() {
