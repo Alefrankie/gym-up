@@ -26,11 +26,16 @@
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
   import { blobToBase64, compressImage } from '#lib/image';
   import { withoutThousands } from '#lib/number-format';
+  import { localDay, relativeDay } from '#lib/dates';
+  import { facts } from '#lib/facts';
+  import { mealDays, MEALS_SHOWN } from '#lib/meal-days';
   import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import FirstStep from '#lib/components/FirstStep.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import MealPhoto from '#lib/components/MealPhoto.svelte';
+  import Overlay from '#lib/components/Overlay.svelte';
   import RecipeBrowser from '#lib/components/RecipeBrowser.svelte';
 
   interface Draft {
@@ -81,7 +86,7 @@
       // Each part shows as soon as it arrives.
       await Promise.all([
         cachedGet('/nutrition/summary', dailySummarySchema, { onCached: (c) => (summary = c.data) }).then((r) => (summary = r.data)),
-        cachedGet('/nutrition/entries?limit=30', nutritionHistoryResponseSchema, { onCached: (c) => showEntries(c.data) }).then((r) => showEntries(r.data)),
+        cachedGet(`/nutrition/entries?limit=${MEALS_SHOWN}`, nutritionHistoryResponseSchema, { onCached: (c) => showEntries(c.data) }).then((r) => showEntries(r.data)),
       ]);
     } catch (e) {
       error = describe(e, t('nutrition.loadError'));
@@ -238,7 +243,11 @@
     }
     return m;
   });
-  const time = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+  const days = $derived(mealDays(entries));
+  const today = localDay();
+  const dayTitle = (day: string) => relativeDay(day, today).replace(/^./, (c) => c.toUpperCase());
+  let photo = $state<{ url: string; name: string } | null>(null);
   let editingGoal = $state(false);
 </script>
 
@@ -344,25 +353,35 @@
     <!-- Only once the day has loaded: before that, "none yet" may not be true. -->
     {#if summary && entriesReady}<FirstStep icon="utensils" title={t('nutrition.empty')} text={t('nutrition.emptyText')} />{/if}
   {:else}
-    <SectionHeader title={t('nutrition.recent')} />
-    <ul class="list">
-      {#each entries as e (e.id)}
-        <li>
-          <div class="row-body">
-            <Icon name="utensils" size={18} />
-            <span class="grow">
-              <strong>{Math.round(e.totalCalories)} kcal</strong>
-              {#if e.totalProtein || e.totalCarbs || e.totalFat}<span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>{/if}
-              <span class="muted">{mealName(e) || t('nutrition.meal')} · {time(e.loggedAt)}</span>
-            </span>
-          </div>
-          <button type="button" class="icon ghost" onclick={() => removeEntry(e)} aria-label={t('nutrition.deleteLabel')}><Icon name="trash" size={18} /></button>
-        </li>
-      {/each}
-    </ul>
+    {#each days as d (d.day)}
+      <!-- Today's sum is already in the card above. -->
+      <SectionHeader title={dayTitle(d.day)} subtitle={d.day !== today && d.calories !== null ? `${d.calories} kcal` : undefined} />
+      <ul class="list">
+        {#each d.meals as e (e.id)}
+          {@const name = mealName(e) || t('nutrition.meal')}
+          <li>
+            <div class="row-body">
+              {#if e.hasPhoto}<MealPhoto id={e.id} {name} onopen={(url) => (photo = { url, name })} />{/if}
+              <span class="grow">
+                <strong class="name-line">{name}</strong>
+                <span class="muted">{facts(`${Math.round(e.totalCalories)} kcal`, time(e.loggedAt))}</span>
+                {#if e.totalProtein || e.totalCarbs || e.totalFat}<span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>{/if}
+              </span>
+            </div>
+            <button type="button" class="icon ghost" onclick={() => removeEntry(e)} aria-label={t('nutrition.deleteNamed', { name })}><Icon name="trash" size={18} /></button>
+          </li>
+        {/each}
+      </ul>
+    {/each}
   {/if}
   {:else}
     <RecipeBrowser />
+  {/if}
+
+  {#if photo}
+    <Overlay title={photo.name} onclose={() => (photo = null)}>
+      <img class="plate" src={photo.url} alt={photo.name} />
+    </Overlay>
   {/if}
 </main>
 
@@ -520,8 +539,14 @@
   .list .grow span:first-child {
     display: block;
   }
-  .row-body :global(svg) {
-    flex: none;
-    color: var(--muted);
+  .name-line {
+    overflow-wrap: anywhere;
+  }
+  .plate {
+    display: block;
+    max-width: 100%;
+    max-height: 75vh;
+    margin: 0 auto;
+    border-radius: var(--radius-card);
   }
 </style>

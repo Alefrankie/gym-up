@@ -1,0 +1,30 @@
+import type { NutritionEntryDto } from '@gym-up/contracts';
+import { dayOf } from './dates';
+
+/** How many meals the screen asks for. */
+export const MEALS_SHOWN = 30;
+
+export interface MealDay {
+  /** YYYY-MM-DD on the phone's calendar. */
+  day: string;
+  meals: NutritionEntryDto[];
+  /** Null when the list may have been cut in the middle of this day: its sum would be too low. */
+  calories: number | null;
+}
+
+/** The meals by day, newest first. */
+export function mealDays(entries: NutritionEntryDto[]): MealDay[] {
+  const days = new Map<string, NutritionEntryDto[]>();
+  for (const e of [...entries].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))) {
+    const day = dayOf(e.loggedAt);
+    const meals = days.get(day);
+    if (meals) meals.push(e);
+    else days.set(day, [e]);
+  }
+  const cut = entries.length >= MEALS_SHOWN;
+  return [...days].map(([day, meals], i) => ({
+    day,
+    meals,
+    calories: cut && i === days.size - 1 ? null : Math.round(meals.reduce((sum, e) => sum + e.totalCalories, 0)),
+  }));
+}

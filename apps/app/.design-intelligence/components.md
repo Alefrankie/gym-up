@@ -22,6 +22,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 |---|---|---|
 | Navegación principal | `AppNav` | Dock flotante solo iconos. Con el móvil apaisado (alto ≤ 500px, ancho ≥ 720px) es una columna en el margen izquierdo; `ActionBar dock` y el «+» de la biblioteca usan la misma consulta. |
 | Atrás en páginas | `BackLink` | Un solo estilo. Si la pantalla anterior es ese padre, retrocede de verdad: la lista vuelve a la misma fila (`src/lib/keep-place.ts`). Con `anywhere`, para pantallas a las que se llega desde varios sitios, vuelve a la anterior; con un enlace directo va a `href`, nunca fuera de la app. Los modales usan el botón de `Overlay`. |
+| Foto de una comida | `MealPhoto` | Miniatura de 48px al inicio de la fila; carga cerca de la vista y al tocarla abre `Overlay`. Sin foto no hay hueco. |
 | Antes y después | `PhotoCompare` | Dos fotos de progreso enteras (sin recortar) y del mismo tamaño, siempre la más antigua a la izquierda. Con más de dos, se marca un lado y la tira de miniaturas lo cambia. |
 | Pantalla modal | `Overlay` | `hideTitle` cuando el contenido ya muestra el nombre. |
 | Hoja inferior | `Sheet` | Para selectores y contenido propio. Los menús de acciones usan `ActionSheet`. |

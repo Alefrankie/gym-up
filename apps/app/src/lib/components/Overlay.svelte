@@ -122,6 +122,11 @@
     text-align: center;
     text-wrap: balance;
     overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
   }
   .round {
     display: grid;

@@ -189,11 +189,11 @@ export const pt: Record<keyof typeof es, string> = {
   'nutrition.analyzing': 'A analisar…',
   'nutrition.photo': 'Foto do prato',
   'nutrition.manual': 'Adicionar à mão',
-  'nutrition.recent': 'Últimas refeições',
   'nutrition.empty': 'Ainda não registaste refeições',
   'nutrition.emptyText': 'Tira uma foto do prato ou adiciona à mão, e vês as calorias e os macros do dia.',
   'nutrition.macrosShort': 'P {p} · H {c} · G {f}',
-  'nutrition.deleteLabel': 'Apagar refeição',
+  'nutrition.deleteNamed': 'Apagar {name}',
+  'nutrition.openPhoto': 'Ver a foto de {name}',
 
   'photos.needsConnection': 'As fotos precisam de ligação à internet.',
   'photos.disabled': 'As fotos ainda não estão ativas no servidor.',
