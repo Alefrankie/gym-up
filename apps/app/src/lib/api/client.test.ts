@@ -73,3 +73,31 @@ describe('api() on 401', () => {
     expect(error).toMatchObject({ status: 400, code: 'ValidationError', field: 'email' });
   });
 });
+
+describe('api() when the server stumbles', () => {
+  const answers = (...statuses: number[]) => vi.fn(async () => new Response(JSON.stringify({ ok: true, message: 'x' }), { status: statuses.shift()!, headers: { 'content-type': 'application/json' } }));
+
+  it('asks a read once more, and gives up after that', async () => {
+    const once = answers(500, 200);
+    vi.stubGlobal('fetch', once);
+    await expect(api('/progress/records')).resolves.toBeUndefined();
+    expect(once).toHaveBeenCalledTimes(2);
+
+    const always = answers(503, 503, 200);
+    vi.stubGlobal('fetch', always);
+    await expect(api('/progress/records')).rejects.toMatchObject({ status: 503 });
+    expect(always).toHaveBeenCalledTimes(2);
+  });
+
+  it('never repeats a write, nor a read that was refused', async () => {
+    const write = answers(500, 200);
+    vi.stubGlobal('fetch', write);
+    await expect(api('/workouts', { body: {} })).rejects.toBeInstanceOf(ApiRequestError);
+    expect(write).toHaveBeenCalledTimes(1);
+
+    const refused = answers(404, 200);
+    vi.stubGlobal('fetch', refused);
+    await expect(api('/workouts/x')).rejects.toMatchObject({ status: 404 });
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+});

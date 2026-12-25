@@ -18,18 +18,23 @@ interface RequestOptions<T> {
   token?: string;
 }
 
+/** A moment for a server that stumbled, before the one extra try a read gets. */
+const RETRY_AFTER_MS = 700;
+
 /**
  * Typed fetch wrapper: bearer token, JSON in/out, response validated with the
- * contracts package. A 401 to the stored token forgets it and sends the UI back to login.
+ * contracts package. A read the server fails to answer (5xx) is asked once more: many cards have
+ * nothing to show without it and nowhere to say so. Writes are never repeated here.
+ * A 401 to the stored token forgets it and sends the UI back to login.
  */
 export async function api<T = void>(path: string, options: RequestOptions<T> = {}): Promise<T> {
   const token = options.token ?? tokenStore.get();
   // The server decides "today" on this person's calendar (DR-0046).
   const zone = timeZone();
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
+  const method = options.method ?? (options.body === undefined ? 'GET' : 'POST');
+  const send = () =>
+    fetch(`${API_URL}${path}`, {
+      method,
       headers: {
         ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(zone ? { 'x-time-zone': zone } : {}),
@@ -38,6 +43,13 @@ export async function api<T = void>(path: string, options: RequestOptions<T> = {
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
     });
+  let res: Response;
+  try {
+    res = await send();
+    if (res.status >= 500 && method === 'GET') {
+      await new Promise((done) => setTimeout(done, RETRY_AFTER_MS));
+      res = await send();
+    }
   } catch {
     throw new NetworkError();
   }
