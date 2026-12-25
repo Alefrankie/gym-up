@@ -212,6 +212,7 @@ export class WorkoutsController {
       setType: body.setType,
       dropIndex: body.dropIndex,
       bodyWeightKgAtSet: body.bodyWeightKgAtSet,
+      durationSeconds: body.durationSeconds,
     });
     return toWorkoutEntryDto(result.entry);
   }

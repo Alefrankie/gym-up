@@ -5,6 +5,7 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { deleteRequest, uploadBlob } from '#lib/api/binary';
   import { compressImage } from '#lib/image';
+  import { clock } from '#lib/timed';
   import { day, forgetPhoto, photoUrl, today, volume, weight } from '#lib/community';
   import { relativeDay } from '#lib/dates';
   import { exerciseName } from '#lib/exercise-name';
@@ -131,7 +132,7 @@
       {#each w.exercises.slice(0, SHOWN) as e (e.exerciseId)}
         <li>
           <span class="name">{exerciseName(e.name)}</span>
-          <span class="num">{e.sets} × {reps(e)}{#if e.topWeightKg}{' · '}{weight(e.topWeightKg)}{/if}</span>
+          <span class="num">{e.sets} × {e.seconds ? clock(e.seconds / Math.max(1, e.sets)) : reps(e)}{#if e.topWeightKg}{' · '}{weight(e.topWeightKg)}{/if}</span>
         </li>
       {/each}
     </ul>

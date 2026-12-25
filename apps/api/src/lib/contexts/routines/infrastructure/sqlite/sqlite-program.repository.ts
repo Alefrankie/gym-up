@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, getTableColumns, inArray, lt, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
+import { compareSets } from '@/lib/shared/set-mark';
 import { isOneOf, readTogether, writeTogether } from '@/lib/db/write';
 import {
   exercises,
@@ -285,6 +286,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         weight: workoutEntries.weight,
         reps: workoutEntries.reps,
         repsRight: workoutEntries.repsRight,
+        durationSeconds: workoutEntries.durationSeconds,
         setNumber: workoutEntries.setNumber,
         setType: workoutEntries.setType,
         dropIndex: workoutEntries.dropIndex,
@@ -312,23 +314,22 @@ export class SqliteProgramRepository implements ProgramRepository {
     for (const raw of rows) {
       const r = raw.repsRight === null ? raw : { ...raw, reps: Math.min(raw.reps, raw.repsRight) };
       if (r.setType === 'warmup' || r.dropIndex > 0) continue;
+      const mark = { weight: r.weight, reps: r.reps, ...(r.durationSeconds === null ? {} : { seconds: r.durationSeconds }) };
+      const beats = (b: { weight: number; reps: number; seconds?: number }) => compareSets(r, { ...b, durationSeconds: b.seconds }) > 0;
       const rec = records.get(r.exerciseId);
-      if (!rec || r.weight > rec.weight || (r.weight === rec.weight && r.reps > rec.reps)) {
-        records.set(r.exerciseId, { weight: r.weight, reps: r.reps, date: r.date.toISOString() });
+      if (!rec || beats(rec)) {
+        records.set(r.exerciseId, { ...mark, date: r.date.toISOString() });
       }
       const seen = sessionOf.get(r.exerciseId);
       if (seen && seen !== r.workoutId) continue;
       sessionOf.set(r.exerciseId, r.workoutId);
       const best = result.get(r.exerciseId);
       if (!best) {
-        result.set(r.exerciseId, { weight: r.weight, reps: r.reps, date: r.date.toISOString(), sets: [{ reps: r.reps, weight: r.weight }], record: records.get(r.exerciseId)! });
+        result.set(r.exerciseId, { ...mark, date: r.date.toISOString(), sets: [mark], record: records.get(r.exerciseId)! });
         continue;
       }
-      best.sets.push({ reps: r.reps, weight: r.weight });
-      if (r.weight > best.weight || (r.weight === best.weight && r.reps > best.reps)) {
-        best.weight = r.weight;
-        best.reps = r.reps;
-      }
+      best.sets.push(mark);
+      if (beats(best)) Object.assign(best, mark);
     }
     for (const [id, last] of result) last.record = records.get(id) ?? last.record;
     return result;

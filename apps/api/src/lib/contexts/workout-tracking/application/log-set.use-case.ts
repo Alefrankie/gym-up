@@ -55,6 +55,11 @@ export interface LogSetInput {
    * command, or editing from a device that knows nothing about it, never erases the capture.
    */
   bodyWeightKgAtSet?: number | null;
+  /**
+   * Time of the set in seconds (DR-0016). Kept only when the exercise is done by time. Null/undefined (an older client)
+   * keeps whatever the entry already had.
+   */
+  durationSeconds?: number | null;
 }
 
 export type LogSetResult =
@@ -119,12 +124,11 @@ export class LogSetUseCase {
     // 5. A body weight belongs only to a lift where the lifter's own mass is part of the load. On
     // anything else the capture is dropped — a wrong field must not fail the set, and the row keeps
     // whatever it already had, so nothing written before this guard is rewritten here.
-    const captured =
-      input.bodyWeightKgAtSet != null &&
-      (await this.workoutRepository.getExerciseType(input.exerciseId)) ===
-        'bodyweight_reps'
-        ? input.bodyWeightKgAtSet
-        : null;
+    const type =
+      input.bodyWeightKgAtSet != null || input.durationSeconds != null ? await this.workoutRepository.getExerciseType(input.exerciseId) : undefined;
+    const captured = input.bodyWeightKgAtSet != null && type === 'bodyweight_reps' ? input.bodyWeightKgAtSet : null;
+    // A time belongs only to an exercise done by time, with the same care: a wrong field never fails the set.
+    const seconds = input.durationSeconds != null && (type === 'duration' || type === 'distance_duration') ? input.durationSeconds : (existing?.durationSeconds ?? null);
 
     // 6. Per-side reps belong only to a unilateral exercise (DR-0040); a bilateral set stores null.
     let repsRight: number | null = null;
@@ -146,6 +150,7 @@ export class LogSetUseCase {
           setType: input.setType ?? existing.setType,
           // The first capture wins: a profile that changed later must not rewrite history.
           bodyWeightKgAtSet: existing.bodyWeightKgAtSet ?? captured,
+          durationSeconds: seconds,
         },
         input.userId,
       );
@@ -165,6 +170,7 @@ export class LogSetUseCase {
           notes: input.notes,
           setType: input.setType ?? 'normal',
           bodyWeightKgAtSet: captured,
+          durationSeconds: seconds,
         },
         input.userId,
       );
@@ -219,6 +225,10 @@ export class LogSetUseCase {
       throw new LogSetValidationError(
         `bodyWeightKgAtSet out of range: ${body} (must be 25..300)`,
       );
+    }
+    const seconds = input.durationSeconds;
+    if (seconds !== undefined && seconds !== null && (!Number.isInteger(seconds) || seconds < 1 || seconds > WorkoutEntryRules.MaxSeconds)) {
+      throw new LogSetValidationError(`durationSeconds out of range: ${seconds} (must be 1..${WorkoutEntryRules.MaxSeconds})`);
     }
     if (input.notes !== null && input.notes.length > WorkoutEntryRules.MaxNotesLength) {
       throw new LogSetValidationError(

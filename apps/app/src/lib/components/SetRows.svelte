@@ -55,6 +55,8 @@
     disabled = false,
     bodyweight = false,
     split = false,
+    timed = false,
+    unweighted = false,
     restAfter = null,
     maxDrops = 0,
     addLabel,
@@ -82,6 +84,10 @@
     bodyweight?: boolean;
     /** Log, unilateral exercise: the reps cell holds a left and a right box (DR-0040). */
     split?: boolean;
+    /** The exercise is done by time: the reps cell holds a clock ("0:45"). */
+    timed?: boolean;
+    /** Nothing is lifted (treadmill, bike): no weight cell. */
+    unweighted?: boolean;
     /** Log: `n` of the row the rest countdown sits under. */
     restAfter?: number | null;
     maxDrops?: number;
@@ -109,11 +115,11 @@
   const toggleLabel = (row: SetRowItem) => (row.done ? t('workout.uncheckSet', { n: row.n }) : t('workout.checkSet', { n: row.n }));
 </script>
 
-<div class="table" role="group" aria-label={t('workout.sets')}>
+<div class="table" class:unweighted role="group" aria-label={t('workout.sets')}>
   {#if heads}<div class="heads">
     <span>{heads[0]}</span>
     <span>{heads[1]}</span>
-    <span>{heads[2]}</span>
+    {#if !unweighted}<span>{heads[2]}</span>{/if}
     <span></span>
   </div>{/if}
   <SortableRows
@@ -181,11 +187,11 @@
                 onblur={field((el) => onreps(r, el, 'blur'))}
                 onchange={field((el) => onreps(r, el, 'change'))}
                 {disabled}
-                aria-label={log ? t('workout.setReps', { n: r.n }) : t('plan.setReps', { n: r.n })}
+                aria-label={timed ? t('workout.setTime', { n: r.n }) : log ? t('workout.setReps', { n: r.n }) : t('plan.setReps', { n: r.n })}
               />
             </span>
           {/if}
-          <span class="cellwrap">
+          {#if !unweighted}<span class="cellwrap">
             <input
               type="text"
               inputmode="decimal"
@@ -202,7 +208,7 @@
                   : t('workout.setWeight', { n: r.n, unit })
                 : t('plan.setWeight', { n: r.n, unit })}
             />
-          </span>
+          </span>{/if}
           {#if log}
             <button type="button" class="chk" class:on={r.done} {disabled} aria-pressed={r.done} aria-label={toggleLabel(r)} onclick={() => onactivate?.(r)}>{#if r.done}<Icon name="check" size={16} />{/if}</button>
           {:else}
@@ -346,6 +352,10 @@
   }
   .table .set {
     grid-template-columns: 44px 1fr 1fr 44px;
+  }
+  .table.unweighted .set,
+  .table.unweighted .heads {
+    grid-template-columns: 44px 1fr 44px;
   }
   .chk {
     position: relative;

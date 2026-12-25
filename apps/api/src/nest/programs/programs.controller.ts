@@ -66,6 +66,7 @@ export function toProgramDetailDto(tree: ProgramTree): ProgramDetailDto {
         muscleGroup: s.exercise.muscleGroup,
         secondaryMuscles: parseMuscles(s.exercise.secondaryMuscles),
         equipment: s.exercise.equipment,
+        type: s.exercise.exerciseType,
         targetSets: s.targetSets,
         targetReps: s.targetReps,
         warmupSets: s.warmupSets,

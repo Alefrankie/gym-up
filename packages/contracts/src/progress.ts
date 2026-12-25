@@ -22,6 +22,9 @@ export const chartPointSchema = z.object({
   reps: z.number().optional(),
   /** Every rep of the day, both sides counted. */
   totalReps: z.number().optional(),
+  /** Longest set and total time of the day, in seconds; only when it had sets done by time. */
+  seconds: z.number().optional(),
+  totalSeconds: z.number().optional(),
 });
 export type ChartPointDto = z.infer<typeof chartPointSchema>;
 
@@ -34,6 +37,8 @@ export const personalRecordSchema = z.object({
   /** kg; 0 for a set done without added weight. */
   weight: z.number(),
   reps: z.number().int(),
+  /** Time of the set in seconds, for an exercise done by time; null when it was counted in reps. */
+  seconds: z.number().int().nullish(),
   /** First day it was reached, YYYY-MM-DD (UTC). */
   date: z.string(),
   /** Best estimated one-rep max, kg (Epley, sets of 12 reps or fewer). */

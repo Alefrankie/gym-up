@@ -202,7 +202,7 @@ export const routineExercises = sqliteTable('routine_exercises', {
   restSeconds: integer('rest_seconds'),
   notes: text('notes'),
   /** JSON [{ reps, type }] per set; null means targetSets normal sets of targetReps. */
-  setPlan: text('set_plan', { mode: 'json' }).$type<{ reps: number; type: 'normal' | 'warmup' | 'drop' | 'failure'; weight?: number }[]>(),
+  setPlan: text('set_plan', { mode: 'json' }).$type<{ reps: number; type: 'normal' | 'warmup' | 'drop' | 'failure'; weight?: number; seconds?: number }[]>(),
 });
 
 export type RoutineExercise = typeof routineExercises.$inferSelect;
@@ -276,6 +276,8 @@ export const workoutEntries = sqliteTable('workout_entries', {
    * all sharing the set's `set_number`. Always 0 outside drop sets.
    */
   dropIndex: integer('drop_index').notNull().default(0),
+  /** Time of a set of an exercise done by time (DR-0016), in seconds; `reps` is then 1. Null for sets counted in reps. */
+  durationSeconds: integer('duration_seconds'),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .notNull()
     .default(sql`(unixepoch())`),

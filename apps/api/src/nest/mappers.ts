@@ -67,6 +67,7 @@ export function toWorkoutEntryDto(e: WorkoutEntry): WorkoutEntryDto {
     setType: e.setType,
     dropIndex: e.dropIndex,
     bodyWeightKgAtSet: e.bodyWeightKgAtSet ?? null,
+    durationSeconds: e.durationSeconds ?? null,
     createdAt: iso(e.createdAt),
   };
 }

@@ -8,7 +8,8 @@
   import Icon from './Icon.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import SetTypeBadge from './SetTypeBadge.svelte';
-  import { loadText } from '#lib/set-text';
+  import { loadText, targetText } from '#lib/set-text';
+  import { clock } from '#lib/timed';
   import { groupSets } from '#lib/set-groups';
   import KebabButton from './KebabButton.svelte';
 
@@ -32,7 +33,7 @@
     /** Sets done out of total, when the workout is under way. */
     progress?: { done: number; total: number };
     /** Logged sets to list under the name (summary of a workout). */
-    sets?: { n: number; reps: number; repsRight?: number | null; weight: number; body?: number | null; type: SetType; drops?: { reps: number; weight: number }[]; record?: boolean }[];
+    sets?: { n: number; /** Time in seconds, on an exercise done by time. */ seconds?: number; reps: number; repsRight?: number | null; weight: number; body?: number | null; type: SetType; drops?: { reps: number; weight: number }[]; record?: boolean }[];
     /** Sets as chips ("14 × 15 kg", equal ones in a row joined as "· 3 sets") with the exercise volume under them: the finished-workout summary. */
     lines?: boolean;
     /** Opens the row's options; shows a ⋮ in place of the chevron. */
@@ -48,9 +49,9 @@
   type LoggedSet = NonNullable<typeof sets>[number];
   /** Reps of a set as read aloud: "10", or per side "I 10 / D 8" when a unilateral set's sides differ (DR-0040). */
   const repsText = (s: LoggedSet) =>
-    s.repsRight != null && s.repsRight !== s.reps ? `${t('workout.sideLeftShort')} ${s.reps} / ${t('workout.sideRightShort')} ${s.repsRight}` : String(s.reps);
+    s.seconds !== undefined ? clock(s.seconds) : s.repsRight != null && s.repsRight !== s.reps ? `${t('workout.sideLeftShort')} ${s.reps} / ${t('workout.sideRightShort')} ${s.repsRight}` : String(s.reps);
   /** Both sides of a unilateral set count toward volume. */
-  const setVolume = (s: LoggedSet) => (s.reps + (s.repsRight ?? 0)) * s.weight + (s.drops ?? []).reduce((m, d) => m + d.reps * d.weight, 0);
+  const setVolume = (s: LoggedSet) => (s.seconds !== undefined ? 0 : (s.reps + (s.repsRight ?? 0)) * s.weight + (s.drops ?? []).reduce((m, d) => m + d.reps * d.weight, 0));
   const volume = $derived(Math.round((sets ?? []).filter((s) => s.type !== 'warmup').reduce((n, s) => n + setVolume(s), 0)));
 </script>
 
@@ -63,7 +64,7 @@
     {#if sets?.length && lines}
       <span class="lines">
         {#each groupSets(sets) as { set: s, count } (s.n)}
-          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} {#if loadText(s.weight, s.body)}× {loadText(s.weight, s.body)} {unit}{:else}{tn('progress.repsUnit', s.reps)}{/if}{#if s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if count > 1}<span class="count">· {tn('sets.count', count)}</span>{/if}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
+          <span class="line" class:record={s.record}>{#if s.type !== 'normal'}<SetTypeBadge type={s.type} n={s.n} />{/if}{repsText(s)} {#if loadText(s.weight, s.body)}× {loadText(s.weight, s.body)} {unit}{:else if s.seconds === undefined}{tn('progress.repsUnit', s.reps)}{/if}{#if s.seconds === undefined && s.repsRight != null && s.repsRight === s.reps}{' · '}{t('workout.perSide')}{/if}{#each s.drops ?? [] as d} → {d.reps} × {weightText(d.weight)} {unit}{/each}{#if count > 1}<span class="count">· {tn('sets.count', count)}</span>{/if}{#if s.record}<span class="rec" title={t('workout.record')}><Icon name="flame" size={14} />{t('workout.record')}</span>{/if}</span>
         {/each}
         {#if volume}<span class="vol">{t('summary.exerciseVolume', { v: volume.toLocaleString(dateLocale()), unit })}</span>{/if}
       </span>
@@ -78,7 +79,7 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        {facts(ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), t('sets.repsTarget', { reps: ex.targetReps }), !!ex.last?.weight && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`)}
+        {facts(ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), targetText(ex), !!ex.last?.weight && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`)}
       </span>
     {/if}
   </span>

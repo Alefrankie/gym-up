@@ -2,19 +2,34 @@ import { userSchema } from '@gym-up/contracts';
 import { api } from '#lib/api/client';
 import { session } from '#lib/session';
 import { t, tn } from '#lib/i18n';
+import { isTimed, plannedSeconds } from '#lib/timed';
+
+interface Planned {
+  targetSets: number;
+  targetReps?: number;
+  restSeconds?: number | null;
+  type?: string;
+  sets?: { reps: number; seconds?: number }[] | null;
+}
+
+/** Seconds of work: ~45 a set, or the time it asks for on an exercise done by time. */
+const workSeconds = (e: Planned): number =>
+  !isTimed(e.type)
+    ? e.targetSets * 45
+    : Array.from({ length: e.targetSets }, (_, i) => plannedSeconds(e.type, e.sets?.[i], e.targetReps)).reduce((n, s) => n + s, 0);
 
 /** Planned sets of a list of routine exercises. */
 export const totalSets = (exercises: readonly { targetSets: number }[]) => exercises.reduce((n, e) => n + e.targetSets, 0);
 
 /**
- * Rough duration: each set is ~45 s of work plus its rest (90 s when the routine does not say),
+ * Rough duration: the work of each set plus its rest (90 s when the routine does not say),
  * rounded to 5 minutes. Good enough to plan the session, not a promise.
  */
-export const estimateMinutes = (exercises: readonly { targetSets: number; restSeconds?: number | null }[]) =>
-  Math.max(5, Math.round(exercises.reduce((n, e) => n + e.targetSets * ((e.restSeconds ?? 90) + 45), 0) / 300) * 5);
+export const estimateMinutes = (exercises: readonly Planned[]) =>
+  Math.max(5, Math.round(exercises.reduce((n, e) => n + e.targetSets * (e.restSeconds ?? 90) + workSeconds(e), 0) / 300) * 5);
 
 /** "≈ 45 min · 5 ejercicios · 20 series" */
-export const sessionSummary = (exercises: readonly { targetSets: number; restSeconds?: number | null }[]) =>
+export const sessionSummary = (exercises: readonly Planned[]) =>
   t('workout.summary', {
     min: estimateMinutes(exercises),
     exercises: tn('workout.exerciseCount', exercises.length),

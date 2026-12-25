@@ -150,6 +150,12 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
     expect(aggregateByDate([{ workoutDate: at, reps: 10, repsRight: 8, weight: 0 }])).toEqual([{ date: '2026-08-01', weight: 0, volume: 0, reps: 8, totalReps: 18 }]);
   });
 
+  it('adds up time, not reps, on sets done by time', () => {
+    const at = new Date('2026-08-01T12:00:00Z');
+    const hold = (durationSeconds: number) => ({ workoutDate: at, reps: 1, weight: 0, durationSeconds });
+    expect(aggregateByDate([hold(45), hold(60)])).toEqual([{ date: '2026-08-01', weight: 0, volume: 0, reps: 0, totalReps: 0, seconds: 60, totalSeconds: 105 }]);
+  });
+
   it('orders results by date ASC', async () => {
     const wid1 = await seedWorkout(new Date('2026-08-02T12:00:00Z'));
     const wid2 = await seedWorkout(new Date('2026-07-25T12:00:00Z'));

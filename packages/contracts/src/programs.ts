@@ -12,6 +12,8 @@ export const programExerciseDtoSchema = z.object({
   secondaryMuscles: z.array(z.string()).optional(),
   /** barbell, dumbbell, machine… (the same movement is a different exercise per equipment). */
   equipment: z.string().optional(),
+  /** How it is measured (`duration`, `bodyweight_reps`…): by time, a set asks for `seconds`. */
+  type: z.string().optional(),
   targetSets: z.number().int(),
   targetReps: z.number().int(),
   warmupSets: z.number().int(),

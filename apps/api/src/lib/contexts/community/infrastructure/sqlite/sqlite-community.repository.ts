@@ -100,6 +100,7 @@ export class SqliteCommunityRepository implements CommunityRepository {
           name: exercises.name,
           reps: workoutEntries.reps,
           repsRight: workoutEntries.repsRight,
+          durationSeconds: workoutEntries.durationSeconds,
           weight: workoutEntries.weight,
           setNumber: workoutEntries.setNumber,
           createdAt: workoutEntries.createdAt,
@@ -129,13 +130,15 @@ export class SqliteCommunityRepository implements CommunityRepository {
       if (!list) byWorkout.set(s.workoutId, (list = new Map()));
       const ex = list.get(s.exerciseId) ?? { exerciseId: s.exerciseId, name: s.name, sets: 0, reps: 0, topWeightKg: 0 };
       ex.sets += 1;
-      ex.reps += s.reps;
+      if (s.durationSeconds === null) ex.reps += s.reps;
+      else ex.seconds = (ex.seconds ?? 0) + s.durationSeconds;
       ex.topWeightKg = Math.max(ex.topWeightKg, s.weight);
       list.set(s.exerciseId, ex);
     }
     const volume = new Map<string, number>();
-    // A unilateral set counts both sides (DR-0040).
-    for (const s of sets) volume.set(s.workoutId, (volume.get(s.workoutId) ?? 0) + (s.reps + (s.repsRight ?? 0)) * s.weight);
+    // A unilateral set counts both sides (DR-0040); a set done by time has no reps to multiply (DR-0016).
+    for (const s of sets)
+      if (s.durationSeconds === null) volume.set(s.workoutId, (volume.get(s.workoutId) ?? 0) + (s.reps + (s.repsRight ?? 0)) * s.weight);
     const likeMap = new Map(likes.map((l) => [l.workoutId, l]));
     const photoSet = new Set(photos.map((p) => p.workoutId));
 
@@ -233,7 +236,7 @@ export class SqliteCommunityRepository implements CommunityRepository {
       this.db
         .select({
           sets: sql<number>`count(${workoutEntries.id})`.mapWith(Number),
-          volume: sql<number>`coalesce(sum((${workoutEntries.reps} + coalesce(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight}), 0)`.mapWith(Number),
+          volume: sql<number>`coalesce(sum(case when ${workoutEntries.durationSeconds} is null then (${workoutEntries.reps} + coalesce(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight} else 0 end), 0)`.mapWith(Number),
         })
         .from(workoutEntries)
         .innerJoin(workouts, eq(workouts.id, workoutEntries.workoutId))

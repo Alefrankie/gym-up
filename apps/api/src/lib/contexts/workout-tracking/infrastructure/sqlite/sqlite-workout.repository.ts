@@ -181,8 +181,8 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     const slot = { ...input, workoutId };
     const [taken] = await this.db.select().from(workoutEntries).where(sameSlot(slot)).limit(1);
     if (taken) {
-      const { reps, repsRight, weight, completed, notes, setType } = input;
-      return this.updateEntry(taken.id, { reps, repsRight, weight, completed, notes, setType, bodyWeightKgAtSet: taken.bodyWeightKgAtSet ?? input.bodyWeightKgAtSet }, currentUserId);
+      const { reps, repsRight, weight, completed, notes, setType, durationSeconds } = input;
+      return this.updateEntry(taken.id, { reps, repsRight, weight, completed, notes, setType, durationSeconds, bodyWeightKgAtSet: taken.bodyWeightKgAtSet ?? input.bodyWeightKgAtSet }, currentUserId);
     }
 
     // Reordering can replay a client ID that still belongs to another slot.
@@ -287,8 +287,9 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         routineDayName: routineDays.dayName,
         exerciseCount: sql<number>`COUNT(DISTINCT ${workoutEntries.exerciseId})`,
         // A unilateral set counts both sides (DR-0040); bilateral and older rows keep reps × weight.
-        totalVolume: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN (${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight} ELSE 0 END), 0)`,
-        totalReps: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN ${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0) ELSE 0 END), 0)`,
+        totalVolume: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' AND ${workoutEntries.durationSeconds} IS NULL THEN (${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0)) * ${workoutEntries.weight} ELSE 0 END), 0)`,
+        totalReps: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' AND ${workoutEntries.durationSeconds} IS NULL THEN ${workoutEntries.reps} + COALESCE(${workoutEntries.repsRight}, 0) ELSE 0 END), 0)`,
+        totalSeconds: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} != 'warmup' THEN ${workoutEntries.durationSeconds} END), 0)`,
         warmupSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'warmup' THEN 1 ELSE 0 END), 0)`,
         dropSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'drop' AND ${workoutEntries.dropIndex} = 0 THEN 1 ELSE 0 END), 0)`,
         failureSets: sql<number>`COALESCE(SUM(CASE WHEN ${workoutEntries.completed} = 1 AND ${workoutEntries.setType} = 'failure' THEN 1 ELSE 0 END), 0)`,
@@ -310,6 +311,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       exerciseCount: Number(row.exerciseCount),
       totalVolume: Number(row.totalVolume),
       totalReps: Number(row.totalReps),
+      totalSeconds: Number(row.totalSeconds),
       warmupSets: Number(row.warmupSets),
       dropSets: Number(row.dropSets),
       failureSets: Number(row.failureSets),
@@ -354,6 +356,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         setType: workoutEntries.setType,
         dropIndex: workoutEntries.dropIndex,
         bodyWeightKgAtSet: workoutEntries.bodyWeightKgAtSet,
+        durationSeconds: workoutEntries.durationSeconds,
       })
       .from(workoutEntries)
       .innerJoin(exercises, eq(exercises.id, workoutEntries.exerciseId))
@@ -380,6 +383,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       setType: row.setType,
       dropIndex: row.dropIndex,
       bodyWeightKgAtSet: row.bodyWeightKgAtSet ?? null,
+      durationSeconds: row.durationSeconds ?? null,
     }));
   }
 

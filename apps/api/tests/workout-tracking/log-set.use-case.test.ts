@@ -433,3 +433,33 @@ describe('LogSetUseCase — per-side reps (DR-0040)', () => {
     expect(row?.totalReps).toBe(10 + 8 + 5);
   });
 });
+
+describe('LogSetUseCase — sets done by time (DR-0016)', () => {
+  let plankId: string;
+  beforeAll(async () => {
+    const [ex] = await handle.db.insert(exercises).values({ name: 'Plank', muscleGroup: 'abdominals', exerciseType: 'duration' }).returning();
+    plankId = ex!.id;
+  });
+  const start = () => workoutRepo.create({ userId, routineDayId, workoutDate: MONDAY, status: 'in_progress' });
+
+  it('stores the time, and an older client that does not send it does not erase it', async () => {
+    const workout = await start();
+    const hold = input({ workoutId: workout.id, exerciseId: plankId, reps: 1, weight: 0, completed: true });
+    expect((await useCase.execute({ ...hold, durationSeconds: 95 })).entry.durationSeconds).toBe(95);
+    expect((await useCase.execute(hold)).entry.durationSeconds).toBe(95);
+    const row = (await workoutRepo.getHistoryByUser(userId, 10, 0)).find((h) => h.id === workout.id);
+    expect(row?.totalReps).toBe(0);
+  });
+
+  it('drops a time sent for an exercise counted in reps', async () => {
+    const workout = await start();
+    expect((await useCase.execute(input({ workoutId: workout.id, durationSeconds: 30 }))).entry.durationSeconds).toBeNull();
+  });
+
+  it('refuses a time out of range', async () => {
+    const workout = await start();
+    for (const durationSeconds of [0, 1.5, 14_401]) {
+      await expect(useCase.execute(input({ workoutId: workout.id, exerciseId: plankId, durationSeconds }))).rejects.toBeInstanceOf(LogSetValidationError);
+    }
+  });
+});

@@ -178,7 +178,8 @@
         return;
       }
       const setNumber = command.setNumber ?? (ex ? view.activeSet(ex) : null);
-      if (!ex || !setNumber || !view.row(ex.exerciseId, setNumber)) {
+      // Reps mean nothing on a plank or a treadmill: its time is typed.
+      if (!ex || !setNumber || view.isTimed(ex) || !view.row(ex.exerciseId, setNumber)) {
         message = t('voice.setUnavailable');
         return;
       }

@@ -18,6 +18,8 @@ export interface SetRow {
    * `reps`; the set is still sent with `repsRight` so the server counts both sides.
    */
   repsRight?: number | null;
+  /** Time in seconds on an exercise done by time (DR-0016); `reps` then counts for nothing. */
+  seconds?: number;
   /** External load (added weight) in `WorkoutSnapshot.unit`, as typed by the user. */
   weight: number;
   /**

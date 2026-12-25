@@ -34,6 +34,7 @@ export class SqliteProgressRepository implements ProgressRepository {
         workoutDate: workouts.workoutDate,
         reps: workoutEntries.reps,
         repsRight: workoutEntries.repsRight,
+        durationSeconds: workoutEntries.durationSeconds,
         weight: workoutEntries.weight,
       })
       .from(workoutEntries)
@@ -61,6 +62,7 @@ export class SqliteProgressRepository implements ProgressRepository {
         weight: workoutEntries.weight,
         reps: workoutEntries.reps,
         repsRight: workoutEntries.repsRight,
+        durationSeconds: workoutEntries.durationSeconds,
         firstDone: min(workouts.workoutDate),
       })
       .from(workoutEntries)
@@ -74,7 +76,7 @@ export class SqliteProgressRepository implements ProgressRepository {
           ne(workoutEntries.setType, 'warmup'),
         ),
       )
-      .groupBy(exercises.id, workoutEntries.weight, workoutEntries.reps, workoutEntries.repsRight);
+      .groupBy(exercises.id, workoutEntries.weight, workoutEntries.reps, workoutEntries.repsRight, workoutEntries.durationSeconds);
     return rows.flatMap((r) => (r.firstDone ? [{ ...r, firstDone: r.firstDone }] : []));
   }
 

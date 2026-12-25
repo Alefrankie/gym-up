@@ -15,7 +15,8 @@
     unit,
     label,
     controls,
-  }: { values: number[]; dates: string[]; unit: string; label: string; controls?: Snippet } = $props();
+    format,
+  }: { values: number[]; dates: string[]; unit: string; label: string; controls?: Snippet; /** Writes a value that is not a plain number, such as a time; it carries its own unit. */ format?: (v: number) => string } = $props();
 
   const shown = $derived(values.slice(-12));
   const labels = $derived(
@@ -26,7 +27,7 @@
   const best = $derived(Math.max(...values));
   const low = $derived(Math.min(...shown));
   const latest = $derived(values.at(-1) ?? 0);
-  const fmt = (v: number) => v.toLocaleString(dateLocale(), { maximumFractionDigits: 2 });
+  const fmt = (v: number) => format?.(v) ?? v.toLocaleString(dateLocale(), { maximumFractionDigits: 2 });
   let width = $state(0);
   /** Twelve figures do not fit side by side on a phone, nor six with large text: only every n-th is written, the latest always. */
   const step = $derived(labelStep(width, shown.map(fmt), labels));
@@ -36,8 +37,8 @@
 </script>
 
 <div class="tiles">
-  <StatTile label={t('progress.record')} value={best} decimals={decimals(best)} {unit} tone="ember" size="sm" inset />
-  <StatTile label={t('progress.latest')} value={latest} decimals={decimals(latest)} {unit} size="sm" inset />
+  <StatTile label={t('progress.record')} value={format ? format(best) : best} decimals={decimals(best)} {unit} tone="ember" size="sm" inset />
+  <StatTile label={t('progress.latest')} value={format ? format(latest) : latest} decimals={decimals(latest)} {unit} size="sm" inset />
   <StatTile label={t('progress.sessions')} value={values.length} size="sm" inset />
 </div>
 {@render controls?.()}

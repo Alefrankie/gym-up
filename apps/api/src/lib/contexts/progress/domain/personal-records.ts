@@ -1,4 +1,5 @@
 import { dayKey } from '@/lib/shared/calendar-day';
+import { compareSets } from '@/lib/shared/set-mark';
 
 // src/lib/contexts/progress/domain/personal-records.ts
 //
@@ -14,6 +15,8 @@ export interface RecordCandidate {
   reps: number;
   /** Right-side reps of a unilateral set (DR-0040); null otherwise. */
   repsRight: number | null;
+  /** Time in seconds of a set done by time; null/absent when it was counted in reps. */
+  durationSeconds?: number | null;
   firstDone: Date;
 }
 
@@ -24,6 +27,8 @@ export interface PersonalRecord {
   equipment: string | null;
   weight: number; // kg
   reps: number;
+  /** Time of the set in seconds, for an exercise done by time; null when it was counted in reps. */
+  seconds: number | null;
   date: string; // YYYY-MM-DD, the first day it was reached
   /** Best estimated one-rep max over every set, in kg; null when no set allows an estimate. */
   e1rm: number | null;
@@ -52,17 +57,16 @@ export function computeRecords(sets: RecordCandidate[], timeZone?: string): Pers
     if (reps < 1) continue;
     const date = dayKey(s.firstDone, timeZone);
     if (date < (firstDay.get(s.exerciseId) ?? '9')) firstDay.set(s.exerciseId, date);
-    const estimate = e1rm(s.weight, reps);
+    const seconds = s.durationSeconds ?? null;
+    const estimate = seconds === null ? e1rm(s.weight, reps) : null;
     const current = best.get(s.exerciseId);
     const top = Math.max(estimate ?? 0, current?.e1rm ?? 0) || null;
-    const beats =
-      !current ||
-      s.weight > current.weight ||
-      (s.weight === current.weight && (reps > current.reps || (reps === current.reps && date < current.date)));
+    const order = current ? compareSets({ weight: s.weight, reps, durationSeconds: seconds }, { ...current, durationSeconds: current.seconds }) : 1;
+    const beats = !current || order > 0 || (order === 0 && date < current.date);
     best.set(
       s.exerciseId,
       beats || !current
-        ? { exerciseId: s.exerciseId, name: s.name, muscleGroup: s.muscleGroup, equipment: s.equipment, weight: s.weight, reps, date, e1rm: top, improved: false }
+        ? { exerciseId: s.exerciseId, name: s.name, muscleGroup: s.muscleGroup, equipment: s.equipment, weight: s.weight, reps, seconds, date, e1rm: top, improved: false }
         : { ...current, e1rm: top },
     );
   }

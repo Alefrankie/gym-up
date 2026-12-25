@@ -38,3 +38,10 @@ it('estimates nothing above 12 reps', () => {
   expect(e1rm(50, 13)).toBeNull();
   expect(e1rm(50, 1)).toBe(50);
 });
+
+it('ranks an exercise done by time by its longest set, above old sets noted in reps', () => {
+  const plank = (seconds: number | null, reps: number, day: string, weight = 0) => set(weight, reps, day, { durationSeconds: seconds });
+  expect(computeRecords([plank(null, 60, '2026-11-01'), plank(45, 1, '2026-11-08'), plank(90, 1, '2026-11-15')])).toMatchObject([{ seconds: 90, reps: 1, date: '2026-11-15', e1rm: null }]);
+  // Holding ten kilos is a better mark than a longer hold without them.
+  expect(computeRecords([plank(90, 1, '2026-11-01'), plank(40, 1, '2026-11-08', 10)])).toMatchObject([{ weight: 10, seconds: 40 }]);
+});

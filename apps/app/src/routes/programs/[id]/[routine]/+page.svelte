@@ -27,6 +27,8 @@
   import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { equipment, muscle } from '#lib/labels';
+  import { targetText } from '#lib/set-text';
+  import { isTimed } from '#lib/timed';
   import { saveProgram } from '#lib/programs';
   import { session } from '#lib/session';
   import ExercisePicker from '#lib/components/ExercisePicker.svelte';
@@ -56,6 +58,8 @@
     exerciseName: string;
     muscleGroup: string;
     secondaryMuscles: string[];
+    /** How it is measured: by time, its sets ask for one instead of reps. */
+    type?: string;
     targetSets: number;
     targetReps: number;
     warmupSets: number;
@@ -63,6 +67,9 @@
     notes: string | null;
     sets: SetPlan;
   }
+
+  /** Older servers do not say how an exercise is measured: the library does. */
+  const measure = (e: { type?: string; exerciseId: string }) => e.type ?? library.find((x) => x.id === e.exerciseId)?.exerciseType;
 
   /** Reps and kind of each set; old routines without a plan get `targetSets` normal sets. */
   const planOf = (e: { sets?: SetPlan | null; targetSets: number; targetReps: number }): SetPlan =>
@@ -160,6 +167,7 @@
     exerciseName: ex.name,
     muscleGroup: ex.primaryMuscle,
     secondaryMuscles: ex.secondaryMuscles,
+    type: ex.exerciseType,
   });
 
   function pick(ex: LibraryExerciseDto) {
@@ -167,9 +175,12 @@
     picker = null;
     if (!p) return;
     if (p.mode === 'replace') {
-      // The slot keeps its sets and reps; only the movement changes.
+      // The slot keeps its sets and reps; only the movement changes. A time means nothing to one counted in reps.
       const i = exercises.findIndex((e) => e.key === p.target.key);
-      if (i >= 0) exercises[i] = { ...exercises[i]!, ...fromLibrary(ex) };
+      if (i >= 0) {
+        const slot = exercises[i]!;
+        exercises[i] = { ...slot, ...fromLibrary(ex), sets: isTimed(ex.exerciseType) ? slot.sets : slot.sets.map(({ seconds: _, ...s }) => s) };
+      }
     } else if (exercises.length < PROGRAM_LIMITS.exercises) {
       const d: Draft = { key: crypto.randomUUID(), ...fromLibrary(ex), targetSets: 3, targetReps: 10, warmupSets: 0, restSeconds: null, notes: null, sets: planOf({ targetSets: 3, targetReps: 10 }) };
       exercises.push(d);
@@ -338,7 +349,7 @@
               <span class="tile"><MuscleFigure primary={e.muscleGroup} secondary={e.secondaryMuscles} size={22} /></span>
               <span class="grow">
                 <strong>{exerciseName(e.exerciseName)}</strong>
-                <span class="muted">{#if library.find((x) => x.id === e.exerciseId)?.equipment}{equipment(library.find((x) => x.id === e.exerciseId)!.equipment)} ·{' '}{/if}{muscle(e.muscleGroup)} · {tn('routine.sets', e.targetSets)} · {t('routine.reps', { n: e.targetReps })}{#if e.sets.some((s) => s.type !== 'normal')} · {e.sets.filter((s) => s.type !== 'normal').map((s) => ({ warmup: t('plan.short.warmup'), drop: t('plan.short.drop'), failure: t('plan.short.failure') })[s.type as 'warmup']).join(' ')}{/if}</span>
+                <span class="muted">{#if library.find((x) => x.id === e.exerciseId)?.equipment}{equipment(library.find((x) => x.id === e.exerciseId)!.equipment)} ·{' '}{/if}{muscle(e.muscleGroup)} · {tn('routine.sets', e.targetSets)} · {targetText({ ...e, type: measure(e) })}{#if e.sets.some((s) => s.type !== 'normal')} · {e.sets.filter((s) => s.type !== 'normal').map((s) => ({ warmup: t('plan.short.warmup'), drop: t('plan.short.drop'), failure: t('plan.short.failure') })[s.type as 'warmup']).join(' ')}{/if}</span>
               </span>
               {#if !menu}<span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>{/if}
             </button>
@@ -389,7 +400,7 @@
     />
     {#if editable}
       <section class="exercise-settings">
-        <SetPlanEditor title={t('routine.setsTitle')} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
+        <SetPlanEditor title={t('routine.setsTitle')} type={measure(d)} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
       </section>
     {/if}
     <RecentSessions exerciseId={d.exerciseId} unit={session.user?.weightUnit ?? 'kg'} />

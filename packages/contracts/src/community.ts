@@ -19,6 +19,8 @@ export const communityExerciseSchema = z.object({
   name: z.string(),
   sets: z.number().int(),
   reps: z.number().int(),
+  /** Total time of the sets done by time, in seconds; absent when it is counted in reps. */
+  seconds: z.number().int().optional(),
   /** Heaviest external load of the completed sets, kg. 0 for bodyweight-only work. */
   topWeightKg: z.number(),
 });

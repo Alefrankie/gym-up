@@ -29,6 +29,7 @@ export type Weekday = (typeof Weekdays)[keyof typeof Weekdays];
 export const WorkoutEntryRules = {
   MinReps: 1,
   MaxReps: 100,
+  MaxSeconds: 14_400, // 4 hours, for sets done by time
   MinWeight: 0, // kg
   MaxWeight: 500, // kg
   MaxNotesLength: 500,

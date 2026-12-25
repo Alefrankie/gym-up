@@ -26,6 +26,9 @@ export interface ChartDataPoint {
   reps: number;
   /** Every rep of the day, both sides counted. */
   totalReps: number;
+  /** Longest set and total time of the day, in seconds; only on a day with sets done by time. */
+  seconds?: number;
+  totalSeconds?: number;
 }
 
 /**

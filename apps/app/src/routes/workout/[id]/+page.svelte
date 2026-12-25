@@ -7,7 +7,8 @@
   import Confetti from '#lib/components/Confetti.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import { facts } from '#lib/facts';
-  import { repsLabel, setText } from '#lib/set-text';
+  import { repsLabel, setText, targetText } from '#lib/set-text';
+  import { clock } from '#lib/timed';
   import { toDisplay } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
   import { page } from '$app/state';
@@ -246,7 +247,7 @@
     const text = t(secs ? 'summary.shareText' : 'summary.shareTextNoTime', {
       name: dayLabel(view.snap?.dayName ?? ''),
       time: formatDuration(secs),
-      total: view.volume > 0 || !view.totalReps ? `${view.volume.toLocaleString(dateLocale())} ${view.unit}` : repsLabel(view.totalReps),
+      total: !view.volume && !view.totalReps && view.totalSeconds ? clock(view.totalSeconds) : view.volume > 0 || !view.totalReps ? `${view.volume.toLocaleString(dateLocale())} ${view.unit}` : repsLabel(view.totalReps),
       sets: completedRows.length,
       kcal: estimateKcal(secs),
     });
@@ -301,6 +302,7 @@
     sets={completedRows.length}
     volume={view.volume}
     reps={view.totalReps}
+    timed={view.totalSeconds}
     unit={view.unit}
     kcal={view.finishedSeconds ? estimateKcal(view.finishedSeconds) : null}
     records={view.records}
@@ -364,8 +366,8 @@
     <span class="upnext-text">
       <span id="upnext-label" class="label">{t('workout.upNext')}</span>
       <strong>{exerciseName(upNext.exerciseName)}</strong>
-      <span class="muted">{facts(tn('sets.count', upNext.targetSets), t('sets.repsTarget', { reps: upNext.targetReps }), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total }))}</span>
-      {#if upNext.last}<span class="muted">{t('workout.lastTime', { set: setText(toDisplay(upNext.last.weight, view.unit), view.unit, upNext.last.reps) })}</span>{/if}
+      <span class="muted">{facts(tn('sets.count', upNext.targetSets), targetText(upNext), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total }))}</span>
+      {#if upNext.last}<span class="muted">{t('workout.lastTime', { set: setText(toDisplay(upNext.last.weight, view.unit), view.unit, upNext.last.reps, upNext.last.seconds) })}</span>{/if}
     </span>
     {#if restTimer.seconds > 0}
       <div class="rest-ctl">
@@ -481,7 +483,8 @@
   }
   .clock {
     margin: 0;
-    font-size: 3.25rem;
+    /* Seven digits stay inside the tile with large text on a narrow phone. */
+    font-size: min(3.25rem, 20vw);
     font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from '#lib/timed';
   import LoadError from '#lib/components/LoadError.svelte';
   import { bigVolume } from '#lib/weight';
   import { dayLabel, focusLabel } from '#lib/plan-names';
@@ -313,10 +314,12 @@
     const end = localDay(new Date(new Date(weekDays[6] + 'T12:00:00').getTime() + 86_400_000));
     const both = (of: (w: WorkoutHistoryItemDto) => number) => ({ now: sum(weekDays[0]!, end, of), prev: sum(prevStart, localDay(through), of) });
     const kilos = both((w) => w.totalVolume);
-    if (kilos.now || kilos.prev) return { ...kilos, reps: false };
-    // Weeks trained without weight add up in reps: "0 kg" would say nothing was done.
+    if (kilos.now || kilos.prev) return { ...kilos, by: 'kilos' as const };
+    // Weeks trained without weight add up in reps, or in time (planks, cardio): "0 kg" would say nothing was done.
     const reps = both((w) => w.totalReps ?? 0);
-    return reps.now || reps.prev ? { ...reps, reps: true } : { ...kilos, reps: false };
+    if (reps.now || reps.prev) return { ...reps, by: 'reps' as const };
+    const time = both((w) => w.totalSeconds ?? 0);
+    return time.now || time.prev ? { ...time, by: 'time' as const } : { ...kilos, by: 'kilos' as const };
   });
   /** "Next up: Monday, on Monday." says the day twice when the routine is named after it. */
   function nextLine(next: { name: string; weekday: number }) {
@@ -328,7 +331,9 @@
   }
   /** Today's finished workout from the history page already loaded, for the done card's figures. */
   const historyItem = (id: string | null | undefined) => (id ? (historyItems.find((h) => h.id === id) ?? null) : null);
-  const weekLifted = $derived(weekVolume.reps ? { value: weekVolume.now, decimals: 0, unit: undefined } : bigVolume(weekVolume.now));
+  const weekLifted = $derived(
+    weekVolume.by === 'kilos' ? bigVolume(weekVolume.now) : { value: weekVolume.by === 'time' ? clock(weekVolume.now) : weekVolume.now, decimals: 0, unit: undefined },
+  );
 </script>
 
 <!-- Today's routine already done (DR-0037, variant D): a full ring and the session's figures lead to its summary;
@@ -353,6 +358,8 @@
           <span class="fact"><span class="k">{t('summary.volume')}</span><span class="v ember">{lifted.value.toLocaleString(dateLocale())}<small>{lifted.unit}</small></span></span>
         {:else if item.totalReps}
           <span class="fact"><span class="k">{t('summary.reps')}</span><span class="v ember">{item.totalReps.toLocaleString(dateLocale())}</span></span>
+        {:else if item.totalSeconds}
+          <span class="fact"><span class="k">{t('summary.setTime')}</span><span class="v ember">{clock(item.totalSeconds)}</span></span>
         {/if}
         <span class="fact"><span class="k">{t('workout.exercises')}</span><span class="v">{item.exerciseCount}</span></span>
       </span>
@@ -553,7 +560,7 @@
         {#each weekDays as d (d)}<i class:done={trainedDays.has(d)} class:now={d === localDay()}></i>{/each}
       </span>
     </StatTile>
-    <StatTile label={t(weekVolume.reps ? 'home.weekReps' : 'home.weekVolume')} value={historyReady ? weekLifted.value : '–'} decimals={weekLifted.decimals} unit={historyReady ? weekLifted.unit : undefined} tone="ember" size="lg">
+    <StatTile label={t(({ kilos: 'home.weekVolume', reps: 'home.weekReps', time: 'home.weekTime' } as const)[weekVolume.by])} value={historyReady ? weekLifted.value : '–'} decimals={weekLifted.decimals} unit={historyReady ? weekLifted.unit : undefined} tone="ember" size="lg">
       {#if weekVolume.prev > 0}
         {@const pct = Math.round(((weekVolume.now - weekVolume.prev) / weekVolume.prev) * 100)}
         <span class="delta" class:up={pct >= 0}>{pct >= 0 ? '▲' : '▼'} {t('home.vsLastWeek', { n: Math.abs(pct) })}</span>

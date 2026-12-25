@@ -33,6 +33,8 @@ export interface WorkoutHistoryItem {
   totalVolume: number; // kg — Σ(reps × weight) over completed entries (matches WorkoutSummary per Q4)
   /** Every rep of the working sets, both sides of a unilateral one. */
   totalReps: number;
+  /** Seconds of the working sets done by time (DR-0016). */
+  totalSeconds: number;
   status: WorkoutStatus;
   /** Seconds from start to finish; null while in progress. */
   durationSeconds: number | null;
@@ -66,6 +68,8 @@ export interface WorkoutDetailEntry {
   dropIndex: number;
   /** Body weight when the set was logged (kg); null outside bodyweight sets and on older rows. */
   bodyWeightKgAtSet: number | null;
+  /** Time of the set in seconds; null when it was counted in reps. */
+  durationSeconds: number | null;
 }
 
 /**
@@ -235,7 +239,7 @@ export abstract class WorkoutRepository {
 export type WorkoutEntryPatch = Partial<
   Pick<
     WorkoutEntry,
-    'reps' | 'repsRight' | 'weight' | 'completed' | 'notes' | 'setType' | 'bodyWeightKgAtSet'
+    'reps' | 'repsRight' | 'weight' | 'completed' | 'notes' | 'setType' | 'bodyWeightKgAtSet' | 'durationSeconds'
   >
 >;
 

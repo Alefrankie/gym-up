@@ -12,6 +12,7 @@ import { sync } from './sync.svelte';
 import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, type SetRow, type WorkoutSnapshot } from './workout-session';
 import { session } from '#lib/session';
 import { t } from '#lib/i18n';
+import { isTimed, plannedSeconds } from '#lib/timed';
 import { bodyToDisplay, toDisplay, weightText } from '#lib/weight';
 
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
@@ -43,6 +44,17 @@ export const MAX_DROPS = 5;
 export function dropWeight(weight: number, u: 'kg' | 'lbs'): number {
   const step = u === 'lbs' ? 5 : 2.5;
   return Math.max(0, Math.round((weight * 0.75) / step) * step);
+}
+
+/** A library exercise put into a session: how it is measured decides what its sets ask for. */
+interface SessionExercise {
+  id: string;
+  name: string;
+  primaryMuscle: string;
+  secondaryMuscles: string[];
+  equipment?: string;
+  exerciseType?: string;
+  isUnilateral?: boolean;
 }
 
 let justFinished: string | null = null;
@@ -83,6 +95,11 @@ export class WorkoutView {
   /** Exercises measured in reps of your own body: the ones where `weight` means added weight. */
   isBodyweight(ex: Pick<RoutineExerciseDto, 'type'>): boolean {
     return ex.type === 'bodyweight_reps';
+  }
+
+  /** Exercises measured by time instead of reps (DR-0016). */
+  isTimed(ex: Pick<RoutineExerciseDto, 'type'>): boolean {
+    return isTimed(ex.type);
   }
 
   /** Exercises worked one side at a time: their sets carry reps per side (DR-0040). */
@@ -176,12 +193,18 @@ export class WorkoutView {
     return this.#addUp((reps) => reps);
   }
 
+  /** Seconds of the sets done by time: what a session of only those adds up to. */
+  get totalSeconds(): number {
+    return Object.values(this.snap?.rows ?? {}).reduce((n, r) => (r.completed && r.type !== 'warmup' ? n + (r.seconds ?? 0) : n), 0);
+  }
+
   #addUp(of: (reps: number, weight: number) => number): number {
     const snap = this.snap;
     if (!snap) return 0;
     let total = 0;
     for (const [key, r] of Object.entries(snap.rows)) {
-      if (!r.completed || r.type === 'warmup') continue;
+      // A set done by time has no reps to add up.
+      if (!r.completed || r.type === 'warmup' || r.seconds !== undefined) continue;
       const exerciseId = key.slice(0, key.lastIndexOf(':'));
       const right = this.isUnilateral(exerciseId) ? (r.repsRight ?? r.reps) : 0;
       total += of(r.reps + right, r.weight);
@@ -197,7 +220,7 @@ export class WorkoutView {
   }
 
   /** Completed sets of one exercise, in order, for summaries (history, finished workout). */
-  doneSets(ex: RoutineExerciseDto): { n: number; reps: number; repsRight: number | null; weight: number; body: number | null; type: SetType; drops: { reps: number; weight: number }[]; record?: boolean }[] {
+  doneSets(ex: RoutineExerciseDto): { n: number; seconds?: number; reps: number; repsRight: number | null; weight: number; body: number | null; type: SetType; drops: { reps: number; weight: number }[]; record?: boolean }[] {
     const uni = this.isUnilateral(ex.exerciseId);
     const sets = this.setNumbers(ex)
       .map((n) => ({ n, r: this.row(ex.exerciseId, n) }))
@@ -207,6 +230,7 @@ export class WorkoutView {
       // barbell or machine set.
       .map(({ n, r }) => ({
         n,
+        ...(r!.seconds === undefined ? {} : { seconds: r!.seconds }),
         reps: r!.reps,
         // Both sides of a unilateral set (equal unless split); null on bilateral exercises.
         repsRight: uni ? (r!.repsRight ?? r!.reps) : null,
@@ -225,13 +249,16 @@ export class WorkoutView {
    * The set that beat the all-time best known when the session started (heavier, or as heavy with more reps);
    * when several did, the best of them. Null with no record to compare with.
    */
-  #recordSet<S extends { reps: number; repsRight?: number | null; weight: number; type: SetType }>(ex: RoutineExerciseDto, sets: S[]): S | null {
+  #recordSet<S extends { seconds?: number; reps: number; repsRight?: number | null; weight: number; type: SetType }>(ex: RoutineExerciseDto, sets: S[]): S | null {
     const rec = ex.last?.record;
     if (!rec || !this.snap) return null;
     const bestKg = toDisplay(rec.weight, this.unit);
     // A unilateral set is as strong as its weaker side (DR-0040), like the server's record.
-    const reps = (s: S) => (s.repsRight == null ? s.reps : Math.min(s.reps, s.repsRight));
-    const beats = (s: S) => s.type !== 'warmup' && (s.weight > bestKg || (s.weight === bestKg && reps(s) > rec.reps));
+    // By time, the longer set wins; a record noted in reps before times existed says nothing about it.
+    if (this.isTimed(ex) && rec.seconds === undefined) return null;
+    const best = rec.seconds ?? rec.reps;
+    const reps = (s: S) => s.seconds ?? (s.repsRight == null ? s.reps : Math.min(s.reps, s.repsRight));
+    const beats = (s: S) => s.type !== 'warmup' && (s.weight > bestKg || (s.weight === bestKg && reps(s) > best));
     return sets.filter(beats).reduce<S | null>((top, s) => (!top || s.weight > top.weight || (s.weight === top.weight && reps(s) > reps(top)) ? s : top), null);
   }
 
@@ -274,10 +301,14 @@ export class WorkoutView {
             ? toDisplay(ex.last.weight, s.unit)
             : 0;
     const existing = s.rows[k];
+    const seconds = this.isTimed(ex) ? ((before && 'seconds' in before ? before.seconds : undefined) ?? plannedSeconds(ex.type, planned, ex.targetReps)) : undefined;
+    // Opened before times existed: the sets still to do get theirs.
+    if (existing && !existing.completed && seconds !== undefined) existing.seconds ??= seconds;
     if (existing && !(ex.last && existing.awaitingHistory && !existing.completed)) return;
     s.rows[k] = {
       id: existing?.id ?? crypto.randomUUID(),
-      reps: before?.reps ?? planned?.reps ?? ex.targetReps,
+      reps: seconds === undefined ? (before?.reps ?? planned?.reps ?? ex.targetReps) : 1,
+      ...(seconds === undefined ? {} : { seconds }),
       type,
       weight,
       completed: false,
@@ -394,6 +425,7 @@ export class WorkoutView {
           repsRight: splitRight(e),
           weight: toDisplay(e.weight, u),
           bodyWeightKg: e.bodyWeightKgAtSet,
+          ...(e.durationSeconds == null ? {} : { seconds: e.durationSeconds }),
           completed: e.completed,
           type: e.setType,
         };
@@ -440,6 +472,7 @@ export class WorkoutView {
           weight: toDisplay(e.weight, snap.unit),
           // What the server kept wins over a local guess; a set it has no capture for keeps ours.
           bodyWeightKg: e.bodyWeightKgAtSet ?? mine?.bodyWeightKg ?? null,
+          ...(e.durationSeconds == null ? {} : { seconds: e.durationSeconds }),
           completed: e.completed,
           type: e.setType,
           drops: mine?.drops,
@@ -472,24 +505,7 @@ export class WorkoutView {
     r.doneAt = completed ? Date.now() : undefined;
     this.#capture(exerciseId, r);
     await saveSnapshot(snap);
-    await sync.enqueue({
-      type: 'upsert-set',
-      workoutId: this.#id,
-      set: {
-        id: r.id,
-        exerciseId,
-        setNumber,
-        dropIndex: 0,
-        reps: r.reps,
-        repsRight: this.#repsRight(exerciseId, r),
-        weight: r.weight,
-        weightUnit: snap.unit,
-        completed,
-        notes: null,
-        setType: r.type ?? 'normal',
-        bodyWeightKgAtSet: r.bodyWeightKg ?? null,
-      },
-    });
+    await this.#send(exerciseId, setNumber, r, completed);
     if (completed) {
       const ex = snap.exercises.find((e) => e.exerciseId === exerciseId);
       // Once per set: ticking it, not re-sending an edit.
@@ -610,21 +626,28 @@ export class WorkoutView {
   #reactToSet(ex: RoutineExerciseDto, n: number) {
     const r = this.row(ex.exerciseId, n);
     if (!r) return;
-    const rec = ex.last?.record;
+    const timed = r.seconds !== undefined;
+    const last = this.lastSetFor(ex, n);
+    const known = ex.last?.record;
+    // Seconds are compared where reps would be, and only with other times.
+    const rec = timed && known?.seconds === undefined ? undefined : known;
+    const mark = <S extends { reps: number; seconds?: number }>(s: S) => ({ ...s, reps: s.seconds ?? s.reps });
     const earlier = this.doneSets(ex).filter((s) => s.n !== n);
     const previous = earlier.filter((s) => s.n < n && s.type !== 'warmup').at(-1) ?? null;
     const reaction = reactToSet(
-      { weight: r.weight, reps: r.reps, type: r.type },
-      this.lastSetFor(ex, n),
-      rec ? { weight: toDisplay(rec.weight, this.unit), reps: rec.reps } : null,
-      earlier,
-      previous,
+      { weight: r.weight, reps: r.seconds ?? r.reps, type: r.type },
+      last && (!timed || last.seconds !== undefined) ? mark(last) : null,
+      rec ? { weight: toDisplay(rec.weight, this.unit), reps: rec.seconds ?? rec.reps } : null,
+      earlier.map(mark),
+      previous && mark(previous),
     );
     coachSay(reaction, {
       exercise: ex.exerciseName,
-      weight: `${weightText(r.weight)} ${this.unit}`,
-      reps: r.reps,
-      ...(previous ? { prevWeight: `${weightText(previous.weight)} ${this.unit}`, prevReps: previous.reps } : {}),
+      // The Coach skips the lines that need a figure this set does not have: no "0 kg", no reps on a plank.
+      ...(r.weight > 0 ? { weight: `${weightText(r.weight)} ${this.unit}` } : {}),
+      ...(timed ? {} : { reps: r.reps }),
+      ...(previous && previous.weight > 0 ? { prevWeight: `${weightText(previous.weight)} ${this.unit}` } : {}),
+      ...(previous && !timed ? { prevReps: previous.reps } : {}),
     });
   }
 
@@ -673,7 +696,7 @@ export class WorkoutView {
   }
 
   /** Adds an exercise to this session only (3 sets of 10 to start). */
-  async addExercise(ex: { id: string; name: string; primaryMuscle: string; secondaryMuscles: string[]; isUnilateral?: boolean }) {
+  async addExercise(ex: SessionExercise) {
     const snap = this.snap;
     if (!snap || snap.exercises.some((e) => e.exerciseId === ex.id)) return;
     const added: RoutineExerciseDto = {
@@ -682,6 +705,8 @@ export class WorkoutView {
       exerciseName: ex.name,
       muscleGroup: ex.primaryMuscle,
       secondaryMuscles: ex.secondaryMuscles,
+      equipment: ex.equipment,
+      type: ex.exerciseType,
       isUnilateral: ex.isUnilateral,
       targetSets: 3,
       targetReps: 10,
@@ -692,12 +717,12 @@ export class WorkoutView {
   }
 
   /** Swaps an exercise for another in this session; sets already logged for the old one stay in the history. */
-  async replaceExercise(oldExerciseId: string, ex: { id: string; name: string; primaryMuscle: string; secondaryMuscles: string[]; isUnilateral?: boolean }) {
+  async replaceExercise(oldExerciseId: string, ex: SessionExercise) {
     const snap = this.snap;
     if (!snap || snap.exercises.some((e) => e.exerciseId === ex.id)) return;
     snap.exercises = snap.exercises.map((e) =>
       e.exerciseId === oldExerciseId
-        ? { ...e, id: crypto.randomUUID(), exerciseId: ex.id, exerciseName: ex.name, muscleGroup: ex.primaryMuscle, secondaryMuscles: ex.secondaryMuscles, isUnilateral: ex.isUnilateral, last: null, sets: null }
+        ? { ...e, id: crypto.randomUUID(), exerciseId: ex.id, exerciseName: ex.name, muscleGroup: ex.primaryMuscle, secondaryMuscles: ex.secondaryMuscles, equipment: ex.equipment, type: ex.exerciseType, isUnilateral: ex.isUnilateral, last: null, sets: null }
         : e,
     );
     await this.#prepareAddedExercise(snap, ex.id);
@@ -740,12 +765,12 @@ export class WorkoutView {
   }
 
   /** The same working set of last session (weight in the user's unit); null for warm-ups or no history. */
-  lastSetFor(ex: RoutineExerciseDto, n: number): { weight: number; reps: number } | null {
+  lastSetFor(ex: RoutineExerciseDto, n: number): { weight: number; reps: number; seconds?: number } | null {
     const r = this.row(ex.exerciseId, n);
     if (!this.snap || !ex.last || r?.type === 'warmup') return null;
     const working = this.setNumbers(ex).filter((k) => k <= n && this.row(ex.exerciseId, k)?.type !== 'warmup').length || n;
     const set = ex.last.sets?.[working - 1];
-    return { weight: toDisplay(set?.weight ?? ex.last.weight, this.snap.unit), reps: set?.reps ?? ex.last.reps };
+    return { weight: toDisplay(set?.weight ?? ex.last.weight, this.snap.unit), reps: set?.reps ?? ex.last.reps, seconds: set ? set.seconds : ex.last.seconds };
   }
 
   /** Adds one more set to an exercise, copying the previous set's reps and weight (warm-ups copy the last warm-up and sit before working sets). */
@@ -772,7 +797,8 @@ export class WorkoutView {
       : (source?.weight ?? 0);
     snap.rows[rowKey(ex.exerciseId, n)] = {
       id: crypto.randomUUID(),
-      reps: source?.reps ?? ex.targetReps,
+      reps: this.isTimed(ex) ? 1 : (source?.reps ?? ex.targetReps),
+      ...(this.isTimed(ex) ? { seconds: source?.seconds ?? plannedSeconds(ex.type, ex.sets?.[n - 1], ex.targetReps) } : {}),
       weight,
       completed: false,
       ...(type !== 'normal' ? { type } : {}),
@@ -855,7 +881,8 @@ export class WorkoutView {
         exerciseId,
         setNumber,
         dropIndex: 0,
-        reps: r.reps,
+        reps: r.seconds === undefined ? r.reps : 1,
+        durationSeconds: r.seconds,
         repsRight: this.#repsRight(exerciseId, r),
         weight: r.weight,
         weightUnit: this.snap!.unit,

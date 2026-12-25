@@ -62,6 +62,7 @@ export function calculateCutoff(range: DateRange, now: Date, timeZone?: string):
  * - `volume` = sum of (reps × weight) for all completed sets that day
  * - `reps` = most reps in one set, the weaker side of a unilateral one (as `computeRecords`)
  * - `totalReps` = every rep of the day
+ * - `seconds`, `totalSeconds` = longest set and total time, for sets done by time (they add no reps nor volume)
  *
  * Exported for unit testing.
  */
@@ -76,6 +77,12 @@ export function aggregateByDate(entries: RawEntry[], timeZone?: string): ChartDa
     const existing = byDate.get(dateKey) ?? { weight: 0, volume: 0, reps: 0, totalReps: 0 };
     existing.weight = Math.max(existing.weight, entry.weight);
     // A unilateral set counts both sides (DR-0040).
+    if (entry.durationSeconds != null) {
+      existing.seconds = Math.max(existing.seconds ?? 0, entry.durationSeconds);
+      existing.totalSeconds = (existing.totalSeconds ?? 0) + entry.durationSeconds;
+      byDate.set(dateKey, existing);
+      continue;
+    }
     const done = entry.reps + (entry.repsRight ?? 0);
     existing.volume += done * entry.weight;
     existing.totalReps += done;

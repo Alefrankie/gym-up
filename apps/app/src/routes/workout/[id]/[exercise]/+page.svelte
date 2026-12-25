@@ -5,6 +5,7 @@
   import { askConfirm } from '#lib/confirm.svelte';
   import { untrack } from 'svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { clock, isTimed, parseClock } from '#lib/timed';
   import { setText } from '#lib/set-text';
   import { parseWeight, toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
@@ -64,7 +65,7 @@
         cellN: n,
         type: r.type,
         mark: setTypeOf(r.type).short || view.displaySetNumber(ex, n),
-        reps: r.reps,
+        reps: r.seconds === undefined ? r.reps : clock(r.seconds),
         repsRight: r.repsRight ?? undefined,
         weight: r.weight,
         done: r.completed,
@@ -78,13 +79,14 @@
   const bodyWeight = $derived(ex ? view.bodyWeight(ex) : null);
   // Unilateral exercises (DR-0040): one reps box per side only when asked, or when a set already differs.
   const unilateral = $derived(!!ex && view.isUnilateral(ex.exerciseId));
+  const timed = $derived(isTimed(ex?.type));
   const anySplit = $derived(setRows.some((r) => r.repsRight !== undefined));
   let splitAsked = $state(false);
-  const split = $derived(unilateral && (splitAsked || anySplit));
+  const split = $derived(unilateral && !timed && (splitAsked || anySplit));
   const weightHead = $derived(bodyweight ? `${t('workout.addedWeight')} (${view.unit})` : `${t('workout.weightCol')} (${view.unit})`);
   const heads = $derived<[string, string, string]>([
     t('workout.set'),
-    !unilateral ? t('workout.reps') : split ? t('workout.repsLeftRight') : t('workout.repsPerSide'),
+    timed ? t('workout.time') : !unilateral ? t('workout.reps') : split ? t('workout.repsLeftRight') : t('workout.repsPerSide'),
     weightHead,
   ]);
   /** Same rules for either side's box: 1..100 on the left (the set itself), 0..100 on the right (a side may fail). */
@@ -146,14 +148,14 @@
     step={t('workout.exerciseOf', { n: index + 1, total: exercises.length })}
     top={[muscle(ex.muscleGroup), ex.equipment ? equipment(ex.equipment) : null].filter(Boolean).join(' · ')}
   >
-    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
+    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
     {#if bodyweight && !bodyWeight}<a class="hlink" href="/settings">{t('workout.bodyWeightUnset')}</a>{/if}
   </ExerciseHero>
 
 
   <SectionHeader title={t('workout.sets')}>
     {#snippet action()}
-      {#if unilateral && !view.isCompleted}
+      {#if unilateral && !timed && !view.isCompleted}
         <button
           type="button"
           class="text-action"
@@ -180,9 +182,11 @@
     disabled={view.isCompleted}
     {bodyweight}
     {split}
+    {timed}
+    unweighted={ex.type === 'distance_duration'}
     onrepsright={({ n }, input, phase) => sideReps(n, 'right', input, phase)}
     restAfter={!finalDone && view.setNumbers(ex).some((m) => !view.row(ex.exerciseId, m)?.completed) ? lastDone : null}
-    maxDrops={MAX_DROPS}
+    maxDrops={timed ? 0 : MAX_DROPS}
     onactivate={({ n }) => {
       const r = view.row(ex.exerciseId, n);
       if (!r) return;
@@ -194,6 +198,20 @@
       if (split) return sideReps(n, 'left', input, phase);
       const r = view.row(ex.exerciseId, n);
       if (!r) return;
+      if (r.seconds !== undefined) {
+        const seconds = parseClock(input.value, ex.type);
+        if (phase === 'input') {
+          r.awaitingHistory = false;
+          return;
+        }
+        // The box shows how it was read: "130" becomes 1:30; anything else goes back to the last good time.
+        if (seconds === null || seconds === r.seconds) input.value = clock(r.seconds);
+        else {
+          r.seconds = seconds;
+          view.edited(ex.exerciseId, n);
+        }
+        return;
+      }
       const value = Number(input.value);
       const valid = Number.isInteger(value) && value >= 1 && value <= 100;
       if (phase === 'input') {

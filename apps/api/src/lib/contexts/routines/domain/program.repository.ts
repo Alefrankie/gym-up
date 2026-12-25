@@ -4,12 +4,14 @@ export interface LastPerformance {
   /** Best set of the last session (heaviest, then most reps). */
   weight: number;
   reps: number;
+  /** Time in seconds when that set was done by time. */
+  seconds?: number;
   /** ISO date of that session. */
   date: string;
   /** Every working set of the last session, by set number: what to start from next time. */
-  sets: { reps: number; weight: number }[];
+  sets: { reps: number; weight: number; seconds?: number }[];
   /** All-time heaviest working set, and the most reps ever done at that weight. */
-  record: { weight: number; reps: number; date: string };
+  record: { weight: number; reps: number; seconds?: number; date: string };
 }
 
 export type ProgramSlot = RoutineExercise & { exercise: Exercise };
@@ -31,7 +33,7 @@ export interface NewProgramSlot {
   warmupSets: number;
   restSeconds: number | null;
   notes: string | null;
-  setPlan: { reps: number; type: 'normal' | 'warmup' | 'drop' | 'failure'; weight?: number }[] | null;
+  setPlan: { reps: number; type: 'normal' | 'warmup' | 'drop' | 'failure'; weight?: number; seconds?: number }[] | null;
 }
 
 export interface NewProgramRoutine {

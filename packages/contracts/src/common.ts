@@ -7,9 +7,12 @@ export const idSchema = z.string().uuid();
 export const setTypeSchema = z.enum(['normal', 'warmup', 'drop', 'failure']);
 export type SetType = z.infer<typeof setTypeSchema>;
 
-/** Per-set plan of a routine exercise: reps, kind and (optionally) target weight in kg of each set, in order. */
+/** Longest time one set can take, in seconds: four hours. */
+export const MAX_SET_SECONDS = 14_400;
+
+/** Per-set plan of a routine exercise: reps (or `seconds` when the exercise is done by time), kind and (optionally) target weight in kg of each set, in order. */
 export const setPlanSchema = z
-  .array(z.object({ reps: z.number().int().min(1).max(100), type: setTypeSchema.default('normal'), weight: z.number().min(0).max(500).optional() }))
+  .array(z.object({ reps: z.number().int().min(1).max(100), type: setTypeSchema.default('normal'), weight: z.number().min(0).max(500).optional(), seconds: z.number().int().min(1).max(MAX_SET_SECONDS).optional() }))
   .min(1)
   .max(20);
 export type SetPlan = z.infer<typeof setPlanSchema>;

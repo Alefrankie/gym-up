@@ -9,6 +9,7 @@
   import SessionBars from '#lib/components/SessionBars.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { clock } from '#lib/timed';
   import { muscle } from '#lib/labels';
   import { toDisplay, toDisplayVolume } from '#lib/weight';
   import { goto } from '$app/navigation';
@@ -135,10 +136,13 @@
 
   const unit = $derived(session.user?.weightUnit ?? 'kg');
   /** Pull-ups or push-ups without added weight: nothing in kilos ever moves, the reps do (as in the records). */
-  const byReps = $derived(points.length > 0 && points.every((p) => p.weight === 0 && p.reps !== undefined));
+  const byTime = $derived(points.some((p) => p.seconds));
+  /** Days noted in reps before times existed cannot stand next to a time. */
+  const drawn = $derived(byTime ? points.filter((p) => p.seconds) : points);
+  const byReps = $derived(!byTime && points.length > 0 && points.every((p) => p.weight === 0 && p.reps !== undefined));
   const metrics = $derived<{ value: 'weight' | 'volume'; label: string }[]>([
-    { value: 'weight', label: t(byReps ? 'progress.bestSet' : 'progress.maxWeight') },
-    { value: 'volume', label: t(byReps ? 'progress.totalReps' : 'progress.volume') },
+    { value: 'weight', label: t(byTime ? 'progress.longestSet' : byReps ? 'progress.bestSet' : 'progress.maxWeight') },
+    { value: 'volume', label: t(byTime ? 'progress.totalTime' : byReps ? 'progress.totalReps' : 'progress.volume') },
   ]);
   /** Weights keep the quarter kilo; a session's volume reads better whole. */
   const convert = (kg: number) => {
@@ -146,7 +150,7 @@
     return Math.round(toDisplay(kg, unit) * 100) / 100;
   };
   const values = $derived(
-    byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
+    byTime ? drawn.map((p) => (metric === 'weight' ? p.seconds : p.totalSeconds) ?? 0) : byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
   );
 
   const reason = (e: unknown, fallback: string) =>
@@ -342,7 +346,7 @@
           <p class="muted">{t('progress.noData')}</p>
         {:else}
           <!-- Variant 2 (DR-0037): the shared per-session bars; the metric tabs sit between tiles and bars. -->
-          <SessionBars {values} dates={points.map((p) => p.date)} unit={byReps ? tn('progress.repsUnit', 2) : unit} label={metrics.find((m) => m.value === metric)!.label}>
+          <SessionBars {values} dates={drawn.map((p) => p.date)} format={byTime ? clock : undefined} unit={byTime ? '' : byReps ? tn('progress.repsUnit', 2) : unit} label={metrics.find((m) => m.value === metric)!.label}>
             {#snippet controls()}
               <Segmented
                 style="margin: 0.75rem 0"

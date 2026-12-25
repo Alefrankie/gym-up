@@ -22,6 +22,8 @@ export interface RawEntry {
   reps: number;
   /** Right-side reps of a unilateral set (DR-0040); null/absent otherwise. */
   repsRight?: number | null;
+  /** Time in seconds of a set done by time; null/absent otherwise. */
+  durationSeconds?: number | null;
   weight: number; // kg
 }
 

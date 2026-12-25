@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema, isoDateSchema, setPlanSchema, setTypeSchema, weightUnitSchema } from './common';
+import { MAX_SET_SECONDS, idSchema, isoDateSchema, setPlanSchema, setTypeSchema, weightUnitSchema } from './common';
 import { PROGRAM_LIMITS } from './programs';
 
 /**
@@ -53,6 +53,8 @@ export const workoutEntrySchema = z.object({
   dropIndex: z.number().int().min(0).max(5).default(0),
   /** Body weight captured when the set was logged; null outside bodyweight sets. */
   bodyWeightKgAtSet: bodyWeightAtSetSchema,
+  /** Time of a set of an exercise done by time (DR-0016); its `reps` is then 1 and counts for nothing. */
+  durationSeconds: z.number().int().nullish(),
   createdAt: isoDateSchema,
 });
 export type WorkoutEntryDto = z.infer<typeof workoutEntrySchema>;
@@ -84,6 +86,11 @@ export const upsertSetRequestSchema = z.object({
    * older client) leaves whatever the entry already had.
    */
   bodyWeightKgAtSet: z.number().min(25).max(300).nullish(),
+  /**
+   * Time of the set in seconds, for an exercise done by time (DR-0016); send `reps` 1 with it. The API drops it on any
+   * other exercise. Absent (an older client) leaves whatever the entry already had.
+   */
+  durationSeconds: z.number().int().min(1).max(MAX_SET_SECONDS).nullish(),
 });
 export type UpsertSetRequest = z.infer<typeof upsertSetRequestSchema>;
 
@@ -111,6 +118,8 @@ export const workoutDetailEntrySchema = z.object({
   dropIndex: z.number().int().min(0).max(5).default(0),
   /** Body weight captured when the set was logged; null outside bodyweight sets. */
   bodyWeightKgAtSet: bodyWeightAtSetSchema,
+  /** Time of the set in seconds; null when it was counted in reps. */
+  durationSeconds: z.number().int().nullish(),
 });
 export type WorkoutDetailEntryDto = z.infer<typeof workoutDetailEntrySchema>;
 
@@ -131,6 +140,8 @@ export const workoutHistoryItemSchema = z.object({
   totalVolume: z.number(),
   /** Every rep of the working sets, both sides counted: what a session without weight adds up to. */
   totalReps: z.number().optional(),
+  /** Seconds of the working sets done by time (planks, cardio). */
+  totalSeconds: z.number().optional(),
   /** Completed warm-up, drop and to-failure sets. */
   warmupSets: z.number().int().default(0),
   dropSets: z.number().int().default(0),
@@ -155,13 +166,14 @@ export const startWorkoutResponseSchema = z.object({
 });
 export type StartWorkoutResponse = z.infer<typeof startWorkoutResponseSchema>;
 
-/** Best set and working sets of the previous session, with weights in kg. */
+/** Best set and working sets of the previous session, with weights in kg; `seconds` on sets done by time. */
 export const lastPerformanceSchema = z.object({
   weight: z.number(),
   reps: z.number().int(),
+  seconds: z.number().int().optional(),
   date: z.string(),
-  sets: z.array(z.object({ reps: z.number().int(), weight: z.number() })).optional(),
-  record: z.object({ weight: z.number(), reps: z.number().int(), date: z.string() }).optional(),
+  sets: z.array(z.object({ reps: z.number().int(), weight: z.number(), seconds: z.number().int().optional() })).optional(),
+  record: z.object({ weight: z.number(), reps: z.number().int(), seconds: z.number().int().optional(), date: z.string() }).optional(),
 }).nullable();
 
 export const routineExerciseSchema = z.object({

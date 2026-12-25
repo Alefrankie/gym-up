@@ -1,6 +1,7 @@
 <script lang="ts">
   import StatTile from '#lib/components/StatTile.svelte';
   import { t } from '#lib/i18n';
+  import { clock } from '#lib/timed';
   import { formatDuration, formatRest } from '#lib/workout-math';
 
   /**
@@ -13,6 +14,7 @@
     sets,
     volume,
     reps,
+    timed = 0,
     unit,
     kcal,
     records = null,
@@ -23,6 +25,8 @@
     volume: number;
     /** Total reps: they lead when nothing was lifted, instead of "0 kg". */
     reps: number;
+    /** Seconds of the sets done by time: they lead when the session was only those. */
+    timed?: number;
     unit: string;
     kcal: number | null;
     records?: number | null;
@@ -37,7 +41,9 @@
   {#if seconds != null}
     <StatTile label={t('finish.duration')} value={formatDuration(seconds)} />
   {/if}
-  {#if volume > 0 || !reps}
+  {#if volume === 0 && !reps && timed}
+    <StatTile label={t('summary.setTime')} value={clock(timed)} tone="ember" size="lg" wide />
+  {:else if volume > 0 || !reps}
     <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide duration={900} />
   {:else}
     <StatTile label={t('summary.reps')} value={reps} tone="ember" size="lg" wide duration={900} />

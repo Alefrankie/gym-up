@@ -133,6 +133,8 @@ export const pt: Record<keyof typeof es, string> = {
   'progress.volume': 'Volume',
   'progress.bestSet': 'Melhor série',
   'progress.totalReps': 'Total de reps.',
+  'progress.longestSet': 'Série mais longa',
+  'progress.totalTime': 'Tempo total',
   'progress.noData': 'Sem dados neste intervalo.',
   'progress.firstTitle': 'O teu progresso começa com um treino',
   'progress.firstText': 'Termina o primeiro e aqui vês a tua sequência, os teus recordes e a evolução de cada exercício.',

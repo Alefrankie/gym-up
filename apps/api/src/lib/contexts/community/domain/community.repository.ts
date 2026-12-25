@@ -14,6 +14,8 @@ export interface CommunityExercise {
   name: string;
   sets: number;
   reps: number;
+  /** Total time of the sets done by time, in seconds; absent when it is counted in reps. */
+  seconds?: number;
   topWeightKg: number;
 }
 

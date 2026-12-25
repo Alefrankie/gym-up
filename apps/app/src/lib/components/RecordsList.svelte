@@ -4,6 +4,7 @@
   import { exerciseName } from '#lib/exercise-name';
   import { t, tn } from '#lib/i18n';
   import { readable, toDisplay, weightText, weightUnit } from '#lib/weight';
+  import { clock } from '#lib/timed';
   import ExerciseThumb from './ExerciseThumb.svelte';
   import SectionHeader from './SectionHeader.svelte';
 
@@ -38,7 +39,7 @@
             </span>
           </span>
           <span class="best">
-            {#if r.weight > 0}<b>{weightText(readable(r.weight, unit))}<small>{unit}</small></b><span>× {r.reps}</span>{:else}<b>{r.reps}</b><span>{tn('progress.repsUnit', r.reps)}</span>{/if}
+            {#if r.seconds && r.weight === 0}<b>{clock(r.seconds)}</b>{:else if r.weight > 0}<b>{weightText(readable(r.weight, unit))}<small>{unit}</small></b><span>× {r.seconds ? clock(r.seconds) : r.reps}</span>{:else}<b>{r.reps}</b><span>{tn('progress.repsUnit', r.reps)}</span>{/if}
           </span>
           </span>
         </a>

@@ -112,6 +112,8 @@
   }
   .inner {
     display: grid;
+    /* A long word in large text wraps the button, never pushes it off the screen. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     max-width: 32rem;
     margin: 0 auto;
@@ -138,7 +140,7 @@
     width: 100%;
     min-height: 56px;
     margin: 0;
-    padding: 0 1.25rem;
+    padding: 0 min(1.25rem, 5vw);
     border: 0;
     border-radius: var(--radius-pill);
     font-size: var(--t-base);

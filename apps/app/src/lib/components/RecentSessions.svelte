@@ -5,6 +5,7 @@
   import { cachedGet } from '#lib/offline/cache';
   import { toDisplay, weightText } from '#lib/weight';
   import { repsLabel, setText } from '#lib/set-text';
+  import { clock } from '#lib/timed';
   import Icon from './Icon.svelte';
 
   /**
@@ -21,18 +22,20 @@
     exerciseId: string;
     unit: 'kg' | 'lbs';
     /** The last session's sets (kg), when the screen has them. */
-    last?: { date: string; sets?: { weight: number; reps: number }[] } | null;
+    last?: { date: string; sets?: { weight: number; reps: number; seconds?: number }[] } | null;
     /** Say so when the exercise was never done, on a screen that would end there. */
     emptyNote?: boolean;
   } = $props();
 
-  let trend = $state<{ v: number; r: number; d: string; key: string; iso: string }[]>([]);
+  // `r` is what the day counts besides kilos: reps, or seconds when `timed`.
+  let trend = $state<{ v: number; r: number; timed: boolean; d: string; key: string; iso: string }[]>([]);
   /** The server answered and there is nothing to show; not while loading or without signal. */
   let never = $state(false);
   $effect(() => {
     const id = exerciseId;
-    const take = (points: { weight: number; reps?: number; date: string }[]) =>
-      (trend = points.slice(-8).map((p) => ({ v: toDisplay(p.weight, unit), r: p.reps ?? 0, iso: p.date, key: p.date.slice(0, 10), d: new Date(`${p.date.slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }).replace('.', '') })));
+    const take = (points: { weight: number; reps?: number; seconds?: number; date: string }[]) =>
+      // Sets noted in reps before times existed cannot be compared with a time.
+      (trend = (points.some((p) => p.seconds) ? points.filter((p) => p.seconds) : points).slice(-8).map((p) => ({ v: toDisplay(p.weight, unit), r: p.seconds ?? p.reps ?? 0, timed: !!p.seconds, iso: p.date, key: p.date.slice(0, 10), d: new Date(`${p.date.slice(0, 10)}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }).replace('.', '') })));
     cachedGet(`/progress/exercises/${id}/history?range=all`, exerciseHistoryResponseSchema, { onCached: (c) => take(c.data) })
       .then((r) => (take(r.data), (never = r.data.length === 0)))
       .catch(() => {});
@@ -43,7 +46,7 @@
     return days === 0 ? t('common.today') : days === 1 ? t('common.yesterday') : tn('workout.daysAgo', days);
   };
 
-  const lastSets = $derived(last?.sets?.length ? last.sets.map((x) => ({ w: toDisplay(x.weight, unit), r: x.reps })) : []);
+  const lastSets = $derived(last?.sets?.length ? last.sets.map((x) => ({ w: toDisplay(x.weight, unit), r: x.seconds ?? x.reps, timed: x.seconds !== undefined })) : []);
   const lastBest = $derived(lastSets.length ? lastSets.reduce((p, c) => (c.w > p.w || (c.w === p.w && c.r > p.r) ? c : p)) : null);
   // Without the last session's sets, the newest history point leads (its heaviest set only).
   const head = $derived(lastBest ? null : (trend.at(-1) ?? null));
@@ -53,7 +56,8 @@
   /** Without weight on any of them the reps are the mark, as in the records. */
   const share = (weight: number, reps: number) => `${(top > 0 ? weight / top : reps / topReps) * 100}%`;
   /** A day's mark: its heaviest set, or its longest one when it had no weight. */
-  const mark = (p: { v: number; r: number }) => (p.v > 0 || !p.r ? `${weightText(p.v)} ${unit}` : repsLabel(p.r));
+  const mark = (p: { v: number; r: number; timed: boolean }) => (p.v > 0 || !p.r ? `${weightText(p.v)} ${unit}` : count(p));
+  const count = (p: { r: number; timed: boolean }) => (p.timed ? clock(p.r) : repsLabel(p.r));
 </script>
 
 {#if lastBest || head}
@@ -65,9 +69,9 @@
     <div class="sess">
       {#if lastBest}
         <div class="se cur">
-          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={share(lastBest.w, lastBest.r)}></i></span><b>{setText(lastBest.w, unit, lastBest.r)}</b></div>
+          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={share(lastBest.w, lastBest.r)}></i></span><b>{setText(lastBest.w, unit, lastBest.r, lastBest.timed ? lastBest.r : null)}</b></div>
           <div class="se-sets">
-            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w > 0 ? `${weightText(x.w)} × ${x.r}` : repsLabel(x.r)}</span>{/each}
+            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w > 0 ? `${weightText(x.w)} × ${x.timed ? clock(x.r) : x.r}` : count(x)}</span>{/each}
           </div>
         </div>
       {:else if head}
