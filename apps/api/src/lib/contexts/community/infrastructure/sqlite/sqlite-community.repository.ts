@@ -194,6 +194,8 @@ export class SqliteCommunityRepository implements CommunityRepository {
         dayName: routineDays.dayName,
         focus: routineDays.focus,
         exercise: exercises.name,
+        type: exercises.exerciseType,
+        plan: routineExercises.setPlan,
         sets: routineExercises.targetSets,
         reps: routineExercises.targetReps,
         repsMin: routineExercises.targetRepsMin,
@@ -209,7 +211,8 @@ export class SqliteCommunityRepository implements CommunityRepository {
       let day = days.get(r.dayId);
       if (!day) days.set(r.dayId, (day = { dayName: r.dayName, focus: r.focus, exercises: [] }));
       if (r.exercise && r.sets != null && r.reps != null) {
-        day.exercises.push({ name: r.exercise, sets: r.sets, repsMin: r.repsMin ?? r.reps, repsMax: r.repsMax ?? r.reps });
+        const seconds = (r.plan?.find((s) => s.type === 'normal') ?? r.plan?.[0])?.seconds;
+        day.exercises.push({ name: r.exercise, type: r.type ?? undefined, ...(seconds ? { seconds } : {}), sets: r.sets, repsMin: r.repsMin ?? r.reps, repsMax: r.repsMax ?? r.reps });
       }
     }
     return { name: routine.name, days: [...days.values()] };

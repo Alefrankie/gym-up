@@ -86,6 +86,9 @@ export const memberRoutineSchema = z.object({
         z.object({
           name: z.string(),
           sets: z.number().int(),
+          /** How it is measured, and the time its first working set asks for when that is by time. */
+          type: z.string().optional(),
+          seconds: z.number().int().optional(),
           repsMin: z.number().int(),
           repsMax: z.number().int(),
         }),

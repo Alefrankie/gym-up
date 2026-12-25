@@ -48,7 +48,7 @@ export interface RoutineSummary {
   days: Array<{
     dayName: string;
     focus: string;
-    exercises: Array<{ name: string; sets: number; repsMin: number; repsMax: number }>;
+    exercises: Array<{ name: string; type?: string; seconds?: number; sets: number; repsMin: number; repsMax: number }>;
   }>;
 }
 

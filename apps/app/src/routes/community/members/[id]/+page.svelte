@@ -14,6 +14,7 @@
   import { day, today, volume } from '#lib/community';
   import { supplementLabel } from '#lib/supplements';
   import { exerciseName } from '#lib/exercise-name';
+  import { clock, isTimed, plannedSeconds } from '#lib/timed';
   import AppNav from '#lib/components/AppNav.svelte';
   import Avatar from '#lib/components/Avatar.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -120,7 +121,7 @@
               </summary>
               <ul>
                 {#each d.exercises as e, j (j)}
-                  <li><span>{exerciseName(e.name)}</span><span class="num">{t('community.setsReps', { sets: e.sets, reps: reps(e.repsMin, e.repsMax) })}</span></li>
+                  <li><span>{exerciseName(e.name)}</span><span class="num">{t('community.setsReps', { sets: e.sets, reps: isTimed(e.type) ? clock(plannedSeconds(e.type, e, e.repsMin)) : reps(e.repsMin, e.repsMax) })}</span></li>
                 {/each}
               </ul>
             </details>

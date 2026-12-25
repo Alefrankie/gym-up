@@ -25,7 +25,8 @@
     ),
   );
   const best = $derived(Math.max(...values));
-  const low = $derived(Math.min(...shown));
+  /** Bars start at zero, as in the recent sessions: half the weight is half the height. */
+  const top = $derived(Math.max(...shown));
   const latest = $derived(values.at(-1) ?? 0);
   const fmt = (v: number) => format?.(v) ?? v.toLocaleString(dateLocale(), { maximumFractionDigits: 2 });
   let width = $state(0);
@@ -46,7 +47,7 @@
   {#each shown as v, i (i)}
     <span class="bar" class:rec={v === best} class:cur={i === shown.length - 1}>
       <b class:off={!written(i)}>{fmt(v)}</b>
-      <i style:height={`${best === low ? 70 : 30 + ((v - low) / (best - low)) * 70}%`}></i>
+      <i style:height={`${top > 0 ? Math.max(2, (v / top) * 100) : 2}%`}></i>
       <small class:off={!written(i)}>{labels[i]}</small>
     </span>
   {/each}
