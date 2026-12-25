@@ -179,6 +179,7 @@ export const pt: Record<keyof typeof es, string> = {
   'nutrition.loadingDay': 'A carregar o teu dia…',
   'nutrition.review': 'Revê a refeição',
   'nutrition.addMeal': 'Adicionar refeição',
+  'nutrition.repeat': 'Repetir uma refeição',
   'nutrition.what': 'O que comeste (opcional)',
   'nutrition.whatPlaceholder': 'Frango com arroz',
   'nutrition.calories': 'Calorias',

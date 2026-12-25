@@ -26,6 +26,7 @@
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
   import { blobToBase64, compressImage } from '#lib/image';
   import { withoutThousands } from '#lib/number-format';
+  import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import FirstStep from '#lib/components/FirstStep.svelte';
@@ -126,6 +127,15 @@
     figures = { calories: '', protein: '', carbs: '', fat: '' };
   }
 
+  const usual = $derived(usualMeals(entries, t('nutrition.meal')));
+
+  /** Fills the form with a meal eaten before; it can still be changed before saving. */
+  function repeat(m: UsualMeal) {
+    if (!draft) return;
+    draft.name = m.name;
+    figures = { calories: String(m.calories), protein: String(m.protein), carbs: String(m.carbs), fat: String(m.fat) };
+  }
+
   const touched = (event: Event) => {
     (event.currentTarget as HTMLInputElement).setCustomValidity('');
     if (draft) draft.userEdited = true;
@@ -136,11 +146,12 @@
     const read = { calories: 0, protein: 0, carbs: 0, fat: 0 };
     for (const key of ['calories', 'protein', 'carbs', 'fat'] as const) {
       const text = key === 'calories' ? withoutThousands(figures[key]) : figures[key].trim();
+      const box = form.elements.namedItem(key) as HTMLInputElement;
+      box.setCustomValidity('');
       const max = key === 'calories' ? MEAL_LIMITS.calories : MEAL_LIMITS.grams;
       // Only the calories are needed; an empty macro is none.
       const value = text ? Number(text.replace(',', '.')) : key === 'calories' ? NaN : 0;
       if (!(value >= 0 && value <= max)) {
-        const box = form.elements.namedItem(key) as HTMLInputElement;
         box.setCustomValidity(t('nutrition.figureInvalid', { max }));
         box.reportValidity();
         return null;
@@ -256,6 +267,17 @@
     <form class="card meal" novalidate onsubmit={save}>
       <SectionHeader title={t(draft.name === undefined ? 'nutrition.review' : 'nutrition.addMeal')} />
       {#if draft.name !== undefined}
+        {#if usual.length}
+          <div class="usual">
+            <p id="usual-meals">{t('nutrition.repeat')}</p>
+            <div class="chips" role="group" aria-labelledby="usual-meals">
+              {#each usual as m (m.name)}
+                {@const on = draft.name === m.name && figures.calories === String(m.calories)}
+                <button type="button" class="chip" class:on aria-pressed={on} onclick={() => repeat(m)}><span class="name">{m.name}</span> {m.calories} kcal</button>
+              {/each}
+            </div>
+          </div>
+        {/if}
         <label>{t('nutrition.what')}<input maxlength="120" placeholder={t('nutrition.whatPlaceholder')} bind:value={draft.name} /></label>
       {/if}
       {#each draft.foodItems as item}
@@ -331,7 +353,7 @@
             <span class="grow">
               <strong>{Math.round(e.totalCalories)} kcal</strong>
               {#if e.totalProtein || e.totalCarbs || e.totalFat}<span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>{/if}
-              <span class="muted">{e.foodItems.map((f) => f.name).join(', ') || t('nutrition.meal')} · {time(e.loggedAt)}</span>
+              <span class="muted">{mealName(e) || t('nutrition.meal')} · {time(e.loggedAt)}</span>
             </span>
           </div>
           <button type="button" class="icon ghost" onclick={() => removeEntry(e)} aria-label={t('nutrition.deleteLabel')}><Icon name="trash" size={18} /></button>
@@ -425,6 +447,33 @@
   }
   .meal > :global(*) {
     margin-block: 0;
+  }
+  .usual {
+    min-width: 0;
+  }
+  .usual p {
+    margin: 0 0 0.35rem;
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+  /* One row that scrolls to the edges of the card, so the form below does not move down. */
+  .chips {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 -1rem;
+    padding: 0 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chips .chip {
+    flex: none;
+  }
+  .chip .name {
+    max-width: 11rem;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .fields {
     display: grid;
