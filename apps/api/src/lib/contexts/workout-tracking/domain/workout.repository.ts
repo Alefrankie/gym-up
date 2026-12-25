@@ -70,6 +70,8 @@ export interface WorkoutDetailEntry {
   bodyWeightKgAtSet: number | null;
   /** Time of the set in seconds; null when it was counted in reps. */
   durationSeconds: number | null;
+  /** Distance of a cardio set in metres; null when it was not noted. */
+  distanceM: number | null;
 }
 
 /**
@@ -239,7 +241,7 @@ export abstract class WorkoutRepository {
 export type WorkoutEntryPatch = Partial<
   Pick<
     WorkoutEntry,
-    'reps' | 'repsRight' | 'weight' | 'completed' | 'notes' | 'setType' | 'bodyWeightKgAtSet' | 'durationSeconds'
+    'reps' | 'repsRight' | 'weight' | 'completed' | 'notes' | 'setType' | 'bodyWeightKgAtSet' | 'durationSeconds' | 'distanceM'
   >
 >;
 

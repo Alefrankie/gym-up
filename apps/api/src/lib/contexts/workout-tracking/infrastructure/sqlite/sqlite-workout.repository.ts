@@ -181,8 +181,8 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     const slot = { ...input, workoutId };
     const [taken] = await this.db.select().from(workoutEntries).where(sameSlot(slot)).limit(1);
     if (taken) {
-      const { reps, repsRight, weight, completed, notes, setType, durationSeconds } = input;
-      return this.updateEntry(taken.id, { reps, repsRight, weight, completed, notes, setType, durationSeconds, bodyWeightKgAtSet: taken.bodyWeightKgAtSet ?? input.bodyWeightKgAtSet }, currentUserId);
+      const { reps, repsRight, weight, completed, notes, setType, durationSeconds, distanceM } = input;
+      return this.updateEntry(taken.id, { reps, repsRight, weight, completed, notes, setType, durationSeconds, distanceM, bodyWeightKgAtSet: taken.bodyWeightKgAtSet ?? input.bodyWeightKgAtSet }, currentUserId);
     }
 
     // Reordering can replay a client ID that still belongs to another slot.
@@ -357,6 +357,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
         dropIndex: workoutEntries.dropIndex,
         bodyWeightKgAtSet: workoutEntries.bodyWeightKgAtSet,
         durationSeconds: workoutEntries.durationSeconds,
+        distanceM: workoutEntries.distanceM,
       })
       .from(workoutEntries)
       .innerJoin(exercises, eq(exercises.id, workoutEntries.exerciseId))
@@ -384,6 +385,7 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       dropIndex: row.dropIndex,
       bodyWeightKgAtSet: row.bodyWeightKgAtSet ?? null,
       durationSeconds: row.durationSeconds ?? null,
+      distanceM: row.distanceM ?? null,
     }));
   }
 

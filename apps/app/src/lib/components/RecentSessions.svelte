@@ -4,7 +4,7 @@
   import { dayOf, daysSince } from '#lib/dates';
   import { cachedGet } from '#lib/offline/cache';
   import { toDisplay, weightText } from '#lib/weight';
-  import { repsLabel, setText } from '#lib/set-text';
+  import { repsLabel, setText, timeText } from '#lib/set-text';
   import { clock } from '#lib/timed';
   import Icon from './Icon.svelte';
 
@@ -22,7 +22,7 @@
     exerciseId: string;
     unit: 'kg' | 'lbs';
     /** The last session's sets (kg), when the screen has them. */
-    last?: { date: string; sets?: { weight: number; reps: number; seconds?: number }[] } | null;
+    last?: { date: string; sets?: { weight: number; reps: number; seconds?: number; distanceM?: number }[] } | null;
     /** Say so when the exercise was never done, on a screen that would end there. */
     emptyNote?: boolean;
   } = $props();
@@ -46,7 +46,7 @@
     return days === 0 ? t('common.today') : days === 1 ? t('common.yesterday') : tn('workout.daysAgo', days);
   };
 
-  const lastSets = $derived(last?.sets?.length ? last.sets.map((x) => ({ w: toDisplay(x.weight, unit), r: x.seconds ?? x.reps, timed: x.seconds !== undefined })) : []);
+  const lastSets = $derived(last?.sets?.length ? last.sets.map((x) => ({ w: toDisplay(x.weight, unit), r: x.seconds ?? x.reps, timed: x.seconds !== undefined, far: x.distanceM })) : []);
   const lastBest = $derived(lastSets.length ? lastSets.reduce((p, c) => (c.w > p.w || (c.w === p.w && c.r > p.r) ? c : p)) : null);
   // Without the last session's sets, the newest history point leads (its heaviest set only).
   const head = $derived(lastBest ? null : (trend.at(-1) ?? null));
@@ -69,10 +69,10 @@
     <div class="sess">
       {#if lastBest}
         <div class="se cur">
-          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={share(lastBest.w, lastBest.r)}></i></span><b>{setText(lastBest.w, unit, lastBest.r, lastBest.timed ? lastBest.r : null)}</b></div>
-          <div class="se-sets">
-            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w > 0 ? `${weightText(x.w)} × ${x.timed ? clock(x.r) : x.r}` : count(x)}</span>{/each}
-          </div>
+          <div class="se-h"><small>{ago(last?.date ?? '')}</small><span class="se-bar"><i style:width={share(lastBest.w, lastBest.r)}></i></span><b>{setText(lastBest.w, unit, lastBest.r, lastBest.timed ? lastBest.r : null, lastBest.far)}</b></div>
+          {#if lastSets.length > 1}<div class="se-sets">
+            {#each lastSets as x, i (i)}<span class="se-c" class:best={x === lastBest}>{x.w > 0 ? `${weightText(x.w)} × ${x.timed ? clock(x.r) : x.r}` : x.timed ? timeText(x.r, unit, x.far) : count(x)}</span>{/each}
+          </div>{/if}
         </div>
       {:else if head}
         <div class="se cur">

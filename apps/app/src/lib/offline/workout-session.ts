@@ -20,6 +20,8 @@ export interface SetRow {
   repsRight?: number | null;
   /** Time in seconds on an exercise done by time (DR-0016); `reps` then counts for nothing. */
   seconds?: number;
+  /** Metres covered in a cardio set; absent when not noted. */
+  distanceM?: number;
   /** External load (added weight) in `WorkoutSnapshot.unit`, as typed by the user. */
   weight: number;
   /**

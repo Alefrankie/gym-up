@@ -226,7 +226,7 @@ export class WorkoutView {
   }
 
   /** Completed sets of one exercise, in order, for summaries (history, finished workout). */
-  doneSets(ex: RoutineExerciseDto): { n: number; seconds?: number; reps: number; repsRight: number | null; weight: number; body: number | null; type: SetType; drops: { reps: number; weight: number }[]; record?: boolean }[] {
+  doneSets(ex: RoutineExerciseDto): { n: number; seconds?: number; distanceM?: number; reps: number; repsRight: number | null; weight: number; body: number | null; type: SetType; drops: { reps: number; weight: number }[]; record?: boolean }[] {
     const uni = this.isUnilateral(ex.exerciseId);
     const sets = this.setNumbers(ex)
       .map((n) => ({ n, r: this.row(ex.exerciseId, n) }))
@@ -237,6 +237,7 @@ export class WorkoutView {
       .map(({ n, r }) => ({
         n,
         ...(r!.seconds === undefined ? {} : { seconds: r!.seconds }),
+        ...(r!.distanceM === undefined ? {} : { distanceM: r!.distanceM }),
         reps: r!.reps,
         // Both sides of a unilateral set (equal unless split); null on bilateral exercises.
         repsRight: uni ? (r!.repsRight ?? r!.reps) : null,
@@ -315,6 +316,7 @@ export class WorkoutView {
       id: existing?.id ?? crypto.randomUUID(),
       reps: seconds === undefined ? (before?.reps ?? planned?.reps ?? ex.targetReps) : 1,
       ...(seconds === undefined ? {} : { seconds }),
+      ...(before && 'distanceM' in before && before.distanceM !== undefined ? { distanceM: before.distanceM } : {}),
       type,
       weight,
       completed: false,
@@ -432,6 +434,7 @@ export class WorkoutView {
           weight: toDisplay(e.weight, u),
           bodyWeightKg: e.bodyWeightKgAtSet,
           ...(e.durationSeconds == null ? {} : { seconds: e.durationSeconds }),
+          ...(e.distanceM == null ? {} : { distanceM: e.distanceM }),
           completed: e.completed,
           type: e.setType,
         };
@@ -479,6 +482,7 @@ export class WorkoutView {
           // What the server kept wins over a local guess; a set it has no capture for keeps ours.
           bodyWeightKg: e.bodyWeightKgAtSet ?? mine?.bodyWeightKg ?? null,
           ...(e.durationSeconds == null ? {} : { seconds: e.durationSeconds }),
+          ...(e.distanceM == null ? {} : { distanceM: e.distanceM }),
           completed: e.completed,
           type: e.setType,
           drops: mine?.drops,
@@ -808,6 +812,7 @@ export class WorkoutView {
       id: crypto.randomUUID(),
       reps: this.isTimed(ex) ? 1 : (source?.reps ?? ex.targetReps),
       ...(this.isTimed(ex) ? { seconds: source?.seconds ?? plannedSeconds(ex.type, ex.sets?.[n - 1], ex.targetReps) } : {}),
+      ...(source?.distanceM === undefined ? {} : { distanceM: source.distanceM }),
       weight,
       completed: false,
       ...(type !== 'normal' ? { type } : {}),
@@ -892,6 +897,8 @@ export class WorkoutView {
         dropIndex: 0,
         reps: r.seconds === undefined ? r.reps : 1,
         durationSeconds: r.seconds,
+        // Null says "cleared"; only cardio has one to clear.
+        ...(this.snap!.exercises.find((e) => e.exerciseId === exerciseId)?.type === 'distance_duration' ? { distanceM: r.distanceM ?? null } : {}),
         repsRight: this.#repsRight(exerciseId, r),
         weight: r.weight,
         weightUnit: this.snap!.unit,

@@ -9,6 +9,8 @@ export type SetType = z.infer<typeof setTypeSchema>;
 
 /** Longest time one set can take, in seconds: four hours. */
 export const MAX_SET_SECONDS = 14_400;
+/** Longest distance one set can cover, in metres: 200 km. */
+export const MAX_SET_DISTANCE_M = 200_000;
 
 /** Per-set plan of a routine exercise: reps (or `seconds` when the exercise is done by time), kind and (optionally) target weight in kg of each set, in order. */
 export const setPlanSchema = z

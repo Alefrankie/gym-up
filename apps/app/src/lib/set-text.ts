@@ -1,12 +1,17 @@
 import { dateLocale, t, tn } from '#lib/i18n';
+import { distanceText } from '#lib/distance';
 import { clock, isTimed, plannedSeconds } from '#lib/timed';
-import { volumeText, weightText, weightUnit } from '#lib/weight';
+import { volumeText, weightText, weightUnit, type WeightUnit } from '#lib/weight';
 
 export const repsLabel = (reps: number): string => `${reps} ${tn('progress.repsUnit', reps)}`;
 
+/** What a set done by time was: "30:00", or "30:00 · 5,2 km" when it noted how far. */
+export const timeText = (seconds: number, unit: WeightUnit, distanceM?: number | null): string =>
+  distanceM ? `${clock(seconds)} · ${distanceText(distanceM, unit)}` : clock(seconds);
+
 /** A set as it is read: "57,5 kg × 10", its reps alone without weight, or its time ("1:30"). `weight` is already in `unit`. */
-export const setText = (weight: number, unit: string, reps: number, seconds?: number | null): string =>
-  weight > 0 ? `${weightText(weight)} ${unit} × ${seconds == null ? reps : clock(seconds)}` : seconds == null ? repsLabel(reps) : clock(seconds);
+export const setText = (weight: number, unit: WeightUnit, reps: number, seconds?: number | null, distanceM?: number | null): string =>
+  weight > 0 ? `${weightText(weight)} ${unit} × ${seconds == null ? reps : clock(seconds)}` : seconds == null ? repsLabel(reps) : timeText(seconds, unit, distanceM);
 
 /** What a planned set asks for: "10 reps", or "0:45" on an exercise done by time. */
 export function targetText(ex: { type?: string; targetReps: number; sets?: { reps: number; type: string; seconds?: number }[] | null }): string {

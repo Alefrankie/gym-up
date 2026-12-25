@@ -5,6 +5,7 @@
   import { askConfirm } from '#lib/confirm.svelte';
   import { untrack } from 'svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { distanceUnit, distanceValue, parseDistance } from '#lib/distance';
   import { clock, isTimed, parseClock } from '#lib/timed';
   import { setText } from '#lib/set-text';
   import { parseWeight, toDisplay, weightText } from '#lib/weight';
@@ -69,7 +70,7 @@
         mark: setTypeOf(r.type).short || view.displaySetNumber(ex, n),
         reps: r.seconds === undefined ? r.reps : clock(r.seconds),
         repsRight: r.repsRight ?? undefined,
-        weight: r.weight,
+        weight: cardio ? (r.distanceM === undefined ? '' : distanceValue(r.distanceM, view.unit)) : r.weight,
         done: r.completed,
         active: active === n,
         drops: r.drops,
@@ -82,6 +83,7 @@
   // Unilateral exercises (DR-0040): one reps box per side only when asked, or when a set already differs.
   const unilateral = $derived(!!ex && view.isUnilateral(ex.exerciseId));
   const timed = $derived(isTimed(ex?.type));
+  const cardio = $derived(ex?.type === 'distance_duration');
   const anySplit = $derived(setRows.some((r) => r.repsRight !== undefined));
   let splitAsked = $state(false);
   const split = $derived(unilateral && !timed && (splitAsked || anySplit));
@@ -89,7 +91,7 @@
   const heads = $derived<[string, string, string]>([
     t('workout.set'),
     timed ? t('workout.time') : !unilateral ? t('workout.reps') : split ? t('workout.repsLeftRight') : t('workout.repsPerSide'),
-    weightHead,
+    cardio ? `${t('workout.distance')} (${distanceUnit(view.unit)})` : weightHead,
   ]);
   /** Same rules for either side's box: 1..100 on the left (the set itself), 0..100 on the right (a side may fail). */
   function sideReps(n: number, side: 'left' | 'right', input: HTMLInputElement, phase: 'input' | 'blur' | 'change') {
@@ -162,7 +164,7 @@
     step={t('workout.exerciseOf', { n: index + 1, total: exercises.length })}
     top={[muscle(ex.muscleGroup), ex.equipment ? equipment(ex.equipment) : null].filter(Boolean).join(' · ')}
   >
-    {#snippet bottom()}{ex!.restSeconds === 0 ? t('workout.noRest') : t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
+    {#snippet bottom()}{ex!.restSeconds === 0 ? t('workout.noRest') : t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds, ex!.last.record.distanceM)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
     {#if bodyweight && !bodyWeight}<a class="hlink" href="/settings">{t('workout.bodyWeightUnset')}</a>{/if}
   </ExerciseHero>
 
@@ -197,7 +199,7 @@
     {bodyweight}
     {split}
     {timed}
-    unweighted={ex.type === 'distance_duration'}
+    distance={cardio ? distanceUnit(view.unit) : undefined}
     onrepsright={({ n }, input, phase) => sideReps(n, 'right', input, phase)}
     restAfter={!finalDone && view.setNumbers(ex).some((m) => !view.row(ex.exerciseId, m)?.completed) ? lastDone : null}
     maxDrops={timed ? 0 : MAX_DROPS}
@@ -242,6 +244,16 @@
       if (!r) return;
       if (phase === 'input') r.awaitingHistory = false;
       if (phase !== 'change') return;
+      if (cardio) {
+        const metres = parseDistance(input.value, view.unit);
+        // The box shows how it was read: "2000" becomes 2 km; what is no distance goes back to the last good one.
+        if (metres !== undefined && (metres ?? undefined) !== r.distanceM) {
+          r.distanceM = metres ?? undefined;
+          view.edited(ex.exerciseId, n);
+        }
+        input.value = r.distanceM === undefined ? '' : distanceValue(r.distanceM, view.unit);
+        return;
+      }
       const weight = parseWeight(input.value, view.unit);
       if (weight === null || r.weight === weight) {
         input.value = weightText(r.weight);

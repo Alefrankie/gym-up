@@ -278,6 +278,8 @@ export const workoutEntries = sqliteTable('workout_entries', {
   dropIndex: integer('drop_index').notNull().default(0),
   /** Time of a set of an exercise done by time (DR-0016), in seconds; `reps` is then 1. Null for sets counted in reps. */
   durationSeconds: integer('duration_seconds'),
+  /** Distance of a cardio set in metres (DR-0016); null when it was not noted. */
+  distanceM: real('distance_m'),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .notNull()
     .default(sql`(unixepoch())`),

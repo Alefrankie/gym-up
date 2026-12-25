@@ -61,6 +61,8 @@ export interface LogSetInput {
    * keeps whatever the entry already had.
    */
   durationSeconds?: number | null;
+  /** Distance of a cardio set in metres (DR-0016), dropped on any other exercise. Null clears it; undefined (an older client) keeps what the entry had. */
+  distanceM?: number | null;
 }
 
 export type LogSetResult =
@@ -126,10 +128,12 @@ export class LogSetUseCase {
     // anything else the capture is dropped — a wrong field must not fail the set, and the row keeps
     // whatever it already had, so nothing written before this guard is rewritten here.
     const type =
-      input.bodyWeightKgAtSet != null || input.durationSeconds != null ? await this.workoutRepository.getExerciseType(input.exerciseId) : undefined;
+      input.bodyWeightKgAtSet != null || input.durationSeconds != null || input.distanceM != null ? await this.workoutRepository.getExerciseType(input.exerciseId) : undefined;
     const captured = input.bodyWeightKgAtSet != null && type === 'bodyweight_reps' ? input.bodyWeightKgAtSet : null;
     // A time belongs only to an exercise done by time, with the same care: a wrong field never fails the set.
     const seconds = input.durationSeconds != null && (type === 'duration' || type === 'distance_duration') ? input.durationSeconds : (existing?.durationSeconds ?? null);
+
+    const distance = input.distanceM === undefined ? (existing?.distanceM ?? null) : type === 'distance_duration' ? input.distanceM : null;
 
     // 6. Per-side reps belong only to a unilateral exercise (DR-0040); a bilateral set stores null.
     let repsRight: number | null = null;
@@ -152,6 +156,7 @@ export class LogSetUseCase {
           // The first capture wins: a profile that changed later must not rewrite history.
           bodyWeightKgAtSet: existing.bodyWeightKgAtSet ?? captured,
           durationSeconds: seconds,
+          distanceM: distance,
         },
         input.userId,
       );
@@ -172,6 +177,7 @@ export class LogSetUseCase {
           setType: input.setType ?? 'normal',
           bodyWeightKgAtSet: captured,
           durationSeconds: seconds,
+          distanceM: distance,
         },
         input.userId,
       );
@@ -235,6 +241,10 @@ export class LogSetUseCase {
     const seconds = input.durationSeconds;
     if (seconds !== undefined && seconds !== null && (!Number.isInteger(seconds) || seconds < 1 || seconds > WorkoutEntryRules.MaxSeconds)) {
       throw new LogSetValidationError(`durationSeconds out of range: ${seconds} (must be 1..${WorkoutEntryRules.MaxSeconds})`);
+    }
+    const metres = input.distanceM;
+    if (metres !== undefined && metres !== null && !(metres >= 1 && metres <= WorkoutEntryRules.MaxDistanceM)) {
+      throw new LogSetValidationError(`distanceM out of range: ${metres} (must be 1..${WorkoutEntryRules.MaxDistanceM})`);
     }
     if (input.notes !== null && input.notes.length > WorkoutEntryRules.MaxNotesLength) {
       throw new LogSetValidationError(

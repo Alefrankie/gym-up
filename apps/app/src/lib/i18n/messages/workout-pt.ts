@@ -125,6 +125,8 @@ export const pt: Record<keyof typeof es, string> = {
   'workout.bodyWeight': 'Peso corporal',
   'workout.addedWeight': 'Carga extra',
   'workout.weightCol': 'Peso',
+  'workout.distance': 'Distância',
+  'workout.setDistance': 'Série {n}: distância ({unit}), opcional',
   'workout.repsPerSide': 'Reps/lado',
   'workout.repsLeftRight': 'Reps E · D',
   'workout.splitSides': 'Separar lados',

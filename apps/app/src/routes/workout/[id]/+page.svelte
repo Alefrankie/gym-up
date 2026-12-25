@@ -253,7 +253,7 @@
       if (!sets.length) return [];
       const working = sets.filter((r) => r.type !== 'warmup');
       const best = [...(working.length ? working : sets)].sort((a, b) => b.weight - a.weight || (b.seconds ?? b.reps) - (a.seconds ?? a.reps))[0]!;
-      return [{ name: exerciseName(ex.exerciseName), detail: `${tn('sets.count', sets.length)} · ${setText(best.weight, view.unit, best.reps, best.seconds)}`, muscleGroup: ex.muscleGroup, secondaryMuscles: ex.secondaryMuscles, targetSets: sets.length }];
+      return [{ name: exerciseName(ex.exerciseName), detail: `${tn('sets.count', sets.length)} · ${setText(best.weight, view.unit, best.reps, best.seconds, best.distanceM)}`, muscleGroup: ex.muscleGroup, secondaryMuscles: ex.secondaryMuscles, targetSets: sets.length }];
     });
   }
 
@@ -401,7 +401,7 @@
       <span id="upnext-label" class="label">{t('workout.upNext')}</span>
       <strong>{exerciseName(upNext.exerciseName)}</strong>
       <span class="muted"><Facts of={[tn('sets.count', upNext.targetSets), targetText(upNext), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total })]} /></span>
-      {#if upNext.last}<span class="muted">{t('workout.lastTime', { set: setText(toDisplay(upNext.last.weight, view.unit), view.unit, upNext.last.reps, upNext.last.seconds) })}</span>{/if}
+      {#if upNext.last}<span class="muted">{t('workout.lastTime', { set: setText(toDisplay(upNext.last.weight, view.unit), view.unit, upNext.last.reps, upNext.last.seconds, upNext.last.distanceM) })}</span>{/if}
     </span>
     {#if restTimer.seconds > 0}
       <div class="rest-ctl">

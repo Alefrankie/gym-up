@@ -6,12 +6,14 @@ export interface LastPerformance {
   reps: number;
   /** Time in seconds when that set was done by time. */
   seconds?: number;
+  /** Distance in metres, when a cardio set noted it. */
+  distanceM?: number;
   /** ISO date of that session. */
   date: string;
   /** Every working set of the last session, by set number: what to start from next time. */
-  sets: { reps: number; weight: number; seconds?: number }[];
+  sets: { reps: number; weight: number; seconds?: number; distanceM?: number }[];
   /** All-time heaviest working set, and the most reps ever done at that weight. */
-  record: { weight: number; reps: number; seconds?: number; date: string };
+  record: { weight: number; reps: number; seconds?: number; distanceM?: number; date: string };
 }
 
 export type ProgramSlot = RoutineExercise & { exercise: Exercise };

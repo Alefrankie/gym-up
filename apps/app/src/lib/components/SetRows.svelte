@@ -58,6 +58,7 @@
     split = false,
     timed = false,
     unweighted = false,
+    distance,
     restAfter = null,
     maxDrops = 0,
     addLabel,
@@ -90,6 +91,8 @@
     timed?: boolean;
     /** Nothing is lifted (treadmill, bike): no weight cell. */
     unweighted?: boolean;
+    /** Cardio: the weight cell holds how far instead, in this unit ("km"). It may stay empty. */
+    distance?: string;
     /** Log: `n` of the row the rest countdown sits under. */
     restAfter?: number | null;
     maxDrops?: number;
@@ -200,13 +203,15 @@
               type="text"
               inputmode="decimal"
               value={typeof r.weight === 'number' ? weightText(r.weight) : r.weight}
-              placeholder={log ? undefined : '–'}
+              placeholder={log && !distance ? undefined : '–'}
               onfocus={select}
               oninput={field((el) => onweight(r, el, 'input'))}
               onblur={field((el) => onweight(r, el, 'blur'))}
               onchange={field((el) => onweight(r, el, 'change'))}
               {disabled}
-              aria-label={log
+              aria-label={distance
+                ? t('workout.setDistance', { n: r.n, unit: distance })
+                : log
                 ? bodyweight
                   ? t('workout.setAddedWeight', { n: r.n, unit })
                   : t('workout.setWeight', { n: r.n, unit })

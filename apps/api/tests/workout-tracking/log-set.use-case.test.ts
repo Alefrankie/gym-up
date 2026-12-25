@@ -456,6 +456,24 @@ describe('LogSetUseCase — sets done by time (DR-0016)', () => {
     expect((await useCase.execute(input({ workoutId: workout.id, durationSeconds: 30 }))).entry.durationSeconds).toBeNull();
   });
 
+  it('stores the distance of cardio, keeps it for an older client, and clears it when asked', async () => {
+    const [run] = await handle.db.insert(exercises).values({ name: 'Treadmill test', muscleGroup: 'cardio', exerciseType: 'distance_duration' }).returning();
+    const workout = await start();
+    const set = input({ workoutId: workout.id, exerciseId: run!.id, reps: 1, weight: 0, completed: true, durationSeconds: 1800 });
+    expect((await useCase.execute({ ...set, distanceM: 5200 })).entry.distanceM).toBe(5200);
+    expect((await useCase.execute(set)).entry.distanceM).toBe(5200);
+    expect((await workoutRepo.getEntriesWithExercises(workout.id))[0]?.distanceM).toBe(5200);
+    expect((await useCase.execute({ ...set, distanceM: null })).entry.distanceM).toBeNull();
+    for (const distanceM of [0, 200_001, Number.NaN]) {
+      await expect(useCase.execute({ ...set, distanceM })).rejects.toBeInstanceOf(LogSetValidationError);
+    }
+  });
+
+  it('drops a distance sent for an exercise without one', async () => {
+    const workout = await start();
+    expect((await useCase.execute(input({ workoutId: workout.id, exerciseId: plankId, durationSeconds: 60, distanceM: 900 }))).entry.distanceM).toBeNull();
+  });
+
   it('refuses a time out of range', async () => {
     const workout = await start();
     for (const durationSeconds of [0, 1.5, 14_401]) {

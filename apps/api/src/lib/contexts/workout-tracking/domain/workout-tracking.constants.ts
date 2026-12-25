@@ -30,6 +30,7 @@ export const WorkoutEntryRules = {
   MinReps: 1,
   MaxReps: 100,
   MaxSeconds: 14_400, // 4 hours, for sets done by time
+  MaxDistanceM: 200_000, // metres, for cardio sets
   MinWeight: 0, // kg
   MaxWeight: 500, // kg
   MaxNotesLength: 500,

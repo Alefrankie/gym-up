@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_SET_SECONDS, idSchema, isoDateSchema, setPlanSchema, setTypeSchema, weightUnitSchema } from './common';
+import { MAX_SET_DISTANCE_M, MAX_SET_SECONDS, idSchema, isoDateSchema, setPlanSchema, setTypeSchema, weightUnitSchema } from './common';
 import { PROGRAM_LIMITS } from './programs';
 
 /**
@@ -55,6 +55,8 @@ export const workoutEntrySchema = z.object({
   bodyWeightKgAtSet: bodyWeightAtSetSchema,
   /** Time of a set of an exercise done by time (DR-0016); its `reps` is then 1 and counts for nothing. */
   durationSeconds: z.number().int().nullish(),
+  /** Distance of a cardio set, in metres; null when it was not noted. */
+  distanceM: z.number().nullish(),
   createdAt: isoDateSchema,
 });
 export type WorkoutEntryDto = z.infer<typeof workoutEntrySchema>;
@@ -91,6 +93,11 @@ export const upsertSetRequestSchema = z.object({
    * other exercise. Absent (an older client) leaves whatever the entry already had.
    */
   durationSeconds: z.number().int().min(1).max(MAX_SET_SECONDS).nullish(),
+  /**
+   * Distance of a cardio set in metres (DR-0016). Never required: many machines do not show it. Null clears it; absent (an
+   * older client) leaves whatever the entry already had. The API drops it on any other exercise.
+   */
+  distanceM: z.number().min(1).max(MAX_SET_DISTANCE_M).nullish(),
 });
 export type UpsertSetRequest = z.infer<typeof upsertSetRequestSchema>;
 
@@ -120,6 +127,8 @@ export const workoutDetailEntrySchema = z.object({
   bodyWeightKgAtSet: bodyWeightAtSetSchema,
   /** Time of the set in seconds; null when it was counted in reps. */
   durationSeconds: z.number().int().nullish(),
+  /** Distance of a cardio set, in metres; null when it was not noted. */
+  distanceM: z.number().nullish(),
 });
 export type WorkoutDetailEntryDto = z.infer<typeof workoutDetailEntrySchema>;
 
@@ -166,14 +175,15 @@ export const startWorkoutResponseSchema = z.object({
 });
 export type StartWorkoutResponse = z.infer<typeof startWorkoutResponseSchema>;
 
-/** Best set and working sets of the previous session, with weights in kg; `seconds` on sets done by time. */
+/** Best set and working sets of the previous session, with weights in kg; `seconds` on sets done by time, `distanceM` on cardio that noted it. */
 export const lastPerformanceSchema = z.object({
   weight: z.number(),
   reps: z.number().int(),
   seconds: z.number().int().optional(),
+  distanceM: z.number().optional(),
   date: z.string(),
-  sets: z.array(z.object({ reps: z.number().int(), weight: z.number(), seconds: z.number().int().optional() })).optional(),
-  record: z.object({ weight: z.number(), reps: z.number().int(), seconds: z.number().int().optional(), date: z.string() }).optional(),
+  sets: z.array(z.object({ reps: z.number().int(), weight: z.number(), seconds: z.number().int().optional(), distanceM: z.number().optional() })).optional(),
+  record: z.object({ weight: z.number(), reps: z.number().int(), seconds: z.number().int().optional(), distanceM: z.number().optional(), date: z.string() }).optional(),
 }).nullable();
 
 export const routineExerciseSchema = z.object({

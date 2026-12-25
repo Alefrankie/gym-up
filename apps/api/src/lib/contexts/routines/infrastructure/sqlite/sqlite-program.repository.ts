@@ -287,6 +287,7 @@ export class SqliteProgramRepository implements ProgramRepository {
         reps: workoutEntries.reps,
         repsRight: workoutEntries.repsRight,
         durationSeconds: workoutEntries.durationSeconds,
+        distanceM: workoutEntries.distanceM,
         setNumber: workoutEntries.setNumber,
         setType: workoutEntries.setType,
         dropIndex: workoutEntries.dropIndex,
@@ -314,7 +315,7 @@ export class SqliteProgramRepository implements ProgramRepository {
     for (const raw of rows) {
       const r = raw.repsRight === null ? raw : { ...raw, reps: Math.min(raw.reps, raw.repsRight) };
       if (r.setType === 'warmup' || r.dropIndex > 0) continue;
-      const mark = { weight: r.weight, reps: r.reps, ...(r.durationSeconds === null ? {} : { seconds: r.durationSeconds }) };
+      const mark = { weight: r.weight, reps: r.reps, ...(r.durationSeconds === null ? {} : { seconds: r.durationSeconds }), ...(r.distanceM === null ? {} : { distanceM: r.distanceM }) };
       const beats = (b: { weight: number; reps: number; seconds?: number }) => compareSets(r, { ...b, durationSeconds: b.seconds }) > 0;
       const rec = records.get(r.exerciseId);
       if (!rec || beats(rec)) {
@@ -329,7 +330,8 @@ export class SqliteProgramRepository implements ProgramRepository {
         continue;
       }
       best.sets.push(mark);
-      if (beats(best)) Object.assign(best, mark);
+      // Whole: a better set without a distance must not keep the distance of the one before.
+      if (beats(best)) Object.assign(best, { distanceM: undefined }, mark);
     }
     for (const [id, last] of result) last.record = records.get(id) ?? last.record;
     return result;
