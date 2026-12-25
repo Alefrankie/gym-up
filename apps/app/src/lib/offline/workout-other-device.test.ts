@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../api/client', async () => ({ ...(await import('../api/errors')), api }));
-vi.mock('#lib/session', () => ({ session: { user: { weightUnit: 'kg' }, require: async () => true } }));
+vi.mock('#lib/session', () => ({ session: { user: { displayName: 'Ana', weightUnit: 'kg' }, require: async () => true } }));
 import { NetworkError } from '../api/errors';
 import { idb } from './idb';
 import { sync } from './sync.svelte';
@@ -92,4 +92,41 @@ it('an exercise added on the other device appears here; one removed here stays o
   await view.init(() => {});
   await vi.waitFor(() => expect(listed()).toEqual([['press', 3], ['row', 3], ['dips', 2]]));
   expect(view.snap!.exercises.at(-1)!.targetSets).toBe(2);
+});
+
+const reopened = async () => {
+  view.destroy();
+  view = new WorkoutView(id);
+  await view.init(() => {});
+};
+
+it('a set removed on the other device is no longer done here', async () => {
+  entries = [entry('press', 1), entry('press', 2), entry('curl', 1), entry('curl', 2)];
+  await view.init(() => {});
+  await vi.waitFor(() => expect(view.row('press', 2)?.completed).toBe(true));
+  // There, the first one of each was removed and the second moved up.
+  entries = [{ ...entry('press', 2), setNumber: 1 }, { ...entry('curl', 2), setNumber: 1 }];
+  await reopened();
+  await vi.waitFor(() => expect(view.row('press', 2)?.completed).toBe(false));
+  expect(view.row('press', 1)).toMatchObject({ id: 'press-2', completed: true });
+  expect(view.row('press', 2)!.id).not.toBe('press-2');
+});
+
+it('a drop removed on the other device leaves; one to do stays', async () => {
+  const drop = { ...entry('press', 1), setType: 'drop' };
+  entries = [drop, { ...drop, id: 'd1', dropIndex: 1 }];
+  await view.init(() => {});
+  await vi.waitFor(() => expect(view.row('press', 1)?.drops).toHaveLength(1));
+  await view.addDrop(view.snap!.exercises[0]!, 1);
+  entries = [drop];
+  await reopened();
+  await vi.waitFor(() => expect(view.row('press', 1)?.drops?.map((d) => d.completed)).toEqual([false]));
+});
+
+it('a set ticked here that the server has not heard of stays done', async () => {
+  await view.init(() => {});
+  await view.commit('row', 1, true);
+  await reopened();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(view.row('row', 1)?.completed).toBe(true);
 });

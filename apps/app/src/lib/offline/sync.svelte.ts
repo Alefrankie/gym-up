@@ -23,6 +23,7 @@ class SyncState {
 
   readonly outbox = new Outbox(sendCommand);
   private started = false;
+  #again = false;
   private remapListeners = new Set<(remap: Remap) => void>();
 
   /** Changes on this device that the server does not have, and that will not get there at once. */
@@ -68,7 +69,12 @@ class SyncState {
   }
 
   async kick(force = false): Promise<void> {
-    if (this.syncing || this.pending === 0) return;
+    if (this.syncing) {
+      // The signal came back during an attempt that may still fail: try again after it instead of waiting for its turn.
+      this.#again ||= force;
+      return;
+    }
+    if (this.pending === 0) return;
     this.syncing = true;
     try {
       const result = await this.outbox.drain({ force });
@@ -85,6 +91,10 @@ class SyncState {
     } finally {
       this.syncing = false;
       await this.refresh();
+      if (this.#again) {
+        this.#again = false;
+        void this.kick(true);
+      }
     }
   }
 

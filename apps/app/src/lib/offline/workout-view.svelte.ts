@@ -518,7 +518,9 @@ export class WorkoutView {
       // has been sent by now.
       const pending = await sync.outbox.pendingSetIds(this.#id);
       const removing = await sync.outbox.hasPendingRemoval(this.#id);
+      for (const f of await sync.outbox.failed()) if (f.command.type === 'upsert-set') pending.add(f.command.set.id);
       const asked = sync.outbox.changes;
+      const askedAt = Date.now();
       const detail = await api(`/workouts/${this.#id}`, { schema: workoutDetailSchema, timeoutMs: 6000 });
       if (removing || (await sync.outbox.hasPendingRemoval(this.#id))) return;
       if (sync.outbox.changes !== asked) return again > 0 ? this.#mergeServer(again - 1) : undefined;
@@ -551,6 +553,7 @@ export class WorkoutView {
           drops: mine?.drops,
         };
       }
+      this.#dropRemoved(snap, detail.entries, pending, askedAt);
       // Copies saved before the server sent the name.
       if (detail.routineDayName && snap.dayName === UNNAMED) snap.dayName = detail.routineDayName;
       // Copies rebuilt from the server before it was read from there.
@@ -568,6 +571,29 @@ export class WorkoutView {
     }
   }
 
+  /**
+   * What was done here and the server no longer has was removed on another device: a drop goes, a set is to do again (or
+   * goes, when the plan does not ask for it). One just ticked may still be on its way to the queue, so it is left alone.
+   */
+  #dropRemoved(snap: WorkoutSnapshot, entries: readonly { exerciseId: string; setNumber: number; dropIndex: number }[], pending: Set<string>, askedAt: number) {
+    const at = (key: string, drop: number) => `${key}/${drop}`;
+    const there = new Set(entries.map((e) => at(rowKey(e.exerciseId, e.setNumber), e.dropIndex)));
+    const gone = (key: string, drop: number, r: { id: string; completed: boolean; doneAt?: number }) =>
+      r.completed && !there.has(at(key, drop)) && !pending.has(r.id) && (r.doneAt ?? 0) < askedAt - 5000;
+    for (const ex of snap.exercises) {
+      for (const n of this.setNumbers(ex)) {
+        const key = rowKey(ex.exerciseId, n);
+        const r = snap.rows[key];
+        if (!r) continue;
+        if (r.drops?.some((d, i) => gone(key, i + 1, d))) r.drops = r.drops.filter((d, i) => !gone(key, i + 1, d));
+        if (!gone(key, 0, r)) continue;
+        if (n > ex.targetSets) delete snap.rows[key];
+        // A new id: the old one may live on under another number.
+        else snap.rows[key] = { ...r, id: crypto.randomUUID(), completed: false, doneAt: undefined };
+      }
+    }
+  }
+
   /** Writes the local copy, then queues the change for the server. Works with no signal. */
   async commit(exerciseId: string, setNumber: number, completed: boolean) {
     const snap = this.snap;
@@ -578,8 +604,8 @@ export class WorkoutView {
     r.completed = completed;
     r.doneAt = completed ? Date.now() : undefined;
     this.#capture(exerciseId, r);
-    await saveSnapshot(snap);
-    await this.#send(exerciseId, setNumber, r, completed);
+    // Both at once: closed in between, the tick would be here and never on its way.
+    await Promise.all([this.#send(exerciseId, setNumber, r, completed), saveSnapshot(snap)]);
     if (completed) {
       const ex = snap.exercises.find((e) => e.exerciseId === exerciseId);
       // Once per set: ticking it, not re-sending an edit.
@@ -622,8 +648,7 @@ export class WorkoutView {
     if (!snap || !r || !d) return;
     d.completed = completed;
     d.doneAt = completed ? Date.now() : undefined;
-    await saveSnapshot(snap);
-    await this.#sendDrop(ex.exerciseId, n, i, d);
+    await Promise.all([this.#sendDrop(ex.exerciseId, n, i, d), saveSnapshot(snap)]);
     if (completed && r.completed && r.drops!.every((x) => x.completed)) this.#startRest(ex);
   }
 
