@@ -59,6 +59,7 @@
     if (finalDone && restTimer.seconds > 0) restTimer.skip();
   });
   const active = $derived(ex ? view.activeSet(ex) : null);
+  const stepUp = $derived(ex ? view.stepUp(ex) : null);
   /** The sets as rows of the shared set table; a set whose data has not arrived keeps its place, empty. */
   const setRows = $derived.by((): SetRowItem[] => {
     if (!ex) return [];
@@ -194,6 +195,12 @@
       {/if}
     {/snippet}
   </SectionHeader>
+  {#if stepUp}
+    <div class="stepup">
+      <p>{t('workout.stepUp', { weight: `${weightText(stepUp.from)} ${view.unit}` })}</p>
+      <button type="button" onclick={() => void view.takeStepUp(ex!)}><Icon name="up" size={16} /> {t('workout.stepUpGo', { weight: `${weightText(stepUp.to)} ${view.unit}` })}</button>
+    </div>
+  {/if}
   <SetRows
     mode="log"
     rows={setRows}
@@ -334,6 +341,35 @@
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
 
 <style>
+  /* The offer to go up in weight: beside its reason, or under it when they do not fit. */
+  .stepup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.625rem;
+    padding: 0.625rem 0.625rem 0.625rem 0.875rem;
+    border-radius: var(--radius-card);
+    background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  }
+  .stepup p {
+    flex: 1 1 10rem;
+    margin: 0;
+    font-size: var(--t-sm);
+    text-wrap: pretty;
+  }
+  .stepup button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex: 0 1 auto;
+    min-height: 44px;
+    border-radius: var(--radius-pill);
+    color: var(--accent-hi);
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
   .clock {
     padding: 0 0.9rem 0.5rem;
     background: color-mix(in oklab, var(--accent) 10%, var(--surface));

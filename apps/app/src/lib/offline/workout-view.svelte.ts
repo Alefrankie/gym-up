@@ -1,4 +1,4 @@
-import { localDay, loggedForDay } from '#lib/dates';
+import { daysSince, localDay, loggedForDay } from '#lib/dates';
 import { mergeRepeated } from '#lib/merge-repeated';
 import { goto } from '$app/navigation';
 import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema, type RoutineExerciseDto, type SetType, type WorkoutDetailDto } from '@gym-up/contracts';
@@ -15,14 +15,17 @@ import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, t
 import { session } from '#lib/session';
 import { t } from '#lib/i18n';
 import { isTimed, plannedSeconds } from '#lib/timed';
-import { bodyToDisplay, toDisplay, weightText, type WeightUnit } from '#lib/weight';
+import { bodyToDisplay, maxWeight, toDisplay, weightText, type WeightUnit } from '#lib/weight';
 import { barFor } from '#lib/plates';
 import { warmupSet } from '#lib/warmup';
+import { masteredWeight, nextWeight } from '#lib/progression';
 
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 
 /** Title of a workout whose routine name is not known. */
 const UNNAMED = 'Entrenamiento';
+/** After a break this long the old weight is enough to start with. */
+const STEP_UP_DAYS = 28;
 
 /** A server set's right side, kept locally only when it differs from the left (DR-0040). */
 const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
@@ -728,6 +731,40 @@ export class WorkoutView {
     if (before !== null && r.weight > 0 && r.weight < before && !this.#dropped.has(ex.exerciseId)) {
       if (this.live && coachSay('weightDrop', { exercise: ex.exerciseName, weight: `${weightText(r.weight)} ${this.unit}`, reps: r.reps })) this.#dropped.add(ex.exerciseId);
     }
+  }
+
+  /**
+   * The weight this exercise is due to go up to (DR-0021), in the person's unit: every set reached its reps last time.
+   * Null once a working set is done, when the boxes hold another weight, or when the last time is too long ago to push.
+   */
+  stepUp(ex: RoutineExerciseDto): { from: number; to: number } | null {
+    if (!this.live || !ex.last?.sets || this.isTimed(ex) || this.isBodyweight(ex) || ex.equipment === 'band' || daysSince(ex.last.date) > STEP_UP_DAYS) return null;
+    const working = this.setNumbers(ex).map((n) => ({ n, r: this.row(ex.exerciseId, n) })).filter((s) => s.r && s.r.type !== 'warmup');
+    if (working.some((s) => s.r!.completed)) return null;
+    const sets = ex.last.sets.map((s) => ({ weight: toDisplay(s.weight, this.unit), reps: s.reps }));
+    const from = masteredWeight(sets, working.map((s) => this.#targetReps(ex, s.n)));
+    if (from === null || !working.some((s) => s.r!.weight === from)) return null;
+    const to = nextWeight(from, this.unit, ex.equipment, ex.muscleGroup);
+    return to <= maxWeight(this.unit) ? { from, to } : null;
+  }
+
+  /** Puts the heavier weight on the sets that had the old one, back at the reps the plan asks for. */
+  async takeStepUp(ex: RoutineExerciseDto) {
+    const step = this.stepUp(ex);
+    if (!this.snap || !step) return;
+    for (const n of this.setNumbers(ex)) {
+      const r = this.row(ex.exerciseId, n);
+      if (!r || r.type === 'warmup' || r.weight !== step.from) continue;
+      r.weight = step.to;
+      r.reps = this.#targetReps(ex, n);
+      r.awaitingHistory = false;
+    }
+    this.#followWorking(ex);
+    await saveSnapshot(this.snap);
+  }
+
+  #targetReps(ex: RoutineExerciseDto, n: number): number {
+    return ex.sets?.[n - 1]?.reps ?? ex.targetReps;
   }
 
   /** A record beats a better-than-last-time set, then a set worse than the previous one today, then "set done". */

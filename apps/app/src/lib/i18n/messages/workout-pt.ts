@@ -147,6 +147,8 @@ export const pt: Record<keyof typeof es, string> = {
   'workout.uncheckSet': 'Desmarcar série {n}',
   'workout.addSet': 'Adicionar série',
   'workout.lastSession': 'Última vez',
+  'workout.stepUp': 'Da última vez completaste todas as séries com {weight}.',
+  'workout.stepUpGo': 'Subir para {weight}',
   'workout.removeSet': 'Eliminar série {n}',
   'workout.removeSetConfirm': 'A série {n} já está feita. Eliminar?',
   'workout.addDrop': 'Descida',
