@@ -10,6 +10,7 @@
   import { setText } from '#lib/set-text';
   import { parseWeight, toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
+  import WorkoutExercisePicker from '#lib/components/WorkoutExercisePicker.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { equipment, muscle } from '#lib/labels';
@@ -39,6 +40,7 @@
     await view.retype(ex.exerciseId, n, type);
   }
   let finishing = $state(false);
+  let replacing = $state(false);
   const id = $derived(page.params.id ?? '');
   const exercises = $derived(view.snap?.exercises ?? []);
   const index = $derived(exercises.findIndex((e) => e.exerciseId === page.params.exercise));
@@ -50,8 +52,9 @@
     if (exerciseId) untrack(() => void view.loadExerciseHistory(exerciseId));
   });
   const isLast = $derived(index === exercises.length - 1);
+  const exerciseDone = $derived(!!ex && view.setNumbers(ex).every((n) => view.row(ex.exerciseId, n)?.completed));
   /** Last exercise with every set done: nothing follows, so there is no rest to count. */
-  const finalDone = $derived(!!ex && isLast && view.setNumbers(ex).every((n) => view.row(ex.exerciseId, n)?.completed));
+  const finalDone = $derived(isLast && exerciseDone);
   $effect(() => {
     if (finalDone && restTimer.seconds > 0) restTimer.skip();
   });
@@ -162,6 +165,7 @@
     primary={ex.muscleGroup}
     secondary={ex.secondaryMuscles ?? []}
     step={t('workout.exerciseOf', { n: index + 1, total: exercises.length })}
+    onreplace={view.isCompleted || exerciseDone ? undefined : () => (replacing = true)}
     top={[muscle(ex.muscleGroup), ex.equipment ? equipment(ex.equipment) : null].filter(Boolean).join(' · ')}
   >
     {#snippet bottom()}{ex!.restSeconds === 0 ? t('workout.noRest') : t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds, ex!.last.record.distanceM)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
@@ -324,6 +328,9 @@
   {/if}
 {/if}
 
+{#if replacing && ex}
+  <WorkoutExercisePicker {view} target={ex} onclose={() => (replacing = false)} onreplaced={(next) => void goto(`/workout/${id}/${next}`, { replaceState: true })} />
+{/if}
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
 
 <style>

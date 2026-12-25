@@ -16,9 +16,8 @@
   import { useWorkoutView } from '#lib/offline/workout-context';
   import { estimateKcal, formatDuration, restStats, sessionSummary } from '#lib/workout-math';
   import SessionStats from '#lib/components/SessionStats.svelte';
-  import { libraryExerciseListResponseSchema, type LibraryExerciseDto, type RoutineExerciseDto } from '@gym-up/contracts';
-  import { cachedGet } from '#lib/offline/cache';
-  import ExercisePicker from '#lib/components/ExercisePicker.svelte';
+  import type { RoutineExerciseDto } from '@gym-up/contracts';
+  import WorkoutExercisePicker from '#lib/components/WorkoutExercisePicker.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
   import SwipeActions, { revealWidth } from '#lib/components/SwipeActions.svelte';
   import DropTrash, { overTrash } from '#lib/components/DropTrash.svelte';
@@ -196,28 +195,7 @@
   }
 
   // Changing the exercises here changes this session only; the routine stays as it is.
-  let library = $state.raw<LibraryExerciseDto[]>([]);
-  let picker = $state<{ mode: 'add' } | { mode: 'replace'; target: RoutineExerciseDto } | null>(null);
-
-  async function openPicker(p: NonNullable<typeof picker>) {
-    picker = p;
-    if (!library.length) {
-      library = (await cachedGet('/exercises', libraryExerciseListResponseSchema, { onCached: (c) => (library = c.data.items) }).catch(() => null))?.data.items ?? library;
-    }
-  }
-
-  async function pick(ex: LibraryExerciseDto) {
-    const p = picker;
-    picker = null;
-    if (!p) return;
-    if (p.mode === 'add') await view.addExercise(ex);
-    else await view.replaceExercise(p.target.exerciseId, ex);
-  }
-
-  async function pickMany(selected: LibraryExerciseDto[]) {
-    for (const exercise of selected) await view.addExercise(exercise);
-    picker = null;
-  }
+  let picker = $state<{ target?: RoutineExerciseDto } | null>(null);
 
   // A removal is never asked first: the island offers to undo it for a few seconds instead.
   let removed = $state<{ ex: RoutineExerciseDto; index: number } | null>(null);
@@ -370,7 +348,7 @@
   {#if cardX !== 0 && !cardFlungX}
     <SwipeActions
       side={cardX < 0 ? 'right' : 'left'}
-      onreplace={() => { cardOpenX = 0; openPicker({ mode: 'replace', target: next }); }}
+      onreplace={() => { cardOpenX = 0; picker = { target: next }; }}
       onlast={listed.length ? () => { cardOpenX = 0; moveLast(next); } : undefined}
       onremove={() => { cardOpenX = 0; void removeExercise(next); }}
     />
@@ -425,7 +403,7 @@
 <SectionHeader title={view.isCompleted ? t('workout.exercises') : t('workout.pending', { n: listed.length })}>
   {#snippet action()}
     {#if !view.isCompleted}
-      <button type="button" class="text-action" onclick={() => openPicker({ mode: 'add' })}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
+      <button type="button" class="text-action" onclick={() => (picker = {})}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
     {/if}
   {/snippet}
 </SectionHeader>
@@ -438,7 +416,7 @@
   onlead={view.isCompleted ? undefined : makeNext}
   bind:leading
   onremove={view.isCompleted ? undefined : removeExercise}
-  onreplace={view.isCompleted ? undefined : (ex) => openPicker({ mode: 'replace', target: ex })}
+  onreplace={view.isCompleted ? undefined : (ex) => (picker = { target: ex })}
   onlast={view.isCompleted ? undefined : moveLast}
   label={(ex) => exerciseName(ex.exerciseName)}
 >
@@ -464,15 +442,7 @@
 {/if}
 
 {#if picker}
-  <ExercisePicker
-    exercises={library}
-    present={exercises.map((e) => e.exerciseId)}
-    title={picker.mode === 'replace' ? t('routine.replace', { name: exerciseName(picker.target.exerciseName) }) : t('workout.addExercise')}
-    onpick={pick}
-    onadd={pickMany}
-    allowMultiple={picker.mode === 'add'}
-    onclose={() => (picker = null)}
-  />
+  <WorkoutExercisePicker {view} target={picker.target} onclose={() => (picker = null)} />
 {/if}
 
 {#if view.isCompleted}

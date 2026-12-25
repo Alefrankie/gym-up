@@ -54,7 +54,8 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Punto «en curso» | `LiveDot` | El único punto que late: tarjeta del panel, entreno de otro dispositivo y pantalla de entreno. Solo anima la opacidad. |
 | Miniatura de ejercicio | `ExerciseThumb` | Pose fija de `MovementFigure` sobre `--figure-stage`, o busto si no hay patrón. Filas de biblioteca (48) y selector (44). Se dibuja al acercarse a la vista (`whenNear`); las listas largas se pintan por grupos (`inSteps`). |
 | Figura en movimiento | `MovementFigure` | Perfil orgánico que hace el ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)). `animate` en cabecera y Técnica; pose fija (`thumb`) en listas. Patrones y mapeo en `src/lib/movement.ts`; colores `--figure-*`. |
-| Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. También es el título del progreso de un ejercicio. |
+| Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. `onreplace` añade «Reemplazar» junto a «Técnica» (solo en el entreno, mientras quedan series). También es el título del progreso de un ejercicio. |
+| Elegir ejercicio | `ExercisePicker` | Los que ya están en la lista se ven como tales y no se eligen (`present`). Al reemplazar (`insteadOf`) abre con «Los más parecidos» (`similar-exercises.ts`). En un entreno se usa `WorkoutExercisePicker`, que añade o reemplaza solo en esa sesión. |
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |
 | Ficha de ejercicio | `ExerciseInfo`, `ExerciseScreen` | |
 | Filas de series | `SetRows` | `mode="log"` (check) o `"plan"` (quitar); mismo aspecto. `SetPlanEditor` lo envuelve para rutinas. `timed`: la celda de reps es un reloj (`clock`/`parseClock`, `src/lib/timed.ts`); `unweighted`: sin celda de peso (plan de cardio); `distance="km"`: en esa celda va la distancia, opcional (`src/lib/distance.ts`). |

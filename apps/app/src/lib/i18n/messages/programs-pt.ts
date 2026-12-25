@@ -145,6 +145,7 @@ export const pt: Record<keyof typeof es, string> = {
   'library.mineOnly': 'Só os meus',
   'library.favorites': 'Favoritos',
   'library.recent': 'Recentes',
+  'library.similar': 'Os mais parecidos',
   'library.unilateral': 'Unilateral',
   'exercise.favorite': 'Adicionar aos favoritos',
   'exercise.unfavorite': 'Remover dos favoritos',

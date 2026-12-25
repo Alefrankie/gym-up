@@ -10,6 +10,7 @@
   import ExerciseFilters from './ExerciseFilters.svelte';
   import SectionHeader from './SectionHeader.svelte';
   import { session } from '#lib/session';
+  import { similarExercises } from '#lib/similar-exercises';
   import { inSteps } from '#lib/in-steps.svelte';
   import { emptyFilter, filterExercises, FIRST_ROWS, firstRows, groupByMuscle, hasFilter, isOthers, MORE_ROWS, recentExercises } from '#lib/exercise-filter';
 
@@ -21,6 +22,7 @@
     onadd,
     onclose,
     present = [],
+    insteadOf,
     allowMultiple = false,
     maxSelection = 80,
   }: {
@@ -31,6 +33,8 @@
     onclose: () => void;
     /** Exercises the list already has: shown as such, never offered twice. */
     present?: string[];
+    /** The exercise being swapped: the list opens with the closest ones to it. */
+    insteadOf?: string;
     allowMultiple?: boolean;
     maxSelection?: number;
   } = $props();
@@ -42,16 +46,20 @@
   let body: HTMLDivElement;
   const matches = $derived(filterExercises(exercises.filter((e) => !isOthers(e, session.user?.id)), filter, (e) => exerciseName(e.name)));
   /**
-   * DR-0041: with no filter the list opens on favourites and recents, then every exercise grouped by muscle;
+   * DR-0041: with no filter the list opens on favourites and recents (when swapping, on the closest ones first),
+   * then every exercise grouped by muscle;
    * a search is one list ranked by relevance; the other filters keep the muscle groups.
    */
   const sections = $derived.by((): { key: string; title: string; items: LibraryExerciseDto[] }[] => {
     if (filter.q.trim()) return [{ key: 'results', title: '', items: matches }];
     const groups = groupByMuscle(matches).map((g) => ({ key: g.muscle, title: muscle(g.muscle), items: g.items }));
     if (hasFilter(filter)) return groups;
+    const target = insteadOf ? exercises.find((e) => e.id === insteadOf) : undefined;
+    const similar = target ? similarExercises(matches, target, taken) : [];
     const favorites = matches.filter((e) => e.isFavorite);
     const recent = recentExercises(matches);
     return [
+      ...(similar.length ? [{ key: 'similar', title: t('library.similar'), items: similar }] : []),
       ...(favorites.length ? [{ key: 'favorites', title: t('library.favorites'), items: favorites }] : []),
       ...(recent.length ? [{ key: 'recent', title: t('library.recent'), items: recent }] : []),
       ...groups,

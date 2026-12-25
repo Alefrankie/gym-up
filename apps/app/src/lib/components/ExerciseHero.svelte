@@ -25,6 +25,7 @@
     top,
     bottom,
     children,
+    onreplace,
     inset = false,
   }: {
     /** Under a screen's own top bar: a rounded block in the content instead of bleeding to the top edge. */
@@ -53,6 +54,8 @@
     top?: string;
     bottom?: Snippet;
     children?: Snippet;
+    /** Offers to swap the exercise, beside the technique: this is where its machine turns out to be taken. */
+    onreplace?: () => void;
   } = $props();
 
   const resolvedId = $derived(exercise?.id ?? exerciseId ?? '');
@@ -96,7 +99,10 @@
     {/if}
     {@render children?.()}
   </div>
-  <button type="button" class="tech" onclick={() => (techOpen = true)}>{t('workout.technique')} <Icon name="right" size={14} /></button>
+  <div class="acts">
+    {#if onreplace}<button type="button" class="tech" onclick={onreplace}><Icon name="swap" size={14} /> {t('plan.replace')}</button>{/if}
+    <button type="button" class="tech" onclick={() => (techOpen = true)}>{t('workout.technique')} <Icon name="right" size={14} /></button>
+  </div>
 </section>
 
 {#if techOpen}<TechniqueSheet exerciseId={resolvedId} {name} onclose={() => (techOpen = false)} />{/if}
@@ -172,6 +178,15 @@
     font-size: var(--t-sm);
   }
   /* Bottom right beside the text; with large text it takes its own line instead of covering it. */
+  .acts {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-self: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
   /* It looks 36px tall; the finger gets 44. */
   .tech::after {
     content: '';
@@ -181,11 +196,9 @@
   .tech {
     position: relative;
     flex: none;
-    align-self: flex-end;
-    margin: 0 0 0 auto;
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: 0.25rem;
     min-height: 36px;
     padding: 0 0.75rem;
     border-radius: 999px;

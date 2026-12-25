@@ -126,9 +126,16 @@
     margin-top: -0.1rem;
   }
   .picker-selects {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
+  }
+  /* Side by side while both can be read; with large text each takes its own line. */
+  .picker-selects .select-group {
+    flex: 1 1 min(100%, 7.5rem);
+  }
+  .picker-selects .select-group:first-child {
+    flex: 1.35 1 min(100%, 9rem);
   }
   .select-group {
     display: grid;
