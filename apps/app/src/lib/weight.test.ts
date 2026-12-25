@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '#lib/i18n';
-import { bigVolume, bodyToDisplay, bodyToKg, parseWeight, toDisplay, toKg, volumeText, weightText } from './weight';
+import { bigVolume, bodyLimits, bodyToDisplay, bodyToKg, parseWeight, toDisplay, toKg, volumeText, weightText } from './weight';
 
 const inLanguage = (l: 'es' | 'en' | 'pt') => vi.spyOn(i18n, 'locale', 'get').mockReturnValue(l);
 afterEach(() => vi.restoreAllMocks());
@@ -33,7 +33,18 @@ describe('weights', () => {
   });
 
   it('keeps a body weight through its box, half kilos included', () => {
-    for (const kg of [72.5, 60, 81.3]) for (const unit of ['kg', 'lbs'] as const) expect(bodyToKg(bodyToDisplay(kg, unit), unit)).toBe(kg);
+    for (const kg of [72.5, 60, 81.3]) expect(bodyToKg(bodyToDisplay(kg, 'kg'), 'kg')).toBe(kg);
+    for (let lb = 100; lb <= 300; lb += 0.5) expect(bodyToDisplay(bodyToKg(lb, 'lbs'), 'lbs')).toBe(lb);
+    // Switching to pounds and back still reads the same.
+    for (const kg of [72.5, 60, 81.3]) expect(bodyToDisplay(bodyToKg(bodyToDisplay(kg, 'lbs'), 'lbs'), 'kg')).toBe(kg);
+  });
+
+  it('offers only body weights the API takes', () => {
+    for (const unit of ['kg', 'lbs'] as const) {
+      const { min, max } = bodyLimits(unit);
+      expect(bodyToKg(min, unit)).toBeGreaterThanOrEqual(25);
+      expect(bodyToKg(max, unit)).toBeLessThanOrEqual(300);
+    }
   });
 
   it('accepts a comma or a dot and refuses the rest', () => {

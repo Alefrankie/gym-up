@@ -11,7 +11,7 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { API_URL } from '#lib/api/config';
   import { session } from '#lib/session';
-  import { bodyToDisplay, bodyToKg, type WeightUnit } from '#lib/weight';
+  import { bodyLimits, bodyToDisplay, bodyToKg, type WeightUnit } from '#lib/weight';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { i18n, t, type LocalePreference } from '#lib/i18n';
@@ -122,6 +122,11 @@
     event.preventDefault();
     message = null;
     error = null;
+    const { min, max } = bodyLimits(weightUnit);
+    if (bodyWeight && (bodyWeight < min || bodyWeight > max)) {
+      error = t('settings.bodyWeightInvalid', { min, max, unit: weightUnit });
+      return;
+    }
     const bodyWeightKg = bodyWeight ? bodyToKg(bodyWeight, weightUnit) : null;
     const body: UpdateProfileRequest = { displayName, weightUnit, routineType, bodyWeightKg };
     if (!updateProfileRequestSchema.safeParse(body).success) {
@@ -180,7 +185,7 @@
 
   <section class="card">
     <SectionHeader title={t('settings.profile')} />
-    <form onsubmit={save}>
+    <form onsubmit={save} novalidate>
       <label>
         {t('auth.name')}
         <input bind:value={displayName} maxlength="80" required />
@@ -191,7 +196,7 @@
       </label>
       <label>
         {t('settings.bodyWeight', { unit: weightUnit })}
-        <input type="number" inputmode="decimal" min="25" max="660" step="0.1" bind:value={bodyWeight} />
+        <input type="number" inputmode="decimal" min={bodyLimits(weightUnit).min} max={bodyLimits(weightUnit).max} step="0.1" bind:value={bodyWeight} />
         <span class="muted hint">{t('settings.bodyWeightHint')}</span>
       </label>
       <label>

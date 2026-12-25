@@ -9,7 +9,7 @@
   import { transcribeWorkoutAudio } from '#lib/voice-transcriber';
   import { coachVoice } from '#lib/coach/voice.svelte';
   import { t } from '#lib/i18n';
-  import { toDisplay, weightText } from '#lib/weight';
+  import { maxWeight, toDisplay, weightText } from '#lib/weight';
   import Icon from './Icon.svelte';
 
   const view = useWorkoutView();
@@ -168,7 +168,7 @@
     if (!command) return;
     message = '';
     if (command.type === 'log-set') {
-      if (command.reps < 1 || command.reps > 100 || (command.weight !== undefined && (command.weight < 0 || command.weight > 1000))) {
+      if (command.reps < 1 || command.reps > 100 || (command.weight !== undefined && (command.weight < 0 || command.weight > maxWeight(command.weightUnit ?? view.unit)))) {
         message = t('voice.valuesInvalid');
         return;
       }

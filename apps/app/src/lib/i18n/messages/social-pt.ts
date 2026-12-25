@@ -206,6 +206,7 @@ export const pt: Record<keyof typeof es, string> = {
   'photos.delete': 'Apagar',
 
   'settings.nameInvalid': 'Verifica o nome (não pode estar vazio)',
+  'settings.bodyWeightInvalid': 'O peso corporal deve estar entre {min} e {max} {unit}.',
   'settings.savedMessage': 'Alterações guardadas. A tua rotina de hoje será atualizada ao voltares ao início.',
   'settings.offline': 'Sem ligação: as definições precisam de internet para guardar.',
   'settings.saveError': 'Não foi possível guardar as alterações',

@@ -205,6 +205,7 @@ export const es = {
   'photos.delete': 'Borrar',
 
   'settings.nameInvalid': 'Revisa el nombre (no puede estar vacío)',
+  'settings.bodyWeightInvalid': 'El peso corporal debe estar entre {min} y {max} {unit}.',
   'settings.savedMessage': 'Cambios guardados. Tu rutina de hoy se actualizará al volver al inicio.',
   'settings.offline': 'Sin conexión: los ajustes necesitan internet para guardarse.',
   'settings.saveError': 'No se pudieron guardar los cambios',
@@ -690,6 +691,7 @@ export const en: Record<keyof typeof es, string> = {
   'photos.delete': 'Delete',
 
   'settings.nameInvalid': "Check your name (it can't be empty)",
+  'settings.bodyWeightInvalid': 'Body weight must be between {min} and {max} {unit}.',
   'settings.savedMessage': "Changes saved. Today's routine will update when you go back home.",
   'settings.offline': 'Offline: settings need internet to save.',
   'settings.saveError': "Couldn't save your changes",

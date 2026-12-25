@@ -24,8 +24,11 @@ export function readable(kg: number, unit: WeightUnit): number {
   return Math.abs(quarter - kg) < 0.05 ? quarter : Math.round(kg * 10) / 10;
 }
 
-/** A body weight typed in the unit shown, as stored: kilos with one decimal. */
-export const bodyToKg = (value: number, unit: WeightUnit): number => Math.round((unit === 'lbs' ? value / KG_TO_LBS : value) * 10) / 10;
+/** A body weight typed in the unit shown, as stored: kilos with one decimal, two from pounds so 160 lbs stay 160. */
+export const bodyToKg = (value: number, unit: WeightUnit): number => unit === 'lbs' ? Math.round((value / KG_TO_LBS) * 100) / 100 : Math.round(value * 10) / 10;
+
+/** The body weights the API takes (25 to 300 kg), in the unit shown. */
+export const bodyLimits = (unit: WeightUnit): { min: number; max: number } => (unit === 'lbs' ? { min: 56, max: 661 } : { min: 25, max: 300 });
 
 /** A body weight as its box shows it, one decimal at most. */
 export const bodyToDisplay = (kg: number, unit: WeightUnit): number => Math.round(toDisplay(kg, unit) * 10) / 10;

@@ -23,16 +23,19 @@ export const sessionSummary = (exercises: readonly { targetSets: number; restSec
 
 const BODY_KEY = 'body-weight-kg';
 
-/** Body weight for calorie estimates: the profile's (same on every device), else this device's last value, else 75 kg. */
-export function bodyWeightKg(): number {
+/** The body weight this person gave: the profile's (same on every device), else this device's last value; null if never. */
+export function knownBodyWeightKg(): number | null {
   const fromProfile = session.user?.bodyWeightKg;
   if (fromProfile) return fromProfile;
   try {
-    return Number(localStorage.getItem(BODY_KEY)) || 75;
+    return Number(localStorage.getItem(BODY_KEY)) || null;
   } catch {
-    return 75;
+    return null;
   }
 }
+
+/** Body weight for calorie estimates: 75 kg when nobody gave one. Never save it: it is a guess, not a measure. */
+export const bodyWeightKg = (): number => knownBodyWeightKg() ?? 75;
 
 /** Keeps a new body weight on the profile; offline it stays on this device until the next save works. */
 export async function saveBodyWeightKg(kg: number) {

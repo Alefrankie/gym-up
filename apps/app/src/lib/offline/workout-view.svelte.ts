@@ -12,7 +12,7 @@ import { sync } from './sync.svelte';
 import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, type SetRow, type WorkoutSnapshot } from './workout-session';
 import { session } from '#lib/session';
 import { t } from '#lib/i18n';
-import { toDisplay, weightText } from '#lib/weight';
+import { bodyToDisplay, toDisplay, weightText } from '#lib/weight';
 
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 
@@ -115,7 +115,7 @@ export class WorkoutView {
     if (!this.isBodyweight(ex)) return null;
     const captured = n !== undefined ? this.row(ex.exerciseId, n)?.bodyWeightKg : null;
     const kg = captured ?? session.user?.bodyWeightKg ?? null;
-    return kg ? toDisplay(kg, this.unit) : null;
+    return kg ? bodyToDisplay(kg, this.unit) : null;
   }
 
   /**
@@ -202,7 +202,7 @@ export class WorkoutView {
         // Both sides of a unilateral set (equal unless split); null on bilateral exercises.
         repsRight: uni ? (r!.repsRight ?? r!.reps) : null,
         weight: r!.weight,
-        body: this.isBodyweight(ex) && r!.bodyWeightKg ? toDisplay(r!.bodyWeightKg, this.unit) : null,
+        body: this.isBodyweight(ex) && r!.bodyWeightKg ? bodyToDisplay(r!.bodyWeightKg, this.unit) : null,
         type: r!.type ?? ('normal' as SetType),
         drops: (r!.drops ?? []).filter((d) => d.completed).map((d) => ({ reps: d.reps, weight: d.weight })),
         record: false,

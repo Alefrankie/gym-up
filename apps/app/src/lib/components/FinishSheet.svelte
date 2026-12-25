@@ -2,8 +2,8 @@
   import { untrack } from 'svelte';
   import { t, tn } from '#lib/i18n';
   import type { WorkoutView } from '#lib/offline/workout-view.svelte';
-  import { bodyWeightKg, estimateKcal, formatDuration, restStats, saveBodyWeightKg } from '#lib/workout-math';
-  import { bodyToDisplay, bodyToKg } from '#lib/weight';
+  import { bodyWeightKg, estimateKcal, formatDuration, knownBodyWeightKg, restStats, saveBodyWeightKg } from '#lib/workout-math';
+  import { bodyLimits, bodyToDisplay, bodyToKg } from '#lib/weight';
   import Icon from './Icon.svelte';
   import SessionStats from './SessionStats.svelte';
   import Sheet from './Sheet.svelte';
@@ -17,17 +17,25 @@
   const d = untrack(() => view.duration);
   let hours = $state(Math.floor(d.suggestedSeconds / 3600));
   let minutes = $state(Math.round((d.suggestedSeconds % 3600) / 60));
-  // Shown in the unit of the workout, stored in kg.
-  let body = $state<number | null>(untrack(() => bodyToDisplay(bodyWeightKg(), view.unit)));
+  // Shown in the unit of the workout, stored in kg. Empty until the person gives one; the estimate is only a placeholder.
+  const known = knownBodyWeightKg();
+  const shownBody = untrack(() => (known === null ? null : bodyToDisplay(known, view.unit)));
+  let body = $state<number | null>(shownBody);
   const typedKg = $derived(bodyToKg(Number(body) || 0, view.unit));
   // Half-typed or impossible (the API takes 25 to 300 kg): the last known weight stands.
-  const bodyKg = $derived(typedKg >= 25 && typedKg <= 300 ? typedKg : bodyWeightKg());
+  const bodyValid = $derived(typedKg >= 25 && typedKg <= 300);
+  const bodyKg = $derived(bodyValid && body !== shownBody ? typedKg : bodyWeightKg());
 
   const seconds = $derived(Math.max(0, (Number(hours) || 0) * 3600 + (Number(minutes) || 0) * 60));
   const rows = $derived(Object.values(view.snap?.rows ?? {}).filter((r) => r.completed));
   const volume = $derived(view.volume);
   const kcal = $derived(estimateKcal(seconds, bodyKg));
   const fmt = formatDuration;
+
+  /** Longer than 6 h is a forgotten timer: the API keeps 6 h, so the boxes say it. */
+  function capTime() {
+    if (seconds > 6 * 3600) [hours, minutes] = [6, 0];
+  }
 
   function useClock() {
     if (d.clockSeconds == null) return;
@@ -36,7 +44,7 @@
   }
 
   async function save() {
-    void saveBodyWeightKg(bodyKg);
+    if (bodyValid && body !== shownBody) void saveBodyWeightKg(typedKg);
     // The clock as it is needs no correction; anything else is sent as the real duration.
     const changed = d.clockSeconds == null || Math.abs(seconds - d.clockSeconds) > 60;
     if (await view.finish(changed ? Math.max(60, seconds) : undefined)) onclose();
@@ -59,8 +67,8 @@
       <p class="muted hint">{t('finish.forgot', { clock: fmt(d.clockSeconds), suggested: fmt(d.suggestedSeconds) })}</p>
     {/if}
     <div class="time">
-      <label><input type="number" inputmode="numeric" min="0" max="6" bind:value={hours} /><span>h</span></label>
-      <label><input type="number" inputmode="numeric" min="0" max="59" step="5" bind:value={minutes} /><span>min</span></label>
+      <label><input type="number" inputmode="numeric" min="0" max="6" bind:value={hours} onchange={capTime} /><span>h</span></label>
+      <label><input type="number" inputmode="numeric" min="0" max="59" step="5" bind:value={minutes} onchange={capTime} /><span>min</span></label>
       {#if d.doubtful && d.clockSeconds != null}
         <button type="button" class="chip" onclick={useClock}>{t('finish.useClock', { clock: fmt(d.clockSeconds) })}</button>
       {/if}
@@ -71,7 +79,7 @@
   <SessionStats sets={rows.length} {volume} unit={view.unit} {kcal} records={view.records} rest={restStats(rows.map((r) => r.doneAt))} />
   <label class="body muted">
     {t('finish.bodyWeight')}
-    <input type="number" inputmode="decimal" min={bodyToDisplay(30, view.unit)} max={bodyToDisplay(250, view.unit)} step="0.1" bind:value={body} />
+    <input type="number" inputmode="decimal" min={bodyLimits(view.unit).min} max={bodyLimits(view.unit).max} step="0.1" placeholder={String(Math.round(bodyToDisplay(bodyWeightKg(), view.unit)))} bind:value={body} />
     {view.unit}
   </label>
 
@@ -138,7 +146,7 @@
     font-size: var(--t-xs);
   }
   .body input {
-    width: 4rem;
+    width: 5.5rem;
     min-height: 36px;
     padding: 0.2rem 0.4rem;
     text-align: center;
