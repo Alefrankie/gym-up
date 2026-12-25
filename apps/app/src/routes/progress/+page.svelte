@@ -140,7 +140,10 @@
   let heat = $state<HTMLElement>();
   // Open on the current weeks, like a calendar scrolled to today.
   $effect(() => {
-    if (heat) heat.scrollLeft = heat.scrollWidth;
+    const el = heat;
+    // On the next frame, still before it is painted: read now, it would lay the whole screen out one time more.
+    const frame = el && requestAnimationFrame(() => (el.scrollLeft = el.scrollWidth));
+    return () => frame && cancelAnimationFrame(frame);
   });
   let exercises = $state.raw<ExerciseDto[]>([]);
   let records = $state.raw<PersonalRecordDto[]>([]);
