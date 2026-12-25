@@ -22,5 +22,40 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Apuntar una comida",
+      "url": "/nutrition",
+      "icons": [
+        {
+          "src": "/pwa-icon-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Progreso",
+      "url": "/progress",
+      "icons": [
+        {
+          "src": "/pwa-icon-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Historial",
+      "url": "/history",
+      "icons": [
+        {
+          "src": "/pwa-icon-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

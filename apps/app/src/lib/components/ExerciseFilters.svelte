@@ -86,12 +86,13 @@
   }
   .search :global(svg) {
     position: absolute;
-    left: 0.85rem;
+    left: min(0.85rem, 14px);
   }
   .search input {
     flex: 1;
     min-height: 44px;
-    padding-left: 2.5rem;
+    padding-left: min(2.5rem, 44px);
+    text-overflow: ellipsis;
     border-radius: 999px;
   }
   .chips {

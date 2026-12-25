@@ -167,7 +167,7 @@
   }
   .search :global(svg) {
     position: absolute;
-    left: 0.7rem;
+    left: min(0.7rem, 12px);
     top: 50%;
     transform: translateY(-50%);
     color: var(--faint);
@@ -175,7 +175,8 @@
   }
   .search input {
     width: 100%;
-    padding-left: 2.2rem;
+    padding-left: min(2.2rem, 40px);
+    text-overflow: ellipsis;
   }
   .chips {
     display: flex;

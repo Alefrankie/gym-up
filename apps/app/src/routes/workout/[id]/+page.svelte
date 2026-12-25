@@ -23,6 +23,7 @@
   import SwipeActions, { revealWidth } from '#lib/components/SwipeActions.svelte';
   import DropTrash, { overTrash } from '#lib/components/DropTrash.svelte';
   import FloatingNotice from '#lib/components/FloatingNotice.svelte';
+  import { muscleLoad } from '#lib/muscle-load';
   import { localDay, relativeDay } from '#lib/dates';
   import { dateLocale, t } from '#lib/i18n';
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
@@ -229,20 +230,70 @@
   }
 
   // "29 oct 2026, 20:30 – 21:20"
+  const day = $derived.by(() => {
+    const snap = view.snap;
+    if (!snap) return '';
+    // Written down later for an earlier day: that day counts, and the clock says nothing about it.
+    return new Date(snap.day ? `${snap.day}T12:00:00` : snap.startedAt).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  });
   const range = $derived.by(() => {
     const snap = view.snap;
     if (!snap) return null;
     const start = new Date(snap.startedAt);
-    // Written down later for an earlier day: that day counts, and the clock says nothing about it.
-    const day = (snap.day ? new Date(`${snap.day}T12:00:00`) : start).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
     if (snap.day || !snap.endedAt) return day;
     const hm = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
     const [from, to] = [hm(start), hm(new Date(snap.endedAt))];
     return from === to ? `${day}, ${from}` : `${day}, ${from} – ${to}`;
   });
 
+  /** The best set of each exercise done, as it reads in its row. */
+  function sharedExercises() {
+    return exercises.flatMap((ex) => {
+      const sets = Object.entries(view.snap?.rows ?? {}).filter(([k, r]) => k.startsWith(`${ex.exerciseId}:`) && r.completed).map(([, r]) => r);
+      if (!sets.length) return [];
+      const working = sets.filter((r) => r.type !== 'warmup');
+      const best = [...(working.length ? working : sets)].sort((a, b) => b.weight - a.weight || (b.seconds ?? b.reps) - (a.seconds ?? a.reps))[0]!;
+      return [{ name: exerciseName(ex.exerciseName), detail: `${tn('sets.count', sets.length)} · ${setText(best.weight, view.unit, best.reps, best.seconds)}`, muscleGroup: ex.muscleGroup, secondaryMuscles: ex.secondaryMuscles, targetSets: sets.length }];
+    });
+  }
+
+  /** The summary as a picture, or null when this phone cannot share one. */
+  async function sharePicture(secs: number): Promise<File | null> {
+    if (!navigator.canShare?.({ files: [new File([], 'gym-up.png', { type: 'image/png' })] })) return null;
+    try {
+      const { drawShareCard } = await import('#lib/share-card');
+      const done = sharedExercises();
+      const timed = !view.volume && !view.totalReps && view.totalSeconds;
+      const lifted = view.volume > 0 || !view.totalReps;
+      const blob = await drawShareCard({
+        label: t('workout.completed'),
+        name: dayLabel(view.snap?.dayName ?? t('workout.title')),
+        date: day,
+        total: timed
+          ? { label: t('summary.setTime'), value: clock(view.totalSeconds), unit: '' }
+          : lifted
+            ? { label: t('summary.volume'), value: view.volume.toLocaleString(dateLocale()), unit: view.unit }
+            : { label: t('summary.reps'), value: view.totalReps.toLocaleString(dateLocale()), unit: '' },
+        stats: [
+          ...(secs ? [{ label: t('finish.duration'), value: formatDuration(secs) }] : []),
+          { label: t('finish.sets'), value: String(completedRows.length) },
+          ...(secs ? [{ label: t('summary.energy'), value: `${estimateKcal(secs)} kcal` }] : []),
+          ...(view.records ? [{ label: t('summary.records'), value: String(view.records) }] : []),
+        ],
+        muscles: muscleLoad(done, 20),
+        exercises: done,
+      });
+      return new File([blob], 'gym-up.png', { type: 'image/png' });
+    } catch {
+      return null; // The text still goes.
+    }
+  }
+
+  let sharing = false;
   async function share() {
-    const secs = view.finishedSeconds ?? 0;
+    if (sharing) return;
+    sharing = true;
+    const secs = (view.finishedSeconds ?? 0) < 60 ? 0 : view.finishedSeconds!;
     // Logged for a past day, or closed at once: no time to boast about, so neither "0:00:00" nor "0 kcal".
     const text = t(secs ? 'summary.shareText' : 'summary.shareTextNoTime', {
       name: dayLabel(view.snap?.dayName ?? ''),
@@ -252,13 +303,17 @@
       kcal: estimateKcal(secs),
     });
     try {
-      if (navigator.share) await navigator.share({ text });
+      const picture = await sharePicture(secs);
+      if (picture) await navigator.share({ files: [picture], text });
+      else if (navigator.share) await navigator.share({ text });
       else {
         await navigator.clipboard.writeText(text);
         nudge.show(t('summary.copied'), undefined, 'confirmation');
       }
     } catch {
       /* closed the share sheet */
+    } finally {
+      sharing = false;
     }
   }
 
@@ -280,7 +335,7 @@
 <header class="bar">
   <a class="round" href="/dashboard" aria-label={t('workout.backHome')}><Icon name="left" size={20} /></a>
   {#if view.isCompleted}
-    <OverflowMenu items={[{ label: t('workout.edit'), icon: 'edit', onselect: () => view.reopen() }, { label: t('summary.share'), icon: 'copy', onselect: share }]} />
+    <OverflowMenu items={[{ label: t('workout.edit'), icon: 'edit', onselect: () => view.reopen() }, { label: t('summary.share'), icon: 'share', onselect: share }]} />
   {:else if !view.snap?.editing}
     <OverflowMenu
       context={{ title: name, done, total, detail: [t('workout.setsOf', { done, total }), minutes !== null ? t('workout.minutes', { n: minutes }) : null].filter(Boolean).join(' · ') }}
@@ -436,7 +491,7 @@
 {/if}
 
 {#if view.isCompleted}
-  <ActionBar label={t('summary.share')} icon="copy" onclick={share} />
+  <ActionBar label={t('summary.share')} icon="share" onclick={share} />
 {/if}
 
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}

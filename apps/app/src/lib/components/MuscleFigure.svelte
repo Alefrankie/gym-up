@@ -6,7 +6,7 @@
   const ARM_UPPER = 'M21 52 C24 52 27 51 29 50 C29 57 28 63 27 68 C24 68 21 67 19 66 C19 61 20 56 21 52 Z';
   const FOREARM = 'M19 70 C22 71 25 71 27 71 C26 80 25 88 23 95 C20 95 17 94 15 93 C16 85 17 77 19 70 Z';
   const SHOULDER = 'M27 35 C23 38 21 44 21 50 C24 50 27 48 29 45 C31 41 33 38 34 36 C31 35 29 35 27 35 Z';
-  const REGIONS: Region[] = [
+  export const REGIONS: Region[] = [
     // front
     { muscle: 'traps', view: 'front', d: 'M44 28 C46 27 49 27 50 27 L50 31 C47 31 44 31 41 31 C42 30 43 29 44 28 Z', mirror: true },
     { muscle: 'shoulders', view: 'front', d: SHOULDER, mirror: true },
@@ -57,7 +57,7 @@
   };
 
   // Left half of the body outline; mirrored for the right half.
-  const HALF =
+  export const HALF =
     'M50 24 C46 24 45 27 44 29 C38 30 30 31 26 35 C21 39 20 46 20 52 L18 70 C17 78 15 88 14 96 ' +
     'C13 101 15 105 18 104 C21 103 22 99 23 94 C25 84 27 76 28 68 L30 56 C31 62 32 70 32 78 ' +
     'C32 86 31 92 32 98 C31 112 33 128 35 142 C36 156 35 170 37 186 C38 192 44 194 47 191 ' +
