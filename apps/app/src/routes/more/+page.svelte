@@ -107,7 +107,7 @@
         {#each g.items as l (l.href)}
           <li>
             <a href={l.href}>
-              <span class="ico"><Icon name={l.icon} size={18} /></span>
+              <span class="ico extra"><Icon name={l.icon} size={18} /></span>
               <span class="grow">
                 <strong>{t(l.title)}</strong>
                 <span class="muted hint">{t(l.hint)}</span>
@@ -121,8 +121,8 @@
   {/each}
 
   <section class="card share-card" aria-labelledby="share-title">
-    <div class="share-heading">
-      <span class="ico"><Icon name="share" size={18} /></span>
+    <div class="share-heading fit">
+      <span class="ico extra"><Icon name="share" size={18} /></span>
       <div>
         <h2 id="share-title">{t('more.shareTitle')}</h2>
         <p class="muted hint">{t('more.shareHint')}</p>

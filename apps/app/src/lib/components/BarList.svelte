@@ -4,7 +4,7 @@
   const max = $derived(Math.max(1, ...items.map((i) => i.value)));
 </script>
 
-<ul class="bars">
+<ul class="bars fit">
   {#each items as it (it.label)}
     <li>
       <span class="label">{it.label}</span>
@@ -28,6 +28,16 @@
     align-items: center;
     gap: 0.6rem;
     font-size: var(--t-sm);
+  }
+  /* Too narrow for a name and its bar: the name takes its own line. */
+  @container fit (max-width: 14rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.2rem;
+    }
+    .label {
+      grid-column: 1 / -1;
+    }
   }
   .label {
     color: var(--muted);

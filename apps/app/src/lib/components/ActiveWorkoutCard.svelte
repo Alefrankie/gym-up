@@ -55,7 +55,7 @@
 </script>
 
 {#if snap}
-  <div class="wrap">
+  <div class="wrap fit">
     <a class="live" href={`/workout/${snap.workoutId}`} aria-label={t('workout.continueNamed', { name: dayLabel(snap.dayName) })}>
       <div class="top">
         <span class="dot" aria-hidden="true"></span>
@@ -69,7 +69,7 @@
       </div>
       <strong class="name">{dayLabel(snap.dayName)}</strong>
       <!-- The slot is always there, so the figure fades in place instead of pushing the card open. -->
-      <span class="fig" aria-hidden="true"><MuscleFigure primary={next?.muscleGroup ?? ''} secondary={next?.secondaryMuscles ?? []} size={84} /></span>
+      <span class="fig extra" aria-hidden="true"><MuscleFigure primary={next?.muscleGroup ?? ''} secondary={next?.secondaryMuscles ?? []} size={84} /></span>
       <span class="muted meta">{t('workout.setsOf', { done, total })}{#if next}{' · '}{t('workout.nextIs', { name: exerciseName(next.exerciseName) })}{/if}</span>
       <span class="bar"><ProgressBar value={total ? (done / total) * 100 : 0} /></span>
     </a>
@@ -91,6 +91,11 @@
   .live > :not(.fig) {
     grid-column: 1;
   }
+  @container fit (max-width: 14rem) {
+    .live > :not(.fig) {
+      grid-column: 1 / -1;
+    }
+  }
   .live > .bar {
     grid-column: 1 / -1;
   }
@@ -111,7 +116,8 @@
     padding: 0.5rem 1rem;
     text-align: center;
     line-height: 1.2;
-    border-radius: 999px;
+    /* A pill in one line; with several, corners that leave room for the words. */
+    border-radius: min(999px, 26px);
     background: var(--accent);
     color: var(--accent-ink);
     font-weight: 600;

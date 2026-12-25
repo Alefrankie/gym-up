@@ -100,11 +100,11 @@
     {@const active = !q ? mine.find((p) => p.id === data?.activeProgramId) : undefined}
     {#if active && filter !== 'templates'}
       <!-- DR-0037: the program you follow leads the screen as the large tile. -->
-      <a class="hero" href={`/programs/${active.id}`}>
+      <a class="hero fit" href={`/programs/${active.id}`}>
         <span class="lab"><span class="dot"></span>{t('programs.active')}</span>
         <strong class="hero-name">{programLabel(active.name)}</strong>
         <span class="muted"><Facts of={meta(active)} /></span>
-        <span class="hero-thumb"><ProgramThumb muscles={active.muscles} /></span>
+        <span class="hero-thumb extra"><ProgramThumb muscles={active.muscles} /></span>
         <span class="hero-go">{t('programs.open')}</span>
       </a>
     {/if}
@@ -112,7 +112,7 @@
     {#if filter !== 'templates'}
       {#if mine.length > (active ? 1 : 0) || !mine.length}<h2>{t('programs.mine')}</h2>{/if}
       {#if mine.length}
-        <ul class="rows">{#each mine.filter((p) => p !== active) as p (p.id)}{@render row(p)}{/each}</ul>
+        <ul class="rows fit">{#each mine.filter((p) => p !== active) as p (p.id)}{@render row(p)}{/each}</ul>
       {:else if !q}
         <button type="button" class="add-first" onclick={() => (creating = true)}>
           <Icon name="plus" size={18} /> {t('programs.emptyMine')}
@@ -124,7 +124,7 @@
 
     {#if filter !== 'mine'}
       <h2>{t('programs.templates')}</h2>
-      <ul class="rows">{#each templates as p (p.id)}{@render row(p)}{/each}</ul>
+      <ul class="rows fit">{#each templates as p (p.id)}{@render row(p)}{/each}</ul>
     {/if}
   {/if}
 </main>
@@ -150,6 +150,11 @@
   }
   .hero > :not(.hero-thumb) {
     grid-column: 1;
+  }
+  @container fit (max-width: 14rem) {
+    .hero > :not(.hero-thumb) {
+      grid-column: 1 / -1;
+    }
   }
   .hero .lab {
     display: inline-flex;
@@ -184,6 +189,7 @@
     border-radius: 999px;
     background: var(--surface-hi);
     font-weight: 600;
+    text-align: center;
   }
   .top {
     display: flex;

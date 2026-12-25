@@ -14,8 +14,8 @@
 </script>
 
 {#if session.user}
-  <button type="button" class="who" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = true)}>
-    <Avatar {name} size={40} />
+  <button type="button" class="who fit" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = true)}>
+    <span class="face extra"><Avatar {name} size={40} /></span>
     <span class="id">
       <strong>{name}</strong>
       <span class="muted">{session.user.email}</span>
@@ -43,6 +43,9 @@
 {/if}
 
 <style>
+  .face {
+    display: flex;
+  }
   .who {
     display: flex;
     align-items: center;
@@ -56,7 +59,7 @@
     text-align: left;
   }
   .id {
-    flex: 1;
+    flex: 1 1 6rem;
     min-width: 0;
     display: grid;
     gap: 0.1rem;
@@ -70,6 +73,7 @@
   }
   .ident {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     margin-bottom: 0.75rem;

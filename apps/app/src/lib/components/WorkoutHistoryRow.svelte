@@ -131,6 +131,13 @@
     display: grid;
     gap: 0.1rem;
   }
+  .row.compact {
+    flex-wrap: wrap;
+    gap: 0.2rem 0.75rem;
+  }
+  .compact .grow {
+    flex: 1 1 8rem;
+  }
   .compact strong {
     font-weight: 500;
   }

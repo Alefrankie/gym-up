@@ -85,6 +85,7 @@
   .value {
     min-width: 0;
     overflow-wrap: anywhere;
+    hyphens: auto;
   }
   .trigger .chev {
     flex: none;

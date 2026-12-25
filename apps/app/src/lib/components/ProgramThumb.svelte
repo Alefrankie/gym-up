@@ -7,7 +7,7 @@
   const shown = $derived(muscles.slice(0, 4));
 </script>
 
-<span class="thumb" class:solo={shown.length === 1} style:width={`${size}px`} style:height={`${size}px`} aria-hidden="true">
+<span class="thumb extra" class:solo={shown.length === 1} style:width={`${size}px`} style:height={`${size}px`} aria-hidden="true">
   {#if shown.length === 0}
     <Icon name="dumbbell" size={Math.round(size / 2.6)} />
   {:else}

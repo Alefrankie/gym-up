@@ -207,7 +207,8 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* Two cards, or one when the text is very large. */
+    grid-template-columns: repeat(auto-fit, minmax(max(8rem, 40%), 1fr));
     gap: 0.6rem;
   }
   .new {

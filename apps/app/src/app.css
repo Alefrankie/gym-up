@@ -454,6 +454,27 @@ button.icon {
 }
 
 /* DR-0037: a list is one grouped block with hairline dividers (native inset-grouped), not a card per row. */
+/*
+ * Words before ornaments: a box this narrow for its own text (very large text on a small phone) drops what only
+ * decorates (.extra) and breaks a long word with a hyphen instead of anywhere. `rem` follows the person's text size.
+ */
+.fit,
+.list {
+  container: fit / inline-size;
+}
+
+@container fit (max-width: 14rem) {
+  .extra {
+    display: none !important;
+  }
+
+  .fit > *,
+  .list > * {
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+  }
+}
+
 .list {
   list-style: none;
   padding: 0;

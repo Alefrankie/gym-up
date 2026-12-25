@@ -174,7 +174,7 @@
   {#if !program && !error}
     <Skeleton rows={5} tile={44} height={68} />
   {:else if program}
-    <header class="hero">
+    <header class="hero fit">
       <ProgramThumb muscles={perMuscle.map(([k]) => k)} size={72} />
       <div class="hero-text">
         {#if editable}
@@ -217,7 +217,7 @@
     {:else}
       <SortableRows grouped items={routines} key={(r) => r.id} disabled={!editable} description={editable ? t('programs.daysHint') : undefined} onreorder={(next) => ((routines = next), (saved = false))} onremove={editable ? remove : undefined}>
         {#snippet row(r, i)}
-          <a class="day" href={`/programs/${id}/${r.id}`}>
+          <a class="day fit" href={`/programs/${id}/${r.id}`}>
             <span class="num">{i + 1}</span>
             <span class="grow">
               <strong>{dayLabel(r.name)}</strong>

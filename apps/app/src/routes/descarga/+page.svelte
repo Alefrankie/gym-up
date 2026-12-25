@@ -318,6 +318,7 @@
 
   .download-error {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     max-width: 420px;
@@ -329,7 +330,7 @@
     font-size: 13px;
   }
   .download-error p {
-    flex: 1;
+    flex: 1 1 8rem;
     margin: 0;
   }
   .download-error button {

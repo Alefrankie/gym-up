@@ -432,14 +432,14 @@
   {#if error}<LoadError message={error} retry={!today} />{/if}
 
   <!-- Tablero (DR-0037): today's training leads in the large tile; the week and its volume follow as tiles. -->
-  <section class="today-tile" class:failed={!!error && !today} aria-label={t('common.today')}>
+  <section class="today-tile fit" class:failed={!!error && !today} aria-label={t('common.today')}>
   <ActiveWorkoutCard oncancelled={() => location.reload()} />
   {#if !live && serverLive}
     <!-- Started on another device: this one has no local copy, but the server knows it is under way. -->
     <a class="remote-live" href={`/workout/${serverLive.id}`}>
       <span class="rl-top"><span class="rl-dot" aria-hidden="true"></span>{t('workout.inProgress')}</span>
       <strong>{dayLabel(serverLive.routineDayName)}</strong>
-      <span class="rl-fig" aria-hidden="true"><MuscleFigure primary={remoteNext?.muscleGroup ?? ''} secondary={remoteNext?.secondaryMuscles ?? []} size={84} /></span>
+      <span class="rl-fig extra" aria-hidden="true"><MuscleFigure primary={remoteNext?.muscleGroup ?? ''} secondary={remoteNext?.secondaryMuscles ?? []} size={84} /></span>
       {#if remote && remoteTotal}
         <span class="muted">{t('workout.setsOf', { done: remoteDone, total: remoteTotal })}{#if remoteNext}{' · '}{t('workout.nextIs', { name: exerciseName(remoteNext.exerciseName) })}{/if}</span>
         <span class="rl-bar" aria-hidden="true"><i style:width={`${(remoteDone / remoteTotal) * 100}%`}></i></span>
@@ -688,7 +688,7 @@
     display: grid;
     gap: 0.75rem;
     margin: 0.75rem 0 0;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem min(1rem, 5vw);
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow-card);
@@ -706,7 +706,7 @@
   }
   .coach-line button {
     min-height: 40px;
-    padding: 0 0.9rem;
+    padding: 0 min(0.9rem, 4.5vw);
     border-radius: 999px;
     background: var(--surface-hi);
     color: var(--text);
@@ -904,6 +904,11 @@
   .remote-live > :not(.rl-fig) {
     grid-column: 1;
   }
+  @container fit (max-width: 14rem) {
+    .remote-live > :not(.rl-fig) {
+      grid-column: 1 / -1;
+    }
+  }
   .remote-live > .rl-bar {
     grid-column: 1 / -1;
   }
@@ -934,7 +939,8 @@
     justify-content: center;
     min-height: 50px;
     margin-top: 0.5rem;
-    border-radius: 999px;
+    /* A pill in one line; with several, corners that leave room for the words. */
+    border-radius: min(999px, 26px);
     background: var(--accent);
     color: var(--accent-ink);
     font-weight: 600;
@@ -1093,6 +1099,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
 </style>
