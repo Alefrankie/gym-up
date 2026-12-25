@@ -6,6 +6,7 @@
   import StatTile from '#lib/components/StatTile.svelte';
   import { exerciseName } from '#lib/exercise-name';
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
+  import LiveDot from '#lib/components/LiveDot.svelte';
   import ColumnChart from '#lib/components/ColumnChart.svelte';
   import WeekSheet from '#lib/components/WeekSheet.svelte';
   import { goto } from '$app/navigation';
@@ -437,7 +438,7 @@
   {#if !live && serverLive}
     <!-- Started on another device: this one has no local copy, but the server knows it is under way. -->
     <a class="remote-live" href={`/workout/${serverLive.id}`}>
-      <span class="rl-top"><span class="rl-dot" aria-hidden="true"></span>{t('workout.inProgress')}</span>
+      <span class="rl-top"><LiveDot />{t('workout.inProgress')}</span>
       <strong>{dayLabel(serverLive.routineDayName)}</strong>
       <span class="rl-fig extra" aria-hidden="true"><MuscleFigure primary={remoteNext?.muscleGroup ?? ''} secondary={remoteNext?.secondaryMuscles ?? []} size={84} /></span>
       {#if remote && remoteTotal}
@@ -600,16 +601,6 @@
 <AppNav />
 
 <style>
-  @keyframes live-pulse {
-    50% {
-      box-shadow: 0 0 0 7px rgb(var(--accent-rgb) / 0);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .rl-dot {
-      animation: none;
-    }
-  }
   .top {
     margin: 0.5rem 0 1rem;
   }
@@ -886,14 +877,6 @@
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-  }
-  .rl-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-    animation: live-pulse 1.6s ease-in-out infinite;
   }
   .remote-live strong {
     font-size: 2rem;

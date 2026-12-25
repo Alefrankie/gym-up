@@ -50,7 +50,8 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Carga | `Skeleton` | Con la forma del contenido final. |
 | Avatar | `Avatar` | |
 | Menú de perfil | `ProfileMenu` | Sobre `ActionSheet` con `header` de identidad. |
-| Figura muscular | `MuscleFigure` | Busto orgánico. Fallback cuando el ejercicio no tiene patrón de movimiento. |
+| Figura muscular | `MuscleFigure` | Busto orgánico. Fallback cuando el ejercicio no tiene patrón de movimiento. El músculo solo respira desde `size` 80: en listas queda quieto (batería). |
+| Punto «en curso» | `LiveDot` | El único punto que late: tarjeta del panel, entreno de otro dispositivo y pantalla de entreno. Solo anima la opacidad. |
 | Miniatura de ejercicio | `ExerciseThumb` | Pose fija de `MovementFigure` sobre `--figure-stage`, o busto si no hay patrón. Filas de biblioteca (48) y selector (44). Se dibuja al acercarse a la vista (`whenNear`); las listas largas se pintan por grupos (`inSteps`). |
 | Figura en movimiento | `MovementFigure` | Perfil orgánico que hace el ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)). `animate` en cabecera y Técnica; pose fija (`thumb`) en listas. Patrones y mapeo en `src/lib/movement.ts`; colores `--figure-*`. |
 | Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. También es el título del progreso de un ejercicio. |

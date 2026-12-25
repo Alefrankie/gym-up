@@ -83,6 +83,8 @@
   } = $props();
 
   const uid = $props.id();
+  // Only a figure that leads its screen breathes. A list draws dozens, and moving that many blurs kept the phone busy at rest.
+  const glow = $derived(size >= 80 ? 'glow alive' : 'glow');
   const views = $derived<Array<'front' | 'back'>>(
     view === 'both' ? ['front', 'back'] : [view === 'auto' ? viewFor(primary) : view],
   );
@@ -132,8 +134,8 @@
     <path d={BUST_HEAD} fill={`url(#${uid}-bskin)`} />
     <path d={BUST_BODY} fill={`url(#${uid}-bskin)`} />
     {#each bustParts.filter((p) => p.hot) as part}
-      <path d={part.d} class="glow" filter={`url(#${uid}-bglow)`} />
-      {#if part.mirror}<path d={part.d} class="glow" filter={`url(#${uid}-bglow)`} transform="translate(120 0) scale(-1 1)" />{/if}
+      <path d={part.d} class={glow} filter={`url(#${uid}-bglow)`} />
+      {#if part.mirror}<path d={part.d} class={glow} filter={`url(#${uid}-bglow)`} transform="translate(120 0) scale(-1 1)" />{/if}
     {/each}
     {#each bustParts as part}
       <path d={part.d} style={`fill: ${part.hot ? `url(#${uid}-bhot)` : 'var(--done-edge)'}`} opacity={part.hot ? 1 : 0.85} />
@@ -171,8 +173,8 @@
       <path d={HALF} fill={`url(#${uid}-skin)`} transform="translate(100 0) scale(-1 1)" />
       <!-- Soft glow behind the worked muscle. -->
       {#each primaryRegions(v) as r}
-        <path d={r.d} class="glow" filter={`url(#${uid}-glow)`} />
-        {#if r.mirror}<path d={r.d} class="glow" filter={`url(#${uid}-glow)`} transform="translate(100 0) scale(-1 1)" />{/if}
+        <path d={r.d} class={glow} filter={`url(#${uid}-glow)`} />
+        {#if r.mirror}<path d={r.d} class={glow} filter={`url(#${uid}-glow)`} transform="translate(100 0) scale(-1 1)" />{/if}
       {/each}
       <!-- Untrained muscles are left out: one smooth silhouette, and a list of figures stays light. -->
       {#each REGIONS.filter((r) => r.view === v && tone(r.muscle) !== 'n') as r}
@@ -207,9 +209,9 @@
     fill: var(--accent);
     opacity: 0.55;
   }
-  /* The worked muscle breathes softly: the figure reads alive, not printed. */
+  /* The worked muscle of a large figure breathes softly: it reads alive, not printed. */
   @media (prefers-reduced-motion: no-preference) {
-    .glow {
+    .alive {
       animation: breathe 2.6s ease-in-out infinite;
     }
   }

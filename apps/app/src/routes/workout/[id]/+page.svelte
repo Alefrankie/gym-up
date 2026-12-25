@@ -31,6 +31,7 @@
   import ActionBar from '#lib/components/ActionBar.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import LiveDot from '#lib/components/LiveDot.svelte';
   import OverflowMenu from '#lib/components/OverflowMenu.svelte';
   import RestCountdown from '#lib/components/RestCountdown.svelte';
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
@@ -352,7 +353,7 @@
     {#if view.isCompleted}
       <span class="done-label"><Icon name="check" size={14} /> {t('workout.completed')}</span>
     {:else}
-      <span class="live"><span class="dot"></span>{t('workout.inProgress')}</span>
+      <span class="live"><LiveDot />{t('workout.inProgress')}</span>
     {/if}
     {#if view.snap?.day}<span class="time"><Icon name="history" size={14} />{relativeDay(view.snap.day, localDay())}</span>{/if}
     {#if view.elapsed}<span class="time" role="timer" aria-label={t('workout.elapsed')}><Icon name="timer" size={14} />{view.elapsed}</span>{/if}
@@ -566,18 +567,6 @@
     align-items: center;
     gap: 0.4rem;
     color: var(--accent-hi);
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 1.6s ease-in-out infinite;
-  }
-  @keyframes pulse {
-    50% {
-      opacity: 0.35;
-    }
   }
   .done-label {
     display: inline-flex;

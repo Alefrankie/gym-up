@@ -8,6 +8,7 @@
   import { localDay, relativeDay } from '#lib/dates';
   import OverflowMenu from './OverflowMenu.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
+  import LiveDot from './LiveDot.svelte';
   import { exerciseName } from '#lib/exercise-name';
 
   /** The workout under way on this device, if any: what it is, how long it has run, and how to continue or drop it. */
@@ -58,7 +59,7 @@
   <div class="wrap fit">
     <a class="live" href={`/workout/${snap.workoutId}`} aria-label={t('workout.continueNamed', { name: dayLabel(snap.dayName) })}>
       <div class="top">
-        <span class="dot" aria-hidden="true"></span>
+        <LiveDot />
         <span class="label">{t('workout.inProgress')}</span>
         <span class="label" aria-hidden="true">·</span>
         {#if snap.day}
@@ -148,18 +149,6 @@
     gap: 0.4rem;
     padding-right: 2.5rem;
     font-size: var(--t-sm);
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 1.6s ease-in-out infinite;
-  }
-  @keyframes pulse {
-    50% {
-      opacity: 0.35;
-    }
   }
   /* Design: "● EN CURSO · 24:13" as one orange label line. */
   .label,
