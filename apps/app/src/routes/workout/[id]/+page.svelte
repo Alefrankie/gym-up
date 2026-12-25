@@ -333,7 +333,7 @@
     {:else if view.snap?.editing}
       <span class="live"><Icon name="edit" size={14} />{t('workout.editing')}</span>
     {:else if !view.snap?.day}
-      <span class="live"><LiveDot />{t('workout.inProgress')}</span>
+      <span class="live">{#if view.elapsed}<LiveDot />{/if}{t(view.elapsed ? 'workout.inProgress' : 'workout.unfinished')}</span>
     {/if}
     {#if view.snap?.day}<span class="time"><Icon name="history" size={14} />{relativeDay(view.snap.day, localDay())}</span>{/if}
     {#if view.elapsed}<span class="time" role="timer" aria-label={t('workout.elapsed')}><Icon name="timer" size={14} />{view.elapsed}</span>{/if}

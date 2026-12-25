@@ -50,7 +50,7 @@
   import { coachVoice } from '#lib/coach/voice.svelte';
   import { coachRecordings } from '#lib/coach/recordings.svelte';
   import type { PickedLine } from '#lib/coach/pick';
-  import { localDay } from '#lib/dates';
+  import { dayOf, localDay, relativeDay } from '#lib/dates';
   import { routineForDate } from '#lib/weekday-routine';
   import { dateLocale, i18n, t, tn } from '#lib/i18n';
 
@@ -438,7 +438,7 @@
   {#if !live && serverLive}
     <!-- Started on another device: this one has no local copy, but the server knows it is under way. -->
     <a class="remote-live" href={`/workout/${serverLive.id}`}>
-      <span class="rl-top"><LiveDot />{t('workout.inProgress')}</span>
+      <span class="rl-top">{#if dayOf(serverLive.workoutDate) === localDay()}<LiveDot />{t('workout.inProgress')}{:else}{t('workout.unfinished')}{' · '}{relativeDay(dayOf(serverLive.workoutDate), localDay())}{/if}</span>
       <strong>{dayLabel(serverLive.routineDayName)}</strong>
       <span class="rl-fig extra" aria-hidden="true"><MuscleFigure primary={remoteNext?.muscleGroup ?? ''} secondary={remoteNext?.secondaryMuscles ?? []} size={84} /></span>
       {#if remote && remoteTotal}

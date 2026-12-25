@@ -6,6 +6,7 @@
   import { sessionTotal } from '#lib/set-text';
   import { formatCompactDuration, isMeaningfulDuration } from '#lib/history-month';
   import Icon from './Icon.svelte';
+  import { dayOf, localDay } from '#lib/dates';
   import SetKinds from './SetKinds.svelte';
 
   /** One past workout: when, which routine, how many exercises, its volume and any warm-up / drop / failure sets. */
@@ -22,6 +23,8 @@
     isPeak?: boolean;
   } = $props();
 
+  // One left open on an earlier day is not under way.
+  const openLabel = $derived(t(dayOf(item.workoutDate) === localDay() ? 'workout.inProgress' : 'workout.unfinished'));
   const workoutDate = $derived(new Date(item.workoutDate));
   const date = $derived(
     workoutDate
@@ -50,7 +53,7 @@
     <span class="grow">
       <strong>{dayLabel(item.routineDayName)}</strong>
       <span class="muted meta">
-        {#if item.status === 'in_progress'}<span class="live">{t('workout.inProgress')}</span>{' · '}{/if}{date} · {tn('workout.exerciseCount', item.exerciseCount)}
+        {#if item.status === 'in_progress'}<span class="live">{openLabel}</span>{' · '}{/if}{date} · {tn('workout.exerciseCount', item.exerciseCount)}
       </span>
     </span>
     {#if total}
@@ -73,7 +76,7 @@
       <span class="wtop">
         <strong class="wname">{dayLabel(item.routineDayName)}</strong>
         {#if item.status === 'in_progress'}
-          <span class="badge">{t('workout.inProgress')}</span>
+          <span class="badge">{openLabel}</span>
         {:else if isPeak}
           <span class="peak-tag">★ {t('history.peak')}</span>
         {/if}

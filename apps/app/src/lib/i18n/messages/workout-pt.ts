@@ -72,6 +72,7 @@ export const pt: Record<keyof typeof es, string> = {
   'workout.backHome': 'Voltar ao início',
   'workout.completed': 'Concluído',
   'workout.inProgress': 'Em curso',
+  'workout.unfinished': 'Por terminar',
   'workout.elapsed': 'Tempo de treino',
   'workout.setsDone': '{done} de {total} séries feitas',
   'workout.coachNotice': 'Coach',

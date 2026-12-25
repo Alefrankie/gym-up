@@ -6,6 +6,7 @@
   import { cancelWorkoutById } from '#lib/offline/start-workout';
   import { t } from '#lib/i18n';
   import { localDay, relativeDay } from '#lib/dates';
+  import { MAX_MEANINGFUL_DURATION_S } from '#lib/history-month';
   import OverflowMenu from './OverflowMenu.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import LiveDot from './LiveDot.svelte';
@@ -36,6 +37,8 @@
     const rows = snap.rows;
     return snap.exercises.find((e) => Object.entries(rows).filter(([k, r]) => k.startsWith(`${e.exerciseId}:`) && r.completed).length < e.targetSets) ?? null;
   });
+  // Logged for another day, or left open for hours: nobody is training now, so no beating dot and no clock.
+  const left = $derived(snap && (snap.day ?? (now - snap.startedAt > MAX_MEANINGFUL_DURATION_S * 1000 ? localDay(new Date(snap.startedAt)) : null)));
   const elapsed = $derived.by(() => {
     if (!snap) return '';
     const s = Math.max(0, Math.floor((now - snap.startedAt) / 1000));
@@ -59,11 +62,11 @@
   <div class="wrap fit">
     <a class="live" href={`/workout/${snap.workoutId}`} aria-label={t('workout.continueNamed', { name: dayLabel(snap.dayName) })}>
       <div class="top">
-        <LiveDot />
-        <span class="label">{t('workout.inProgress')}</span>
+        {#if !left}<LiveDot />{/if}
+        <span class="label">{t(left ? 'workout.unfinished' : 'workout.inProgress')}</span>
         <span class="label" aria-hidden="true">·</span>
-        {#if snap.day}
-          <span class="time">{relativeDay(snap.day, localDay())}</span>
+        {#if left}
+          <span class="time">{relativeDay(left, localDay())}</span>
         {:else}
           <span class="time" role="timer">{elapsed}</span>
         {/if}
