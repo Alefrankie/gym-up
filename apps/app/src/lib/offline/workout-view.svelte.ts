@@ -5,7 +5,7 @@ import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema,
 import { z } from 'zod';
 import { api, ApiRequestError } from '#lib/api/client';
 import { cachedGet } from './cache';
-import { REST_SECONDS, restTimer } from './rest.svelte';
+import { REST_SECONDS, restTimer, WARMUP_REST_SECONDS } from './rest.svelte';
 import { setClock } from './set-clock.svelte';
 import { coachSay } from '#lib/coach/coach.svelte';
 import { reactToSet } from '#lib/coach/triggers';
@@ -583,14 +583,16 @@ export class WorkoutView {
       // Once per set: ticking it, not re-sending an edit.
       if (ex && !was && this.live) this.#reactToSet(ex, setNumber);
       // A drop set goes on with no rest: the timer waits for its last drop.
-      if (!r.drops?.some((d) => !d.completed)) this.#startRest(ex);
+      if (!r.drops?.some((d) => !d.completed)) this.#startRest(ex, r.type === 'warmup');
     }
   }
 
-  #startRest(ex: RoutineExerciseDto | undefined) {
+  #startRest(ex: RoutineExerciseDto | undefined, warmup = false) {
     // Sets still to do: the Coach talks during the rest and calls you back to the bar when it ends.
     if (!this.live) return;
-    const rest = ex?.restSeconds ?? REST_SECONDS;
+    const full = ex?.restSeconds ?? REST_SECONDS;
+    const moreWarmups = warmup && ex && this.setNumbers(ex).some((n) => { const o = this.row(ex.exerciseId, n); return o?.type === 'warmup' && !o.completed; });
+    const rest = moreWarmups ? Math.min(full, WARMUP_REST_SECONDS) : full;
     if (rest <= 0) return restTimer.skip();
     restTimer.start(rest, this.pendingSets > 0 ? { exercise: ex?.exerciseName } : undefined);
   }

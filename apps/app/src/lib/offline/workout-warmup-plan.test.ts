@@ -3,8 +3,9 @@ import type { RoutineExerciseDto } from '@gym-up/contracts';
 import { expect, it, vi } from 'vitest';
 import { saveSnapshot } from './workout-session';
 
-vi.mock('#lib/session', () => ({ session: { require: async () => true, user: { weightUnit: 'kg' } } }));
+vi.mock('#lib/session', () => ({ session: { require: async () => true, user: { displayName: 'Ana', weightUnit: 'kg' } } }));
 const { WorkoutView } = await import('./workout-view.svelte');
+const { restTimer } = await import('./rest.svelte');
 
 const plan = (extra: Partial<RoutineExerciseDto>): RoutineExerciseDto =>
   ({
@@ -48,4 +49,16 @@ it('warm-ups follow the working weight until someone types over one', async () =
   expect(type(3, 120)).toEqual([40, 82.5, 120]);
   view.row('squat', 2)!.completed = true;
   expect(type(3, 140)).toEqual([40, 82.5, 140]);
+});
+
+it('rests less between warm-ups, and the full time before the first working set', async () => {
+  const ex = plan({ restSeconds: 180 });
+  await saveSnapshot({ workoutId: 'rest', routineDayId: 'd', dayName: 'D', exercises: [ex], rows: {}, status: 'in_progress', unit: 'kg', startedAt: 0 });
+  const view = new WorkoutView('rest');
+  void view.init(() => {});
+  await vi.waitFor(() => expect(view.row('squat', 3)).toBeDefined());
+  const start = vi.spyOn(restTimer, 'start').mockImplementation(() => {});
+  for (const n of [1, 2, 3]) await view.commit('squat', n, true);
+  expect(start.mock.calls.map(([seconds]) => seconds)).toEqual([60, 180, 180]);
+  start.mockRestore();
 });

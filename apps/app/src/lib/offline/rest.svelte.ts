@@ -4,6 +4,9 @@ import type { PickedLine } from '#lib/coach/pick';
 import { coachVoice } from '#lib/coach/voice.svelte';
 
 export const REST_SECONDS = 90;
+
+/** Longest rest between two warm-ups: they are light, only the first heavy set needs the full one. */
+export const WARMUP_REST_SECONDS = 60;
 /** After the rest-end line, if the next set has not started, the Coach calls you back this often, a few times. */
 export const REST_NAG_SECONDS = 30;
 const REST_NAG_MAX = 10;
