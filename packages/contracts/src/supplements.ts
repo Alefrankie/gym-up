@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { idSchema } from './common';
 
 /** A calendar day as the user sees it (their local date). */
-export const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A day that exists: "2026-02-31" is refused. */
+export const daySchema = z.iso.date();
 
 export const supplementDtoSchema = z.object({
   id: z.string(),

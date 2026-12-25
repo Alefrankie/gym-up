@@ -149,7 +149,8 @@ export class WorkoutsController {
     const parsed = Number.parseInt(page ?? '1', 10);
     const result = await this.getHistory.execute({
       userId: user.id,
-      page: Number.isFinite(parsed) ? parsed : 1,
+      // Past what the database can count, the offset itself is an error.
+      page: Number.isFinite(parsed) ? Math.min(parsed, 1_000_000) : 1,
     });
     return {
       items: result.items.map((i) => ({ ...i, workoutDate: iso(i.workoutDate) })),

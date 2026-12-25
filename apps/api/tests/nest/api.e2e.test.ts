@@ -272,6 +272,11 @@ describe('workouts', () => {
 
     expect((await http('DELETE', `/workouts/${id}/sets/${exercise.id}/2`, { token: other.token })).status).toBe(404);
     expect((await http('DELETE', `/workouts/${id}/sets/${exercise.id}/0`, { token: s.token })).status).toBe(400);
+    // Inputs that used to end in a server error, which the app would send again for ever.
+    const unknown = { id: crypto.randomUUID(), exerciseId: 'nope', setNumber: 1, reps: 5, weight: 10, weightUnit: 'kg' };
+    expect((await http('PUT', `/workouts/${id}/sets`, { token: s.token, body: unknown })).status).toBe(404);
+    expect((await http('GET', '/workouts?page=999999999999999999999', { token: s.token })).status).toBe(200);
+    expect((await http('GET', '/supplements?day=2026-02-31', { token: s.token })).status).toBe(400);
     expect((await http('DELETE', `/workouts/${id}/sets/${exercise.id}/2`, { token: s.token })).status).toBe(204);
 
     const detail = workoutDetailSchema.parse((await http('GET', `/workouts/${id}`, { token: s.token })).json);

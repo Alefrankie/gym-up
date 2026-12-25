@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, like, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, or, sql, type SQL, type Column } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import { contains, everyWord } from '@/lib/db/search';
 import { exercises, favoriteExercises, workoutEntries, workouts, type Exercise } from '@db/schema';
@@ -9,6 +9,9 @@ import {
   type ExercisePatch,
   type NewCustomExercise,
 } from '../../domain/exercise-library.repository';
+
+/** A JSON list of slugs holds this one. Not LIKE: D1 refuses a pattern longer than 50 bytes. */
+const listed = (column: Column, slug: string): SQL => sql`instr(${column}, ${JSON.stringify(slug)}) > 0`;
 
 export class SqliteExerciseLibraryRepository implements ExerciseLibraryRepository {
   constructor(private readonly db: Db) {}
@@ -23,12 +26,12 @@ export class SqliteExerciseLibraryRepository implements ExerciseLibraryRepositor
     if (filter.q) conditions.push(everyWord(filter.q, (word) => contains(exercises.name, word)));
     if (filter.muscle) {
       conditions.push(
-        or(eq(exercises.muscleGroup, filter.muscle), like(exercises.secondaryMuscles, `%"${filter.muscle}"%`)),
+        or(eq(exercises.muscleGroup, filter.muscle), listed(exercises.secondaryMuscles, filter.muscle)),
       );
     }
     if (filter.equipment) conditions.push(eq(exercises.equipment, filter.equipment));
     // `styles` is a JSON array of slugs, so the quotes keep "calisthenics" from matching a longer slug.
-    if (filter.style) conditions.push(like(exercises.styles, `%"${filter.style}"%`));
+    if (filter.style) conditions.push(listed(exercises.styles, filter.style));
     return this.db
       .select()
       .from(exercises)

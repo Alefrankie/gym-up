@@ -20,6 +20,7 @@
 // Weight conversion (AC-2.4-08): the user types in their unit (kg or lbs).
 // The use case converts to kg before persisting, per ADR-006.
 
+import { ExerciseNotFoundError } from '@/lib/contexts/exercise-library/domain/exercise-library.repository';
 import {
   WorkoutOwnershipError,
   type WorkoutRepository,
@@ -156,7 +157,7 @@ export class LogSetUseCase {
       );
       return { kind: 'updated', entry: updated };
     } else {
-      const created = await this.workoutRepository.addEntry(
+      const adding = this.workoutRepository.addEntry(
         input.workoutId,
         {
           ...(input.id ? { id: input.id } : {}),
@@ -174,6 +175,11 @@ export class LogSetUseCase {
         },
         input.userId,
       );
+      const created = await adding.catch(async (err: unknown) => {
+        // Said as what it is: the app keeps sending a set again after a server error, and the ones behind it wait.
+        if ((await this.workoutRepository.getExerciseType(input.exerciseId)) === undefined) throw new ExerciseNotFoundError(input.exerciseId);
+        throw err;
+      });
       return { kind: 'created', entry: created };
     }
   }
