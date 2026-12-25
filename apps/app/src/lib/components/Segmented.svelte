@@ -79,6 +79,13 @@
       background-color 160ms var(--ease),
       color 160ms var(--ease);
   }
+  /* It looks 36px tall; the finger gets 44. */
+  .seg button::after,
+  .seg label::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
   .seg button.on,
   .seg label.on {
     background: var(--raised);

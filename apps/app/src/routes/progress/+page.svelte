@@ -79,6 +79,8 @@
   const sixtyDaysAgo = localDay(new Date(Date.now() - 60 * 86_400_000));
 
   const monthName = (m: number, month: 'short' | 'long') => new Date(2000, m, 1).toLocaleDateString(dateLocale(), { month });
+  const dayFormat = $derived(new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
+  const dayName = (ymd: string) => dayFormat.format(new Date(`${ymd}T12:00:00`));
   const DAYS = $derived(t('progress.dayLabels').split(','));
   const now = new Date();
   // The person's calendar, as the server counts it (DR-0046).
@@ -298,9 +300,9 @@
               <span class="m">{monthLabels[i]}</span>
               {#each col as day (day.date)}
                 {#if !day.future && day.date >= sixtyDaysAgo}
-                  <button type="button" class="cell" disabled={!calendarReady} class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} title={day.date} aria-label={t('logDay.title', { day: day.date })} onclick={() => openDay(day.date)}></button>
+                  <button type="button" class="cell" disabled={!calendarReady} class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} title={dayName(day.date)} aria-label={t(done.has(day.date) ? 'progress.openDay' : 'logDay.title', { day: dayName(day.date) })} onclick={() => openDay(day.date)}></button>
                 {:else}
-                  <span class="cell" class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} class:future={day.future} title={day.date}></span>
+                  <span class="cell" class:on={done.has(day.date)} class:frozen={frozen.has(day.date)} class:future={day.future} title={dayName(day.date)}></span>
                 {/if}
               {/each}
             </div>
@@ -439,9 +441,16 @@
     background: var(--surface-hi);
   }
   button.cell {
+    position: relative;
     min-height: 0;
     padding: 0;
     box-shadow: none;
+  }
+  /* No dead gaps between days. */
+  button.cell::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
   }
   /* DR-0037 roles: trained days in burnt tones; orange stays for "now". */
   .cell.on {

@@ -20,6 +20,7 @@ export const pt: Record<keyof typeof es, string> = {
   'home.weekComplete': 'Semana completa',
   'home.weekCount': '{done} de {target} treinos',
   'logDay.title': 'O que treinaste em {day}?',
+  'progress.openDay': 'Ver o teu treino de {day}',
   'logDay.titleToday': 'O que vais treinar hoje?',
   'logDay.hintToday': 'Escolhe a rotina e começa com o teu plano.',
   'logDay.hint': 'Escolhe a rotina. Abre com o plano para registares o que realmente fizeste nesse dia.',

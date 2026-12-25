@@ -543,7 +543,14 @@
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line) inset;
   }
+  /* It looks 32px tall; the finger gets 44. */
+  .stepper:not(.big) button::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
   .stepper button {
+    position: relative;
     min-height: 32px;
     width: 32px;
     padding: 0;

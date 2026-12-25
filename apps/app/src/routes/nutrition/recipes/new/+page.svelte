@@ -654,7 +654,14 @@
     color: var(--faint);
     font-size: var(--t-xs);
   }
+  /* It looks 32px tall; the finger gets 44. */
+  .add-alt::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
   .add-alt {
+    position: relative;
     justify-self: start;
     min-height: 32px;
     padding: 0 0.2rem;

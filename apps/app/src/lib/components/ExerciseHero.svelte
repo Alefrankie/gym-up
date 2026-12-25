@@ -172,6 +172,12 @@
     font-size: var(--t-sm);
   }
   /* Bottom right beside the text; with large text it takes its own line instead of covering it. */
+  /* It looks 36px tall; the finger gets 44. */
+  .tech::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
   .tech {
     position: relative;
     flex: none;
