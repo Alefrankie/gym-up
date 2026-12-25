@@ -144,6 +144,8 @@
         weekday = r.weekdays ?? (r.weekday === null || r.weekday === undefined ? [] : [r.weekday]);
         exercises = r.exercises.map((e) => ({ ...e, key: e.id, secondaryMuscles: e.secondaryMuscles ?? [], sets: planOf(e) }));
         baseline = fingerprint();
+        // The server's copy brought it back: there is nothing left to undo.
+        if (exercises.some((e) => e.key === removed?.item.key)) removed = null;
         // Home links straight to one exercise (?exercise=<exerciseId>) to edit it.
         const want = page.url.searchParams.get('exercise');
         if (want && !open) open = exercises.find((e) => e.exerciseId === want)?.key ?? null;
@@ -192,6 +194,7 @@
     } else if (exercises.length < PROGRAM_LIMITS.exercises) {
       const d: Draft = { key: crypto.randomUUID(), ...fromLibrary(ex), targetSets: 3, targetReps: 10, warmupSets: 0, restSeconds: null, notes: null, sets: planOf({ targetSets: 3, targetReps: 10 }) };
       exercises.push(d);
+      if (removed?.item.exerciseId === ex.id) removed = null;
       open = d.key;
     }
     touch();
@@ -214,6 +217,7 @@
         notes: null,
         sets: planOf({ targetSets: 3, targetReps: 10 }),
       });
+      if (removed?.item.exerciseId === exercise.id) removed = null;
       existing.add(exercise.id);
       added++;
     }
@@ -434,6 +438,7 @@
 {#if picker}
   <ExercisePicker
     exercises={library}
+    present={exercises.map((e) => e.exerciseId)}
     title={picker.mode === 'replace' ? t('routine.replace', { name: exerciseName(picker.target.exerciseName) }) : t('routine.addExercise')}
     onpick={pick}
     onadd={pickMany}

@@ -60,6 +60,8 @@
     name = programLabel(d.name);
     routines = withNamedDays(d.routines);
     baseline = fingerprint();
+    // The server's copy brought it back: there is nothing left to undo.
+    if (routines.some((r) => r.id === removed?.item.id)) removed = null;
   }
 
   onMount(async () => {
@@ -100,6 +102,7 @@
     if (!removed) return;
     routines.splice(removed.index, 0, removed.item);
     removed = null;
+    saved = false;
   }
 
   async function persist(): Promise<boolean> {

@@ -46,8 +46,14 @@
     let raf = 0;
     let start = performance.now();
     let pausedAt = 0;
+    let drawn = 0;
     const frame = (now: number) => {
-      t = progressAt(movement.pattern, (now - start) / 1000);
+      // 30 drawings a second are enough for a slow repetition. The figure stays on screen for a whole exercise,
+      // and following a 120 Hz phone would redraw it four times as often.
+      if (now - drawn > 30) {
+        drawn = now;
+        t = progressAt(movement.pattern, (now - start) / 1000);
+      }
       raf = requestAnimationFrame(frame);
     };
     const sync = () => {

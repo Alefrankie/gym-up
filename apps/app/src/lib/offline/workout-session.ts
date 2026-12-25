@@ -4,6 +4,7 @@
 
 import type { RoutineExerciseDto, WeightUnit } from '@gym-up/contracts';
 import type { SetType } from '@gym-up/contracts';
+import { mergeRepeated } from '#lib/merge-repeated';
 import { kv } from './idb';
 
 export interface SetRow {
@@ -72,7 +73,8 @@ const ACTIVE = 'active-workout';
 export const rowKey = (exerciseId: string, setNumber: number) => `${exerciseId}:${setNumber}`;
 
 export async function loadSnapshot(workoutId: string): Promise<WorkoutSnapshot | undefined> {
-  return kv.get<WorkoutSnapshot>(sessionKey(workoutId));
+  const snap = await kv.get<WorkoutSnapshot>(sessionKey(workoutId));
+  return snap && { ...snap, exercises: mergeRepeated(snap.exercises) };
 }
 
 export async function saveSnapshot(snapshot: WorkoutSnapshot): Promise<void> {

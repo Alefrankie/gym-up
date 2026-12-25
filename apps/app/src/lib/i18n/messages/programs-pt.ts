@@ -138,6 +138,7 @@ export const pt: Record<keyof typeof es, string> = {
   'library.allEquipment': 'Todo o equipamento',
   'library.style': 'Coleção',
   'library.allStyles': 'Todas as coleções',
+  'library.present': 'Já está na lista',
   'library.addSelected.one': 'Adicionar {n} exercício',
   'library.addSelected.other': 'Adicionar {n} exercícios',
   'library.clearFilters': 'Limpar filtros',

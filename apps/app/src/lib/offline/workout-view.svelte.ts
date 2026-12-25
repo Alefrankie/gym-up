@@ -1,4 +1,5 @@
 import { localDay, loggedForDay } from '#lib/dates';
+import { mergeRepeated } from '#lib/merge-repeated';
 import { goto } from '$app/navigation';
 import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema, type RoutineExerciseDto, type SetType, type WorkoutDetailDto } from '@gym-up/contracts';
 import { z } from 'zod';
@@ -409,7 +410,7 @@ export class WorkoutView {
       const dayName = plan?.routineDay.dayName ?? detail.routineDayName ?? UNNAMED;
       const u = plan?.weightUnit ?? session.user?.weightUnit ?? 'kg';
       // The plan first, then what was done outside it (an exercise added or replaced on the other device).
-      const exercises: RoutineExerciseDto[] = [...(plan?.exercises ?? [])];
+      const exercises: RoutineExerciseDto[] = [...mergeRepeated(plan?.exercises ?? [])];
       const seen = new Set(exercises.map((e) => e.exerciseId));
       for (const e of detail.entries) {
         if (seen.has(e.exerciseId)) continue;

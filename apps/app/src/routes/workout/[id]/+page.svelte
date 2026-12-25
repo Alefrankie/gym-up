@@ -466,6 +466,7 @@
 {#if picker}
   <ExercisePicker
     exercises={library}
+    present={exercises.map((e) => e.exerciseId)}
     title={picker.mode === 'replace' ? t('routine.replace', { name: exerciseName(picker.target.exerciseName) }) : t('workout.addExercise')}
     onpick={pick}
     onadd={pickMany}

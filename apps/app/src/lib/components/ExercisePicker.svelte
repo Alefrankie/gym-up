@@ -20,6 +20,7 @@
     onpick,
     onadd,
     onclose,
+    present = [],
     allowMultiple = false,
     maxSelection = 80,
   }: {
@@ -28,10 +29,13 @@
     onpick: (exercise: LibraryExerciseDto) => void;
     onadd: (exercises: LibraryExerciseDto[]) => void;
     onclose: () => void;
+    /** Exercises the list already has: shown as such, never offered twice. */
+    present?: string[];
     allowMultiple?: boolean;
     maxSelection?: number;
   } = $props();
 
+  const taken = $derived(new Set(present));
   let filter = $state(emptyFilter());
   let selectedIds = $state<string[]>([]);
   let adding = $state(false);
@@ -104,13 +108,13 @@
             <ul class="list">
               {#each s.drawn as ex (ex.id)}
                 <li>
-                  <button type="button" class="pick" class:selected={selectedIds.includes(ex.id)} aria-pressed={allowMultiple ? selectedIds.includes(ex.id) : undefined} disabled={allowMultiple && selectedIds.length >= maxSelection && !selectedIds.includes(ex.id)} onclick={() => choose(ex)}>
+                  <button type="button" class="pick" class:selected={selectedIds.includes(ex.id)} aria-pressed={allowMultiple ? selectedIds.includes(ex.id) : undefined} class:taken={taken.has(ex.id)} disabled={taken.has(ex.id) || (allowMultiple && selectedIds.length >= maxSelection && !selectedIds.includes(ex.id))} onclick={() => choose(ex)}>
                     <ExerciseThumb name={ex.name} primary={ex.primaryMuscle} secondary={ex.secondaryMuscles} equipment={ex.equipment} size={44} />
                     <span class="grow">
                       <strong>{exerciseName(ex.name)}</strong>
-                      <span class="muted">{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}{#if ex.isUnilateral}{' · '}{t('library.unilateral')}{/if}</span>
+                      <span class="muted">{#if taken.has(ex.id)}{t('library.present')}{:else}{muscle(ex.primaryMuscle)} · {equipment(ex.equipment)}{#if ex.isUnilateral}{' · '}{t('library.unilateral')}{/if}{/if}</span>
                     </span>
-                    {#if allowMultiple}
+                    {#if allowMultiple && !taken.has(ex.id)}
                       <span class="check" class:checked={selectedIds.includes(ex.id)} aria-hidden="true">
                         {#if selectedIds.includes(ex.id)}<Icon name="check" size={16} />{/if}
                       </span>
@@ -187,7 +191,10 @@
     transition: background-color 140ms var(--ease);
   }
   .pick.selected { background: var(--accent-soft); }
-  .pick:disabled { opacity: 0.45; }
+  .pick:disabled:not(.taken) { opacity: 0.45; }
+  /* Its line says why it cannot be chosen, so it stays readable. */
+  .pick.taken { opacity: 1; }
+  .pick.taken strong { color: var(--muted); }
   .check {
     flex: none;
     display: grid;
