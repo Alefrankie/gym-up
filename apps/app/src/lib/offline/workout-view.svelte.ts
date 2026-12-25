@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { api, ApiRequestError } from '#lib/api/client';
 import { cachedGet } from './cache';
 import { closeWorkout, sessionDuration } from './close-workout';
+import { useUnit } from './workout-unit';
 import { REST_SECONDS, restTimer, WARMUP_REST_SECONDS } from './rest.svelte';
 import { setClock } from './set-clock.svelte';
 import { coachSay } from '#lib/coach/coach.svelte';
@@ -400,6 +401,7 @@ export class WorkoutView {
       this.error = null; // no signal: what is here still serves
     }
     if (local) {
+      if (session.user && useUnit(local, session.user.weightUnit)) await saveSnapshot(local);
       this.#ensureRows(local);
       this.snap = local;
       void this.#mergeServer(); // best effort; the local copy is already usable
