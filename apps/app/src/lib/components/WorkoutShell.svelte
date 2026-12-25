@@ -33,7 +33,7 @@
       if (document.visibilityState === 'hidden') {
         away = true;
         // The rest timer already owns Android's one scheduled voice alarm.
-        if (!coachVoice.enabled || !coachVoice.inApp || restTimer.seconds > 0 || setClock.row || !view.snap || view.isCompleted) return;
+        if (!coachVoice.enabled || !coachVoice.inApp || restTimer.seconds > 0 || setClock.row || !view.live) return;
         const line = coachLine('leftApp');
         if (line) void coachVoice.scheduleAt(line.text, line.locale, Date.now() + 2500).then((ok) => {
           if (ok && away) scheduled = true;
@@ -57,7 +57,7 @@
   $effect(() => {
     const snap = view.snap;
     if (!snap) return;
-    if (view.isCompleted || snap.day || snap.editing) void cancelWorkoutNotification(snap.startedAt);
+    if (!view.live) void cancelWorkoutNotification(snap.startedAt);
     else void startWorkoutNotification(snap.startedAt);
   });
   onDestroy(() => {

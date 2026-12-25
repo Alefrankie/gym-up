@@ -277,7 +277,7 @@
     onadddrop={({ n }) => view.addDrop(ex, n)}
   >
     {#snippet under(row)}
-      {#if timed && !view.isCompleted}
+      {#if timed && view.live}
         {#if setClock.row === row.id}
           <div class="clock">
             <TimerLine label={t('workout.clockRunning')} time={setClock.label} part={setClock.progress} ember={setClock.reached}>

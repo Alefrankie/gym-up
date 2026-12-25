@@ -152,9 +152,14 @@ export class WorkoutView {
     return this.snap?.status === 'completed';
   }
 
+  /** Being trained now; not a day written down later nor a finished session under correction: no clock, rest or Coach there. */
+  get live(): boolean {
+    return !!this.snap && !this.isCompleted && !this.snap.day && !this.snap.editing;
+  }
+
   /** Time since the workout started; anything past 6 h is a forgotten session, not a clock. */
   get elapsed(): string | null {
-    if (!this.snap || this.isCompleted || this.snap.day || this.snap.editing) return null;
+    if (!this.snap || !this.live) return null;
     const secs = Math.floor((this.now - this.snap.startedAt) / 1000);
     if (secs < 0 || secs > 6 * 3600) return null;
     const h = Math.floor(secs / 3600);
@@ -510,7 +515,7 @@ export class WorkoutView {
     if (completed) {
       const ex = snap.exercises.find((e) => e.exerciseId === exerciseId);
       // Once per set: ticking it, not re-sending an edit.
-      if (ex && !was) this.#reactToSet(ex, setNumber);
+      if (ex && !was && this.live) this.#reactToSet(ex, setNumber);
       // A drop set goes on with no rest: the timer waits for its last drop.
       if (!r.drops?.some((d) => !d.completed)) this.#startRest(ex);
     }
@@ -518,6 +523,7 @@ export class WorkoutView {
 
   #startRest(ex: RoutineExerciseDto | undefined) {
     // Sets still to do: the Coach talks during the rest and calls you back to the bar when it ends.
+    if (!this.live) return;
     const rest = ex?.restSeconds ?? REST_SECONDS;
     if (rest <= 0) return restTimer.skip();
     restTimer.start(rest, this.pendingSets > 0 ? { exercise: ex?.exerciseName } : undefined);
@@ -621,7 +627,7 @@ export class WorkoutView {
 
     const before = this.lastWeightFor(ex, n);
     if (before !== null && r.weight > 0 && r.weight < before && !this.#dropped.has(ex.exerciseId)) {
-      if (coachSay('weightDrop', { exercise: ex.exerciseName, weight: `${weightText(r.weight)} ${this.unit}`, reps: r.reps })) this.#dropped.add(ex.exerciseId);
+      if (this.live && coachSay('weightDrop', { exercise: ex.exerciseName, weight: `${weightText(r.weight)} ${this.unit}`, reps: r.reps })) this.#dropped.add(ex.exerciseId);
     }
   }
 
