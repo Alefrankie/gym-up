@@ -232,7 +232,8 @@
     const snap = view.snap;
     if (!snap) return null;
     const start = new Date(snap.startedAt);
-    const day = start.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+    // Written down later for an earlier day: that day counts, and the clock says nothing about it.
+    const day = (snap.day ? new Date(`${snap.day}T12:00:00`) : start).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
     if (snap.day || !snap.endedAt) return day;
     const hm = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
     const [from, to] = [hm(start), hm(new Date(snap.endedAt))];

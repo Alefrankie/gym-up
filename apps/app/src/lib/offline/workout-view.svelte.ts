@@ -1,4 +1,4 @@
-import { localDay } from '#lib/dates';
+import { localDay, loggedForDay } from '#lib/dates';
 import { goto } from '$app/navigation';
 import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema, type RoutineExerciseDto, type SetType, type WorkoutDetailDto } from '@gym-up/contracts';
 import { z } from 'zod';
@@ -379,6 +379,7 @@ export class WorkoutView {
         status: detail.workout.status,
         unit: u,
         startedAt: Date.parse(detail.workout.startedAt),
+        day: loggedForDay(detail.workout),
         endedAt: detail.workout.completedAt ? Date.parse(detail.workout.completedAt) : undefined,
       };
       for (const e of detail.entries) {
@@ -446,6 +447,8 @@ export class WorkoutView {
       }
       // Copies saved before the server sent the name.
       if (detail.routineDayName && snap.dayName === UNNAMED) snap.dayName = detail.routineDayName;
+      // Copies rebuilt from the server before it was read from there.
+      snap.day ??= loggedForDay(detail.workout);
       if (detail.workout.completedAt) {
         // Both ends together: a corrected duration can move the start too.
         snap.startedAt = Date.parse(detail.workout.startedAt);

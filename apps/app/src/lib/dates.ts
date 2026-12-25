@@ -39,3 +39,9 @@ export function localDay(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+/** The day a workout was logged for, when that was earlier than the day it was written down; undefined for a live one. */
+export function loggedForDay(workout: { workoutDate: string; startedAt: string }): string | undefined {
+  const day = localDay(new Date(workout.workoutDate));
+  return day < localDay(new Date(workout.startedAt)) ? day : undefined;
+}
