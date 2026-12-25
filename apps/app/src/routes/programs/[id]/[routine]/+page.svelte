@@ -6,7 +6,7 @@
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import TitleField from '#lib/components/TitleField.svelte';
-  import { askConfirm } from '#lib/confirm.svelte';
+  import { askReplace } from '#lib/replace-workout';
   import { exerciseName } from '#lib/exercise-name';
   import { t, tn } from '#lib/i18n';
   import { page } from '$app/state';
@@ -295,7 +295,7 @@
     starting = true;
     error = null;
     try {
-      const out = await startRoutine(routineId, async (n) => await askConfirm(t('routine.replaceConfirm', { current: n, name })), day);
+      const out = await startRoutine(routineId, askReplace(name), day);
       if (out.kind === 'started') {
         await goto(`/workout/${out.workoutId}`);
         return;

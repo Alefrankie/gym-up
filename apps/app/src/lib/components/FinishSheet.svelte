@@ -33,9 +33,10 @@
   const kcal = $derived(estimateKcal(seconds, bodyKg));
   const fmt = formatDuration;
 
+  const MAX_SECONDS = 6 * 3600;
   /** Longer than 6 h is a forgotten timer: the API keeps 6 h, so the boxes say it. */
   function capTime() {
-    if (seconds > 6 * 3600) [hours, minutes] = [6, 0];
+    if (seconds > MAX_SECONDS) [hours, minutes] = [6, 0];
   }
 
   function useClock() {
@@ -69,7 +70,7 @@
     <div class="time">
       <label><input type="number" inputmode="numeric" min="0" max="6" bind:value={hours} onchange={capTime} /><span>h</span></label>
       <label><input type="number" inputmode="numeric" min="0" max="59" step="5" bind:value={minutes} onchange={capTime} /><span>min</span></label>
-      {#if d.doubtful && d.clockSeconds != null}
+      {#if d.doubtful && d.clockSeconds != null && d.clockSeconds <= MAX_SECONDS}
         <button type="button" class="chip" onclick={useClock}>{t('finish.useClock', { clock: fmt(d.clockSeconds) })}</button>
       {/if}
     </div>

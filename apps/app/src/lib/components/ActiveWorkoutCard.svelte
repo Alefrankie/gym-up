@@ -6,7 +6,8 @@
   import { cancelWorkoutById } from '#lib/offline/start-workout';
   import { t } from '#lib/i18n';
   import { localDay, relativeDay } from '#lib/dates';
-  import { MAX_MEANINGFUL_DURATION_S } from '#lib/history-month';
+  import { leftOn, setsDone } from '#lib/offline/close-workout';
+  import { askConfirm } from '#lib/confirm.svelte';
   import OverflowMenu from './OverflowMenu.svelte';
   import MuscleFigure from './MuscleFigure.svelte';
   import LiveDot from './LiveDot.svelte';
@@ -29,7 +30,7 @@
     return () => clearInterval(t);
   });
 
-  const done = $derived(snap ? Object.values(snap.rows).filter((r) => r.completed).length : 0);
+  const done = $derived(snap ? setsDone(snap) : 0);
   const total = $derived(snap ? snap.exercises.reduce((n, e) => n + e.targetSets, 0) : 0);
   // The first exercise with sets left: the card offers to continue straight into it.
   const next = $derived.by(() => {
@@ -38,7 +39,10 @@
     return snap.exercises.find((e) => Object.entries(rows).filter(([k, r]) => k.startsWith(`${e.exerciseId}:`) && r.completed).length < e.targetSets) ?? null;
   });
   // Logged for another day, or left open for hours: nobody is training now, so no beating dot and no clock.
-  const left = $derived(snap && (snap.day ?? (now - snap.startedAt > MAX_MEANINGFUL_DURATION_S * 1000 ? localDay(new Date(snap.startedAt)) : null)));
+  const left = $derived(snap && leftOn(snap, now));
+  // Forgotten on an earlier day: closing it comes first, since it stands where today's routine goes.
+  const forgotten = $derived(!!snap && !snap.day && !!left && left !== localDay());
+  const dropping = $derived(snap && { title: t('workout.cancelTitle', { name: dayLabel(snap.dayName) }), message: t('workout.cancelLoses'), confirmLabel: t('common.discardWorkout') });
   const elapsed = $derived.by(() => {
     if (!snap) return '';
     const s = Math.max(0, Math.floor((now - snap.startedAt) / 1000));
@@ -63,8 +67,7 @@
     <a class="live" href={`/workout/${snap.workoutId}`} aria-label={t('workout.continueNamed', { name: dayLabel(snap.dayName) })}>
       <div class="top">
         {#if !left}<LiveDot />{/if}
-        <span class="label">{t(left ? 'workout.unfinished' : 'workout.inProgress')}</span>
-        <span class="label" aria-hidden="true">·</span>
+        <span class="label">{t(left ? 'workout.unfinished' : 'workout.inProgress')}<span aria-hidden="true">{' ·'}</span></span>
         {#if left}
           <span class="time">{relativeDay(left, localDay())}</span>
         {:else}
@@ -77,12 +80,18 @@
       <span class="muted meta">{t('workout.setsOf', { done, total })}{#if next}{' · '}{t('workout.nextIs', { name: exerciseName(next.exerciseName) })}{/if}</span>
       <span class="bar"><ProgressBar value={total ? (done / total) * 100 : 0} /></span>
     </a>
+    {#if forgotten && done}
+      <a class="go" href={`/workout/${snap.workoutId}?finish`}>{t('workout.finish')}</a>
+    {:else if forgotten}
+      <button type="button" class="go drop" disabled={busy} onclick={async () => { if (dropping && (await askConfirm(dropping))) await cancel(); }}>{t('common.discardWorkout')}</button>
+    {:else}
     <a class="go" href={next ? `/workout/${snap.workoutId}/${next.exerciseId}` : `/workout/${snap.workoutId}`}>
       {next ? t('workout.continueExercise', { name: exerciseName(next.exerciseName) }) : t('workout.continueNamed', { name: dayLabel(snap.dayName) })}
     </a>
+    {/if}
     <div class="more"><OverflowMenu
       context={{ title: dayLabel(snap.dayName), done, total, detail: [t('workout.setsOf', { done, total }), snap.day ? null : t('workout.minutes', { n: Math.max(0, Math.floor((now - snap.startedAt) / 60000)) })].filter(Boolean).join(' · ') }}
-      items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: { title: t('workout.cancelTitle', { name: dayLabel(snap.dayName) }), message: t('workout.cancelLoses'), confirmLabel: t('common.discardWorkout') }, onselect: cancel }]}
+      items={[{ label: t('workout.cancel'), icon: 'trash', danger: true, disabled: busy, confirm: dropping!, onselect: cancel }]}
     /></div>
   </div>
 {/if}
@@ -132,6 +141,14 @@
     transform: scale(0.98);
     background: var(--accent-hi);
   }
+  /* Throwing it away is not the action to invite to. */
+  .drop,
+  .drop:active {
+    width: 100%;
+    border: 0;
+    background: var(--surface-hi);
+    color: var(--text);
+  }
   .wrap {
     position: relative;
     margin: 0.5rem 0 1rem;
@@ -148,14 +165,16 @@
   }
   .top {
     display: flex;
+    /* With no room for both, the day goes under the state whole. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
-    padding-right: 2.5rem;
+    gap: 0 0.4rem;
     font-size: var(--t-sm);
   }
   /* Design: "● EN CURSO · 24:13" as one orange label line. */
   .label,
   .time {
+    white-space: nowrap;
     color: var(--accent-hi);
     font-size: var(--t-xs);
     font-weight: 600;

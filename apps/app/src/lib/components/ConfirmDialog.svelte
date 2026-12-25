@@ -41,7 +41,7 @@
     <p id="{id}-msg">{message}</p>
     <div class="actions">
       <button type="button" bind:this={cancelButton} class="ghost" onclick={() => onanswer(false)}>{cancelLabel}</button>
-      <button type="button" class:danger onclick={() => onanswer(true)}>{confirmLabel}</button>
+      <button type="button" class:danger class:go={!danger} onclick={() => onanswer(true)}>{confirmLabel}</button>
     </div>
   </div>
 </dialog>
@@ -97,6 +97,10 @@
   .danger {
     background: var(--danger);
     color: var(--on-danger);
+  }
+  .go {
+    background: var(--accent);
+    color: var(--accent-ink);
   }
   @media (prefers-reduced-motion: no-preference) {
     dialog[open] .panel {

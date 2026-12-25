@@ -284,6 +284,14 @@
     if (view.isCompleted && takeJustFinished(id)) celebrate = true;
   });
 
+  // Home sends a workout forgotten on an earlier day straight to its last step.
+  let asked = page.url.searchParams.has('finish');
+  $effect(() => {
+    if (!asked || !view.snap) return;
+    asked = false;
+    finishing = !view.isCompleted && view.anyCompleted;
+  });
+
   // Asked inside the ⋯ sheet itself (OverflowMenu `confirm`), so no second dialog opens on top.
   async function cancel() {
     await view.cancel();

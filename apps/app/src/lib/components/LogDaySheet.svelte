@@ -3,7 +3,7 @@
   import LoadError from '#lib/components/LoadError.svelte';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
-  import { askConfirm } from '#lib/confirm.svelte';
+  import { askReplace } from '#lib/replace-workout';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { programDetailDtoSchema, programListResponseSchema, type ProgramDetailDto } from '@gym-up/contracts';
@@ -46,7 +46,7 @@
     error = null;
     try {
       // Today is a normal live workout (with its timer); any other day is logged for that date.
-      const out = await startRoutine(routineId, async (current) => await askConfirm(t('routine.replaceConfirm', { current, name })), day === localDay() ? undefined : day);
+      const out = await startRoutine(routineId, askReplace(name), day === localDay() ? undefined : day);
       if (out.kind === 'started') {
         onclose();
         await goto(`/workout/${out.workoutId}`);

@@ -446,9 +446,14 @@
         <span class="rl-bar" aria-hidden="true"><i style:width={`${(remoteDone / remoteTotal) * 100}%`}></i></span>
       {/if}
     </a>
+    {@const day = dayOf(serverLive.workoutDate)}
+    {#if remoteDone && day !== localDay()}
+    <a class="rl-go" href={`/workout/${serverLive.id}?finish`}>{t('workout.finish')}</a>
+    {:else}
     <a class="rl-go" href={remoteNext ? `/workout/${serverLive.id}/${remoteNext.exerciseId}` : `/workout/${serverLive.id}`}>
       {remoteNext ? t('workout.continueExercise', { name: exerciseName(remoteNext.exerciseName) }) : t('workout.continueNamed', { name: dayLabel(serverLive.routineDayName) })}
     </a>
+    {/if}
   {/if}
 
   {#if !live && !serverLive}

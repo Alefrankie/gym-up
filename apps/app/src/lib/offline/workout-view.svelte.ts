@@ -5,6 +5,7 @@ import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema,
 import { z } from 'zod';
 import { api, ApiRequestError } from '#lib/api/client';
 import { cachedGet } from './cache';
+import { closeWorkout, sessionDuration } from './close-workout';
 import { REST_SECONDS, restTimer, WARMUP_REST_SECONDS } from './rest.svelte';
 import { setClock } from './set-clock.svelte';
 import { coachSay } from '#lib/coach/coach.svelte';
@@ -1160,29 +1161,8 @@ export class WorkoutView {
     return (this.snap?.exercises ?? []).reduce((n, e) => n + this.progress(e).total - this.progress(e).done, 0);
   }
 
-  /**
-   * How long the session took, by the clock, and what we would suggest instead when the clock can't be
-   * trusted: a past day (no clock at all), or a timer left running long after the last set.
-   */
-  get duration(): { clockSeconds: number | null; suggestedSeconds: number; doubtful: boolean } {
-    const snap = this.snap;
-    if (!snap) return { clockSeconds: null, suggestedSeconds: 0, doubtful: false };
-    const rows = Object.values(snap.rows).filter((r) => r.completed);
-    // The work of each set done (its own time when it has one) plus its rest, and five minutes to get going.
-    const work = snap.exercises.reduce(
-      (n, e) => n + this.doneSets(e).reduce((m, s) => m + (s.seconds ?? 45) + (e.restSeconds ?? REST_SECONDS), 0),
-      300,
-    );
-    const estimate = Math.max(10, Math.min(360, Math.round(work / 300) * 5)) * 60;
-    const before = snap.endedAt ? Math.round((snap.endedAt - snap.startedAt) / 1000) : 0;
-    if (snap.editing && before > 0) return { clockSeconds: null, suggestedSeconds: before, doubtful: false };
-    if (snap.day) return { clockSeconds: null, suggestedSeconds: estimate, doubtful: true };
-    const clock = Math.max(60, Math.round((Date.now() - snap.startedAt) / 1000));
-    const lastDone = Math.max(0, ...rows.map((r) => r.doneAt ?? 0));
-    // Done the last set and walked away: the session ended a few minutes after it, not now.
-    const byLastSet = lastDone > snap.startedAt ? Math.round((lastDone - snap.startedAt) / 1000) + 300 : estimate;
-    const doubtful = clock > 3 * 3600 || (lastDone > 0 && Date.now() - lastDone > 30 * 60 * 1000);
-    return { clockSeconds: clock, suggestedSeconds: doubtful ? Math.min(byLastSet, clock) : clock, doubtful };
+  get duration() {
+    return this.snap ? sessionDuration(this.snap) : { clockSeconds: null, suggestedSeconds: 0, doubtful: false };
   }
 
   async finish(durationSeconds?: number): Promise<boolean> {
@@ -1195,18 +1175,7 @@ export class WorkoutView {
     this.finishing = true;
     this.error = null;
     if (!snap.editing) justFinished = this.#id;
-    snap.status = 'completed';
-    snap.editing = false;
-    if (durationSeconds) {
-      // Longer than the clock: the session began before the app was opened. It ends now, never in the future.
-      snap.endedAt = Math.min(snap.startedAt + durationSeconds * 1000, Date.now());
-      snap.startedAt = snap.endedAt - durationSeconds * 1000;
-    } else snap.endedAt ??= Date.now();
-    await saveSnapshot(snap);
-    await sync.enqueue({ type: 'finish-workout', workoutId: this.#id, durationSeconds });
-    await setActiveWorkoutId(null);
-    restTimer.skip();
-    setClock.cancel();
+    await closeWorkout(snap, durationSeconds);
     coachSay('finish');
     this.finishing = false;
     // The summary is the reward: time, volume, records and sharing.

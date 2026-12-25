@@ -3,10 +3,11 @@ import { dayLabel } from '#lib/plan-names';
 import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHistoryResponse } from '@gym-up/contracts';
 import { api } from '../api/client';
 import { invalidateCache, updateCached } from './cache';
+import { closeWorkout, leftOn, sessionDuration, setsDone } from './close-workout';
 import { restTimer } from './rest.svelte';
 import { setClock } from './set-clock.svelte';
 import { sync } from './sync.svelte';
-import { deleteSnapshot, getActiveWorkoutId, loadSnapshot, saveSnapshot, setActiveWorkoutId } from './workout-session';
+import { deleteSnapshot, getActiveWorkoutId, loadSnapshot, saveSnapshot, setActiveWorkoutId, type WorkoutSnapshot } from './workout-session';
 
 type WorkoutDay = Extract<TodayWorkoutResponse, { kind: 'workout_day' }>;
 
@@ -73,28 +74,37 @@ export async function cancelWorkoutById(id: string): Promise<void> {
 export type StartOutcome = { kind: 'started'; workoutId: string } | { kind: 'declined' } | { kind: 'missing' };
 
 /**
- * Starts any routine of a program, on any day. If another workout is in progress the caller decides whether to
- * cancel it (`confirmReplace`); if this very routine is already in progress it is simply continued.
+ * Starts any routine of a program, on any day. If another workout is in progress the caller decides whether this one
+ * takes its place (`confirmReplace`): with sets done it is finished and saved, empty it is dropped. If this very
+ * routine is already in progress it is simply continued.
  */
 /** `day` (YYYY-MM-DD) logs the routine as done on an earlier day instead of today. */
 export async function startRoutine(
   routineDayId: string,
-  confirmReplace: (inProgressName: string) => boolean | Promise<boolean>,
+  confirmReplace: (inProgressName: string, setsDone: number) => boolean | Promise<boolean>,
   day?: string,
 ): Promise<StartOutcome> {
   const active = await getActiveWorkoutId();
+  let leaving: WorkoutSnapshot | null = null;
   if (active) {
     const snap = await loadSnapshot(active);
     if (snap && snap.status === 'in_progress') {
-      if (snap.routineDayId === routineDayId && snap.day === day) {
+      // Left open on an earlier day, the same routine today is another workout.
+      const same = snap.routineDayId === routineDayId && snap.day === day && (!!day || (leftOn(snap) ?? localDay()) === localDay());
+      if (same) {
         return { kind: 'started', workoutId: active };
       }
-      if (!(await confirmReplace(dayLabel(snap.dayName)))) return { kind: 'declined' };
-      await cancelWorkoutById(active);
+      if (!(await confirmReplace(dayLabel(snap.dayName), setsDone(snap)))) return { kind: 'declined' };
+      leaving = snap;
     }
   }
   const routine = await api(`/workouts/routine/${routineDayId}`, { schema: todayWorkoutResponseSchema });
   if (routine.kind !== 'workout_day') return { kind: 'missing' };
+  // Only once the new one can start: with no signal, the one under way stays as it was.
+  if (leaving && setsDone(leaving)) {
+    const d = sessionDuration(leaving);
+    await closeWorkout(leaving, d.doubtful ? d.suggestedSeconds : undefined);
+  } else if (leaving) await cancelWorkoutById(leaving.workoutId);
   const workoutId = await beginWorkout(routine, day);
   await invalidateCache(['/workouts/today']);
   return { kind: 'started', workoutId };
