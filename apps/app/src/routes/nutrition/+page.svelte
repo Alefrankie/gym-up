@@ -14,6 +14,7 @@
     analyzeMealResponseSchema,
     calorieGoalSchema,
     dailySummarySchema,
+    MEAL_LIMITS,
     nutritionEntrySchema,
     nutritionHistoryResponseSchema,
     type DailySummaryDto,
@@ -31,8 +32,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import RecipeBrowser from '#lib/components/RecipeBrowser.svelte';
 
-  /** The numbers are null while their field is empty. */
-  interface Draft extends Record<'totalCalories' | 'totalProtein' | 'totalCarbs' | 'totalFat', number | null> {
+  interface Draft {
     id: string;
     foodItems: MealAnalysisDto['foodItems'];
     /** What it was, for a meal written by hand; undefined when a photo already named its foods. */
@@ -48,6 +48,8 @@
   /** Something on the screen is missing because it could not be loaded. */
   const incomplete = $derived(!summary || !entriesReady);
   let draft = $state<Draft | null>(null);
+  /** The draft's numbers as typed: a number field would read "1.200" as 1.2. */
+  let figures = $state({ calories: '', protein: '', carbs: '', fat: '' });
   let goalInput = $state('');
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
@@ -62,7 +64,7 @@
   }
 
   // A photo already analysed, or a meal with something written in it.
-  guardUnsaved(() => !!draft && (draft.name === undefined || !!draft.name.trim() || draft.totalCalories !== null));
+  guardUnsaved(() => !!draft && (draft.name === undefined || !!draft.name.trim() || !!figures.calories.trim()));
 
   function describe(e: unknown, fallback: string): string {
     if (e instanceof NetworkError) return t('nutrition.needsConnection');
@@ -105,7 +107,9 @@
         schema: analyzeMealResponseSchema,
         timeoutMs: 45_000,
       });
-      draft = { ...result, id: crypto.randomUUID(), userEdited: false, image };
+      const shown = (n: number) => String(Math.round(n));
+      figures = { calories: shown(result.totalCalories), protein: shown(result.totalProtein), carbs: shown(result.totalCarbs), fat: shown(result.totalFat) };
+      draft = { foodItems: result.foodItems, id: crypto.randomUUID(), userEdited: false, image };
     } catch (e) {
       const status = e instanceof ApiRequestError ? e.status : 0;
       if (status === 503) error = t('nutrition.aiDisabled');
@@ -118,26 +122,49 @@
 
   function manual() {
     error = null;
-    draft = { id: crypto.randomUUID(), name: '', totalCalories: null, totalProtein: null, totalCarbs: null, totalFat: null, foodItems: [], userEdited: true };
+    draft = { id: crypto.randomUUID(), name: '', foodItems: [], userEdited: true };
+    figures = { calories: '', protein: '', carbs: '', fat: '' };
   }
 
-  const touched = () => {
+  const touched = (event: Event) => {
+    (event.currentTarget as HTMLInputElement).setCustomValidity('');
     if (draft) draft.userEdited = true;
   };
+
+  /** The figures as numbers, or null after pointing at the first one that is not a possible amount. */
+  function readFigures(form: HTMLFormElement) {
+    const read = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    for (const key of ['calories', 'protein', 'carbs', 'fat'] as const) {
+      const text = key === 'calories' ? withoutThousands(figures[key]) : figures[key].trim();
+      const max = key === 'calories' ? MEAL_LIMITS.calories : MEAL_LIMITS.grams;
+      // Only the calories are needed; an empty macro is none.
+      const value = text ? Number(text.replace(',', '.')) : key === 'calories' ? NaN : 0;
+      if (!(value >= 0 && value <= max)) {
+        const box = form.elements.namedItem(key) as HTMLInputElement;
+        box.setCustomValidity(t('nutrition.figureInvalid', { max }));
+        box.reportValidity();
+        return null;
+      }
+      read[key] = value;
+    }
+    return read;
+  }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (!draft || busy) return;
+    const read = readFigures(event.currentTarget as HTMLFormElement);
+    if (!read) return;
     busy = true;
     error = null;
     try {
       const { image, name, ...rest } = draft;
-      const meal = { ...rest, totalCalories: rest.totalCalories ?? 0, totalProtein: rest.totalProtein ?? 0, totalCarbs: rest.totalCarbs ?? 0, totalFat: rest.totalFat ?? 0 };
+      const meal = { ...rest, totalCalories: read.calories, totalProtein: read.protein, totalCarbs: read.carbs, totalFat: read.fat };
       const body = {
         ...meal,
         foodItems: meal.foodItems.length
           ? meal.foodItems
-          : [{ name: name?.trim() || t('nutrition.meal'), calories: meal.totalCalories, protein: meal.totalProtein, carbs: meal.totalCarbs, fat: meal.totalFat }],
+          : [{ name: name?.trim() || t('nutrition.meal'), ...read }],
         ...(image ? { imageBase64: await blobToBase64(image), mimeType: 'image/jpeg' } : {}),
       };
       await api('/nutrition/entries', { body, schema: nutritionEntrySchema, timeoutMs: 45_000 });
@@ -226,7 +253,7 @@
 
   <!-- Logging the meal comes first; the day's totals and the goal follow. -->
   {#if draft}
-    <form class="card meal" onsubmit={save}>
+    <form class="card meal" novalidate onsubmit={save}>
       <SectionHeader title={t(draft.name === undefined ? 'nutrition.review' : 'nutrition.addMeal')} />
       {#if draft.name !== undefined}
         <label>{t('nutrition.what')}<input maxlength="120" placeholder={t('nutrition.whatPlaceholder')} bind:value={draft.name} /></label>
@@ -235,10 +262,10 @@
         <p class="muted">{item.name} · {Math.round(item.calories)} kcal</p>
       {/each}
       <div class="fields">
-        <label>{t('nutrition.calories')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" required bind:value={draft.totalCalories} oninput={touched} /></label>
-        <label>{t('nutrition.protein')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={draft.totalProtein} oninput={touched} /></label>
-        <label>{t('nutrition.carbs')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={draft.totalCarbs} oninput={touched} /></label>
-        <label>{t('nutrition.fat')}<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" bind:value={draft.totalFat} oninput={touched} /></label>
+        <label>{t('nutrition.calories')}<input required name="calories" inputmode="decimal" autocomplete="off" placeholder="0" bind:value={figures.calories} oninput={touched} /></label>
+        <label>{t('nutrition.protein')}<input name="protein" inputmode="decimal" autocomplete="off" placeholder="0" bind:value={figures.protein} oninput={touched} /></label>
+        <label>{t('nutrition.carbs')}<input name="carbs" inputmode="decimal" autocomplete="off" placeholder="0" bind:value={figures.carbs} oninput={touched} /></label>
+        <label>{t('nutrition.fat')}<input name="fat" inputmode="decimal" autocomplete="off" placeholder="0" bind:value={figures.fat} oninput={touched} /></label>
       </div>
       <div class="row">
         <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>

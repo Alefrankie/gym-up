@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { idSchema, isoDateSchema } from './common';
 import { photoContentTypeSchema } from './photos';
 import { communityAuthorSchema, likeStateSchema } from './community';
-import { nutritionEntrySchema } from './nutrition';
+import { MEAL_LIMITS, nutritionEntrySchema } from './nutrition';
 
 /**
  * Recipes (DR-0029). A recipe is shared content: every signed-in member can read every recipe, like it and
@@ -78,6 +78,14 @@ export const recipeMacrosSchema = z.object({
 });
 export type RecipeMacrosDto = z.infer<typeof recipeMacrosSchema>;
 
+/** The same, as an author may write it today. Reading stays open for recipes saved before the limit. */
+const recipeMacrosDraftSchema = z.object({
+  calories: z.number().min(0).max(MEAL_LIMITS.calories),
+  protein: z.number().min(0).max(MEAL_LIMITS.grams),
+  carbs: z.number().min(0).max(MEAL_LIMITS.grams),
+  fat: z.number().min(0).max(MEAL_LIMITS.grams),
+});
+
 /** What the author writes. Ids on ingredients, substitutes and photos are client-generated. */
 export const recipeDraftSchema = z.object({
   title: z.string().min(1).max(120),
@@ -91,7 +99,7 @@ export const recipeDraftSchema = z.object({
   steps: z.array(recipeStepDraftSchema).min(1).max(50),
   tags: z.array(recipeTagSchema).max(6).default([]),
   /** Per serving. Null = nobody estimated them. Substituting an ingredient does not recompute this. */
-  macros: recipeMacrosSchema.nullable(),
+  macros: recipeMacrosDraftSchema.nullable(),
 });
 export type RecipeDraft = z.infer<typeof recipeDraftSchema>;
 

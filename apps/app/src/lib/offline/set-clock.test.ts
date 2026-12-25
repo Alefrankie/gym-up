@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const notify = vi.hoisted(() => ({ vibrateRestEnd: vi.fn() }));
 const rest = vi.hoisted(() => ({ restTimer: { skip: vi.fn() } }));
@@ -16,6 +16,8 @@ const open = async () => {
   return (await import('./set-clock.svelte')).setClock;
 };
 
+// The first import compiles the module, which on a busy machine can take longer than a test may.
+beforeAll(async () => void (await open()), 30_000);
 beforeEach(() => {
   store.clear();
   vi.clearAllMocks();

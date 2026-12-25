@@ -6,6 +6,7 @@
   import { onDestroy, onMount } from 'svelte';
   import {
     createRecipeRequestSchema,
+    MEAL_LIMITS,
     recipeDetailSchema,
     recipePhotoSchema,
     type CreateRecipeRequest,
@@ -223,6 +224,10 @@
       const numbers = [withoutThousands(macros.calories), macros.protein, macros.carbs, macros.fat].map(decOrNull);
       if (numbers.some((n) => n === null || n < 0)) {
         error = t('recipes.create.macrosIncomplete');
+        return;
+      }
+      if (numbers.some((n, i) => n! > (i === 0 ? MEAL_LIMITS.calories : MEAL_LIMITS.grams))) {
+        error = t('recipes.create.macrosTooHigh', { kcal: MEAL_LIMITS.calories, grams: MEAL_LIMITS.grams });
         return;
       }
     }

@@ -160,6 +160,7 @@ export const pt: Record<keyof typeof es, string> = {
   'nutrition.meal': 'Refeição',
   'nutrition.saved': 'Refeição guardada.',
   'nutrition.saveError': 'Não foi possível guardar a refeição',
+  'nutrition.figureInvalid': 'Escreve um número entre 0 e {max}.',
   'nutrition.confirmDelete': 'Apagar esta refeição?',
   'nutrition.deleteError': 'Não foi possível apagar',
   'nutrition.goalInvalid': 'O objetivo deve ser um número entre 1 e 10000 kcal.',

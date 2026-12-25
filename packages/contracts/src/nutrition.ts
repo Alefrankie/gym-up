@@ -33,9 +33,18 @@ export type AnalyzeMealRequest = z.infer<typeof analyzeMealRequestSchema>;
 export const analyzeMealResponseSchema = mealAnalysisSchema;
 export type AnalyzeMealResponse = z.infer<typeof analyzeMealResponseSchema>;
 
+/** The most one meal, or one serving of a recipe, can hold. Anything over it is a typing slip, not food. */
+export const MEAL_LIMITS = { calories: 10_000, grams: 1_000 } as const;
+
 /** Saves a meal, optionally with its photo. Idempotent by the client-generated `id` (ADR-025). */
 export const logMealRequestSchema = mealAnalysisSchema.extend({
   id: idSchema,
+  // Limited here and not in the shared shape: meals saved before the limit must still be readable.
+  totalCalories: z.number().min(0).max(MEAL_LIMITS.calories),
+  totalProtein: z.number().min(0).max(MEAL_LIMITS.grams),
+  totalCarbs: z.number().min(0).max(MEAL_LIMITS.grams),
+  totalFat: z.number().min(0).max(MEAL_LIMITS.grams),
+  foodItems: z.array(foodItemSchema).max(100),
   imageBase64: z.string().min(1).optional(),
   mimeType: mealMimeTypeSchema.optional(),
   /** True when the user changed the AI estimate before saving. */

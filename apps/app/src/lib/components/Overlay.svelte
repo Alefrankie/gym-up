@@ -117,11 +117,11 @@
   }
   h1 {
     margin: 0;
-    font-size: var(--t-lg);
+    /* With very large text on a narrow phone the title stops growing instead of being cut. */
+    font-size: min(var(--t-lg), 9vw);
     text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .round {
     display: grid;
