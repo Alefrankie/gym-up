@@ -9,7 +9,7 @@
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { invalidateCache } from '#lib/offline/cache';
   import { session } from '#lib/session';
-  import { longDate, relativeDay } from '#lib/dates';
+  import { dayTitle, longDate } from '#lib/dates';
   import { CREATINE_REMINDER_KEY, REMINDER_SIGNATURE_KEY, creatineReminderError, loadSupplements, localDay, persistMark, supplementLabel, withMark } from '#lib/supplements';
   import { cancelCreatineReminder, scheduleCreatineReminder } from '#lib/notify';
   import DayStrip from '#lib/components/DayStrip.svelte';
@@ -175,8 +175,8 @@
     <SupplementCalendar items={list.items} today={list.day} selected={picked} onpick={(d) => (picked = picked === d ? null : d)} />
     {#if picked}
       {@const day = picked}
-      <section class="pick" aria-label={relativeDay(day, list.day)}>
-        <strong class="when">{relativeDay(day, list.day)}</strong>
+      <section class="pick" aria-label={dayTitle(day, list.day)}>
+        <strong class="when">{dayTitle(day, list.day)}</strong>
         {#each list.items as s (s.id)}
           {@const on = s.days.includes(day)}
           <button type="button" class="pick-row" aria-pressed={on} onclick={() => toggle(s.id, !on, day)}>
@@ -404,9 +404,6 @@
     padding: 0.75rem 1rem;
     border-radius: var(--radius-md);
     background: var(--surface);
-  }
-  .pick .when {
-    text-transform: capitalize;
   }
   .pick-row {
     display: flex;

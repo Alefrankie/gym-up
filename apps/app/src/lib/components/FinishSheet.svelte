@@ -51,7 +51,7 @@
   }
 </script>
 
-<Sheet title={t('workout.finish')} {onclose}>
+<Sheet title={view.snap?.editing ? t('finish.save') : t('workout.finish')} {onclose}>
   {#if view.pendingSets > 0}
     <p class="warn" role="alert">
       <Icon name="alert" size={18} />

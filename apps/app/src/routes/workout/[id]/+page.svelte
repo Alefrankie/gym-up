@@ -330,7 +330,9 @@
   <div class="status">
     {#if view.isCompleted}
       <span class="done-label"><Icon name="check" size={14} /> {t('workout.completed')}</span>
-    {:else}
+    {:else if view.snap?.editing}
+      <span class="live"><Icon name="edit" size={14} />{t('workout.editing')}</span>
+    {:else if !view.snap?.day}
       <span class="live"><LiveDot />{t('workout.inProgress')}</span>
     {/if}
     {#if view.snap?.day}<span class="time"><Icon name="history" size={14} />{relativeDay(view.snap.day, localDay())}</span>{/if}
@@ -400,7 +402,7 @@
 {/if}
 {/if}
 
-<SectionHeader title={view.isCompleted ? t('workout.exercises') : t('workout.pending', { n: listed.length })}>
+<SectionHeader title={view.isCompleted || !listed.length ? t('workout.exercises') : t('workout.pending', { n: listed.length })}>
   {#snippet action()}
     {#if !view.isCompleted}
       <button type="button" class="text-action" onclick={() => (picker = {})}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>

@@ -18,6 +18,9 @@ export function relativeDay(ymd: string, today: string): string {
   return fromDay(ymd).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).replaceAll('.', '');
 }
 
+/** The same where it stands alone, as a title or a button: "Ayer", "Lun 27 oct". Only the first letter: months stay in lower case. */
+export const dayTitle = (ymd: string, today: string): string => relativeDay(ymd, today).replace(/^./, (c) => c.toUpperCase());
+
 /** The day a date from the server falls on: some come as a day ("2026-12-17"), others as a moment. */
 export const dayOf = (date: string): string => (date.length === 10 ? date : localDay(new Date(date)));
 

@@ -26,7 +26,7 @@
   import { sync } from '#lib/offline/sync.svelte';
   import { blobToBase64, compressImage } from '#lib/image';
   import { withoutThousands } from '#lib/number-format';
-  import { localDay, relativeDay } from '#lib/dates';
+  import { dayTitle as titleOf, localDay } from '#lib/dates';
   import { facts } from '#lib/facts';
   import Facts from '#lib/components/Facts.svelte';
   import { eatenAt, fieldTime, mealDays, oldestMeal, withChanges } from '#lib/meal-days';
@@ -318,7 +318,7 @@
   const time = (iso: string) => new Date(iso).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
   const days = $derived(mealDays(entries));
   const today = localDay();
-  const dayTitle = (day: string) => relativeDay(day, today).replace(/^./, (c) => c.toUpperCase());
+  const dayTitle = (day: string) => titleOf(day, today);
   let photo = $state<{ url: string; name: string } | null>(null);
   /**
    * Eaten today. Summed here so a meal still waiting to be sent counts; the server's sum is only for the moment

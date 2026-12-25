@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
-  import { localDay, relativeDay } from '#lib/dates';
+  import { dayTitle, localDay } from '#lib/dates';
   import Sheet from './Sheet.svelte';
 
   /**
@@ -23,7 +23,7 @@
   <p class="muted hint">{t('routine.logPastHint')}</p>
   <div class="days">
     {#each recent as d (d)}
-      <button type="button" class="day" onclick={() => onpick(d)}>{relativeDay(d, today)}</button>
+      <button type="button" class="day" onclick={() => onpick(d)}>{dayTitle(d, today)}</button>
     {/each}
   </div>
   <label class="other">
@@ -47,7 +47,6 @@
   }
   .day {
     min-height: 48px;
-    text-transform: capitalize;
   }
   .other {
     margin-top: 1.25rem;

@@ -315,7 +315,7 @@
   {#if isLast}
     <ActionBar
       layer={6}
-      label={view.finishing ? t('workout.finishingAlt') : t('workout.finishAlt')}
+      label={view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}
       disabled={view.finishing || !view.anyCompleted || view.isCompleted}
       onclick={() => (finishing = true)}
     >
