@@ -82,8 +82,10 @@
   const yearKey = today.slice(0, 4);
 
   const done = $derived(new Set(calendar.filter((d) => d.hasWorkout).map((d) => d.date)));
-  const thisMonth = $derived([...done].filter((d) => d.startsWith(monthKey)).length);
-  const thisYear = $derived([...done].filter((d) => d.startsWith(yearKey)).length);
+  /** Workouts, not days: two on one day are two, as in the history. The week counts days, like its goal. */
+  const workoutsIn = (prefix: string) => calendar.reduce((n, d) => (d.hasWorkout && d.date.startsWith(prefix) ? n + (d.workouts ?? 1) : n), 0);
+  const thisMonth = $derived(workoutsIn(monthKey));
+  const thisYear = $derived(workoutsIn(yearKey));
 
   const weeks = yearGrid(today);
   const thisWeek = $derived(weeks.at(-1)!.filter((d) => done.has(d.date)).length);

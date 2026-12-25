@@ -60,6 +60,8 @@ export const calendarDaySchema = z.object({
   date: z.string(),
   hasWorkout: z.boolean(),
   workoutId: z.string().optional(),
+  /** How many workouts were finished that day, sent only when there were several. */
+  workouts: z.number().int().optional(),
 });
 export type CalendarDayDto = z.infer<typeof calendarDaySchema>;
 

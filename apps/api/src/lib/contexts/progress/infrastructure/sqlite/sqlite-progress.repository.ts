@@ -88,18 +88,19 @@ export class SqliteProgressRepository implements ProgressRepository {
       )
       .orderBy(asc(workouts.workoutDate));
 
-    // Date → workout id; the latest one of a day wins.
-    const workoutDates = new Map(
-      dateRows.map((r) => [dayKey(r.workoutDate, timeZone), r.id] as const),
-    );
+    // Date → workout id (the latest one of a day wins) and how many there were.
+    const workoutDates = new Map<string, { id: string; count: number }>();
+    for (const r of dateRows) {
+      const day = dayKey(r.workoutDate, timeZone);
+      workoutDates.set(day, { id: r.id, count: (workoutDates.get(day)?.count ?? 0) + 1 });
+    }
 
     // The last N calendar days, oldest first, ending with the person's today.
     const today = dayKey(new Date(), timeZone);
-    return Array.from({ length: days }, (_, i) => addDays(today, i - days + 1)).map((date) => ({
-      date,
-      hasWorkout: workoutDates.has(date),
-      workoutId: workoutDates.get(date),
-    }));
+    return Array.from({ length: days }, (_, i) => addDays(today, i - days + 1)).map((date) => {
+      const done = workoutDates.get(date);
+      return { date, hasWorkout: !!done, workoutId: done?.id, ...(done && done.count > 1 ? { workouts: done.count } : {}) };
+    });
   }
 
   async getStreak(userId: string, timeZone?: string): Promise<Streak> {

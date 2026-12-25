@@ -51,6 +51,8 @@ export interface CalendarDay {
   hasWorkout: boolean;
   /** The day's latest completed workout, so the calendar can open it. */
   workoutId?: string;
+  /** How many workouts were finished that day, only when there were several. */
+  workouts?: number;
 }
 
 // ---------- Use case inputs ----------

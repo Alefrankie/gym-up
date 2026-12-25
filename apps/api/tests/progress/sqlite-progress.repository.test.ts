@@ -249,6 +249,16 @@ describe('SqliteProgressRepository — getCalendarData', () => {
     expect(today?.hasWorkout).toBe(true);
   });
 
+  it('says how many workouts a day had, only when there were several, and opens the latest', async () => {
+    const noon = todayNoonUtc();
+    await seedCompletedWorkout(userId, new Date(noon.getTime() - 3_600_000));
+    const latest = await seedCompletedWorkout(userId, noon);
+    await seedCompletedWorkout(userId, new Date(noon.getTime() - 86_400_000));
+    const [yesterday, today] = await repo.getCalendarData(userId, 2);
+    expect(today).toEqual({ date: toDateKeyUtc(noon), hasWorkout: true, workoutId: latest, workouts: 2 });
+    expect(yesterday).not.toHaveProperty('workouts');
+  });
+
   it('marks hasWorkout=false for days without workouts', async () => {
     const days = await repo.getCalendarData(userId, 7);
     const anyFalse = days.some((d) => d.hasWorkout === false);
