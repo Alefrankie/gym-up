@@ -26,9 +26,24 @@ beforeEach(() => {
 });
 
 it('offers the next weight, and taking it goes back to the planned reps', async () => {
-  expect(view.stepUp(ex())).toEqual({ from: 50, to: 52.5 });
+  expect(view.stepUp(ex())).toEqual({ from: 50, to: 52.5, mastered: true });
   await view.takeStepUp(ex());
   expect([2, 3].map((n) => [row(n).weight, row(n).reps])).toEqual([[52.5, 10], [52.5, 8]]);
+  expect(view.stepUp(ex())).toBeNull();
+});
+
+it('a routine that states less than was lifted last time is offered that weight, and more when it was mastered', async () => {
+  ex().sets = [{ type: 'warmup', reps: 10 }, { type: 'normal', reps: 10, weight: 40 }, { type: 'normal', reps: 8, weight: 40 }];
+  row(2).weight = row(3).weight = 40;
+  expect(view.stepUp(ex())).toEqual({ from: 50, to: 52.5, mastered: true });
+  ex().last!.sets = [{ weight: 50, reps: 9 }, { weight: 50, reps: 7 }];
+  expect(view.stepUp(ex())).toEqual({ from: 50, to: 50, mastered: false });
+  // Typed lower today on purpose: nothing to say.
+  row(2).weight = row(3).weight = 35;
+  expect(view.stepUp(ex())).toBeNull();
+  row(2).weight = row(3).weight = 40;
+  await view.takeStepUp(ex());
+  expect([2, 3].map((n) => [row(n).weight, row(n).reps])).toEqual([[50, 12], [50, 8]]);
   expect(view.stepUp(ex())).toBeNull();
 });
 

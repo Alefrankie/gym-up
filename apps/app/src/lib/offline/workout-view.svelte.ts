@@ -18,7 +18,7 @@ import { isTimed, plannedSeconds } from '#lib/timed';
 import { bodyToDisplay, maxWeight, toDisplay, weightText, type WeightUnit } from '#lib/weight';
 import { barFor } from '#lib/plates';
 import { warmupSet } from '#lib/warmup';
-import { masteredWeight, nextWeight } from '#lib/progression';
+import { mainWeight, masteredWeight, nextWeight } from '#lib/progression';
 
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 
@@ -735,28 +735,39 @@ export class WorkoutView {
 
   /**
    * The weight this exercise is due to go up to (DR-0021), in the person's unit: every set reached its reps last time.
+   * A routine that still states less than was lifted last time is offered that weight, mastered or not.
    * Null once a working set is done, when the boxes hold another weight, or when the last time is too long ago to push.
    */
-  stepUp(ex: RoutineExerciseDto): { from: number; to: number } | null {
+  stepUp(ex: RoutineExerciseDto): { from: number; to: number; mastered: boolean } | null {
     if (!this.live || !ex.last?.sets || this.isTimed(ex) || this.isBodyweight(ex) || ex.equipment === 'band' || daysSince(ex.last.date) > STEP_UP_DAYS) return null;
     const working = this.setNumbers(ex).map((n) => ({ n, r: this.row(ex.exerciseId, n) })).filter((s) => s.r && s.r.type !== 'warmup');
     if (working.some((s) => s.r!.completed)) return null;
     const sets = ex.last.sets.map((s) => ({ weight: toDisplay(s.weight, this.unit), reps: s.reps }));
-    const from = masteredWeight(sets, working.map((s) => this.#targetReps(ex, s.n)));
-    if (from === null || !working.some((s) => s.r!.weight === from)) return null;
-    const to = nextWeight(from, this.unit, ex.equipment, ex.muscleGroup);
-    return to <= maxWeight(this.unit) ? { from, to } : null;
+    const from = mainWeight(sets);
+    const mastered = masteredWeight(sets, working.map((s) => this.#targetReps(ex, s.n))) !== null;
+    const behind = this.#behindPlan(ex, working, from);
+    if (!behind && !(mastered && working.some((s) => s.r!.weight === from))) return null;
+    const to = mastered ? nextWeight(from, this.unit, ex.equipment, ex.muscleGroup) : from;
+    return to <= maxWeight(this.unit) ? { from, to, mastered } : null;
   }
 
-  /** Puts the heavier weight on the sets that had the old one, back at the reps the plan asks for. */
+  /** Every working set still holds the one weight the routine states, and it is less than the last session's. */
+  #behindPlan(ex: RoutineExerciseDto, working: { n: number; r: SetRow | undefined }[], last: number): boolean {
+    const stated = working.map((s) => ex.sets?.[s.n - 1]?.weight);
+    const [first] = stated;
+    return first !== undefined && first > 0 && toDisplay(first, this.unit) < last && working.every((s, i) => stated[i] === first && s.r!.weight === toDisplay(first, this.unit));
+  }
+
+  /** Puts the heavier weight on the sets that had the old one; after mastering it, back at the reps the plan asks for. */
   async takeStepUp(ex: RoutineExerciseDto) {
     const step = this.stepUp(ex);
     if (!this.snap || !step) return;
-    for (const n of this.setNumbers(ex)) {
-      const r = this.row(ex.exerciseId, n);
-      if (!r || r.type === 'warmup' || r.weight !== step.from) continue;
+    const rows = this.setNumbers(ex).map((n) => ({ n, r: this.row(ex.exerciseId, n) })).filter((s) => s.r && s.r.type !== 'warmup');
+    const behind = this.#behindPlan(ex, rows, step.from);
+    for (const { n, r } of rows) {
+      if (!r || (!behind && r.weight !== step.from)) continue;
       r.weight = step.to;
-      r.reps = this.#targetReps(ex, n);
+      if (step.mastered) r.reps = this.#targetReps(ex, n);
       r.awaitingHistory = false;
     }
     this.#followWorking(ex);

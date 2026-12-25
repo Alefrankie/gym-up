@@ -36,18 +36,23 @@ export function nextWeight(weight: number, unit: WeightUnit, equipment: string |
   return Math.floor((weight + add) / grid + 1e-6) * grid;
 }
 
+/** The weight a session was about: its most repeated one, the heavier between equals; 0 without sets. */
+export function mainWeight(sets: readonly { weight: number }[]): number {
+  const times = new Map<number, number>();
+  for (const s of sets) times.set(s.weight, (times.get(s.weight) ?? 0) + 1);
+  return [...times].reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[0] > a[0]) ? b : a), [0, 0])[0]!;
+}
+
 /**
- * The weight whose every set reached its reps, or null when it is not time to go up. The weight that counts is the
- * most repeated of the session, the heavier one between equals. A session cut short proves nothing.
+ * The main weight of the last session when its every set reached its reps, or null when it is not time to go up.
+ * A session cut short proves nothing.
  *
  * @param sets    working sets of the last session, in order
  * @param targets reps each of today's working sets asks for, in order
  */
 export function masteredWeight(sets: readonly { weight: number; reps: number }[], targets: readonly number[]): number | null {
   if (!targets.length || sets.length < targets.length) return null;
-  const times = new Map<number, number>();
-  for (const s of sets) times.set(s.weight, (times.get(s.weight) ?? 0) + 1);
-  const [weight] = [...times].reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[0] > a[0]) ? b : a));
+  const weight = mainWeight(sets);
   const reached = sets.every((s, i) => s.weight !== weight || s.reps >= (targets[i] ?? targets.at(-1)!));
   return weight > 0 && reached ? weight : null;
 }

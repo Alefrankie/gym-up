@@ -197,7 +197,7 @@
   </SectionHeader>
   {#if stepUp}
     <div class="stepup">
-      <p>{t('workout.stepUp', { weight: `${weightText(stepUp.from)} ${view.unit}` })}</p>
+      <p>{t(stepUp.mastered ? 'workout.stepUp' : 'workout.stepUpLast', { weight: `${weightText(stepUp.from)} ${view.unit}` })}</p>
       <button type="button" onclick={() => void view.takeStepUp(ex!)}><Icon name="up" size={16} /> {t('workout.stepUpGo', { weight: `${weightText(stepUp.to)} ${view.unit}` })}</button>
     </div>
   {/if}
