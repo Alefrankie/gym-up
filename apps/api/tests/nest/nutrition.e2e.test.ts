@@ -151,6 +151,30 @@ describe('nutrition', () => {
     expect(nutritionHistoryResponseSchema.parse(await (await call(base, 'GET', '/nutrition/entries', { token: b.token })).json())).toEqual([]);
   });
 
+  it('corrects an entry, keeping its photo and its moment unless another is given (owner only)', async () => {
+    const s = await register(base, 'correct@example.com');
+    const other = await register(base, 'correct-other@example.com');
+    const first = nutritionEntrySchema.parse(await (await call(base, 'POST', '/nutrition/entries', { token: s.token, body: meal({ totalCalories: 1, imageBase64: jpegBase64(), mimeType: 'image/jpeg' }) })).json());
+    const { id: _, userEdited: __, ...figures } = meal({ totalCalories: 1200.4 });
+    const path = `/nutrition/entries/${first.id}`;
+
+    const fixed = nutritionEntrySchema.parse(await (await call(base, 'PUT', path, { token: s.token, body: figures })).json());
+    expect(fixed).toMatchObject({ totalCalories: 1200, hasPhoto: true, loggedAt: first.loggedAt, userEdited: true });
+    expect(dailySummarySchema.parse(await (await call(base, 'GET', '/nutrition/summary', { token: s.token })).json()).consumed).toBe(1200);
+
+    const eaten = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const moved = await call(base, 'PUT', path, { token: s.token, body: { ...figures, loggedAt: eaten } });
+    expect(((await moved.json()) as { loggedAt: string }).loggedAt).toBe(eaten);
+    expect(dailySummarySchema.parse(await (await call(base, 'GET', '/nutrition/summary', { token: s.token })).json()).consumed).toBe(0);
+    // A moment nobody could mean leaves the one it had.
+    const ahead = await call(base, 'PUT', path, { token: s.token, body: { ...figures, loggedAt: new Date(Date.now() + 86_400_000).toISOString() } });
+    expect(((await ahead.json()) as { loggedAt: string }).loggedAt).toBe(eaten);
+
+    expect((await call(base, 'PUT', path, { token: other.token, body: figures })).status).toBe(404);
+    expect((await call(base, 'PUT', path, { token: s.token, body: { ...figures, totalCalories: 10_001 } })).status).toBe(400);
+    expect((await call(base, 'PUT', path, { body: figures })).status).toBe(401);
+  });
+
   it('deletes an entry together with its photo', async () => {
     const s = await register(base, 'del@example.com');
     const body = meal({ imageBase64: jpegBase64(), mimeType: 'image/jpeg' });

@@ -27,8 +27,13 @@ const OLDEST_MS = 60 * 86_400_000;
 
 /** The moment a meal is dated. A phone clock ahead of the server, or a date no queue could explain, means now. */
 export function mealMoment(loggedAt: string | undefined, now = new Date()): Date {
+  return possibleMoment(loggedAt, now) ?? now;
+}
+
+/** The moment said, if a meal can be dated then. */
+export function possibleMoment(loggedAt: string | undefined, now = new Date()): Date | undefined {
   const at = loggedAt ? Date.parse(loggedAt) : NaN;
-  return at <= now.getTime() && at >= now.getTime() - OLDEST_MS ? new Date(at) : now;
+  return at <= now.getTime() && at >= now.getTime() - OLDEST_MS ? new Date(at) : undefined;
 }
 
 export const mealKey = (userId: string, id: string, format: PhotoFormat) => `meals/${userId}/${id}.${format}`;

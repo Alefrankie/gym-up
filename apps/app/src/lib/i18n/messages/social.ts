@@ -194,7 +194,9 @@ export const es = {
   'nutrition.empty': 'Aún no has registrado comidas',
   'nutrition.emptyText': 'Haz una foto del plato o añádela a mano, y verás tus calorías y macros del día.',
   'nutrition.macrosShort': 'P {p} · C {c} · G {f}',
-  'nutrition.deleteNamed': 'Borrar {name}',
+  'nutrition.optionsNamed': 'Opciones de {name}',
+  'nutrition.editMeal': 'Editar comida',
+  'nutrition.corrected': 'Comida corregida.',
   'nutrition.openPhoto': 'Ver la foto de {name}',
 
   'photos.needsConnection': 'Las fotos necesitan conexión a internet.',
@@ -702,7 +704,9 @@ export const en: Record<keyof typeof es, string> = {
   'nutrition.empty': 'No meals logged yet',
   'nutrition.emptyText': "Take a photo of your plate or add a meal by hand to see the day's calories and macros.",
   'nutrition.macrosShort': 'P {p} · C {c} · F {f}',
-  'nutrition.deleteNamed': 'Delete {name}',
+  'nutrition.optionsNamed': 'Options for {name}',
+  'nutrition.editMeal': 'Edit meal',
+  'nutrition.corrected': 'Meal updated.',
   'nutrition.openPhoto': 'See the photo of {name}',
 
   'photos.needsConnection': 'Photos need an internet connection.',

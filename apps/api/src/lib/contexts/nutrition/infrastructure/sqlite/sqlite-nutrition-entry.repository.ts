@@ -18,7 +18,7 @@ import {
 import {
   NutritionEntryOwnershipError,
 } from '@/lib/contexts/nutrition/domain/nutrition-entry-repository';
-import type { NutritionEntryCreateDTO } from '@/lib/contexts/nutrition/domain/nutrition.types';
+import type { NutritionEntryCreateDTO, NutritionEntryUpdateDTO } from '@/lib/contexts/nutrition/domain/nutrition.types';
 
 export class SqliteNutritionEntryRepository {
   constructor(private readonly db: Db) {}
@@ -102,6 +102,23 @@ export class SqliteNutritionEntryRepository {
       .returning();
 
     return rows[0]!;
+  }
+
+  async update(id: string, input: NutritionEntryUpdateDTO, currentUserId: string): Promise<NutritionEntry | undefined> {
+    if (!(await this.findById(id, currentUserId))) return undefined;
+    const { foodItems, eatenAt, ...figures } = input;
+    const rows = await this.db
+      .update(nutritionEntries)
+      .set({
+        ...figures,
+        foodItems: JSON.stringify(foodItems),
+        userEdited: true,
+        // The day's sum and the order of the list go by `createdAt`, in whole seconds.
+        ...(eatenAt ? { photoDate: eatenAt, createdAt: new Date(Math.floor(eatenAt.getTime() / 1000) * 1000) } : {}),
+      })
+      .where(and(eq(nutritionEntries.id, id), eq(nutritionEntries.userId, currentUserId)))
+      .returning();
+    return rows[0];
   }
 
   async delete(id: string, currentUserId: string): Promise<void> {

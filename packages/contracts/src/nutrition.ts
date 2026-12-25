@@ -54,6 +54,17 @@ export const logMealRequestSchema = mealAnalysisSchema.extend({
 });
 export type LogMealRequest = z.infer<typeof logMealRequestSchema>;
 
+/** Corrects a saved meal. The photo stays; without `loggedAt` so does the moment it was eaten. */
+export const updateMealRequestSchema = logMealRequestSchema.pick({
+  totalCalories: true,
+  totalProtein: true,
+  totalCarbs: true,
+  totalFat: true,
+  foodItems: true,
+  loggedAt: true,
+});
+export type UpdateMealRequest = z.infer<typeof updateMealRequestSchema>;
+
 export const nutritionEntrySchema = mealAnalysisSchema.extend({
   id: idSchema,
   loggedAt: isoDateSchema,

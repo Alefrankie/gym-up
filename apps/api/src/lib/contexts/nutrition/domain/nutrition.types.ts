@@ -151,6 +151,12 @@ export interface NutritionEntryCreateDTO {
   createdAt?: Date;
 }
 
+/** A correction. Absent `eatenAt` keeps the moment the meal had. */
+export type NutritionEntryUpdateDTO = Pick<
+  NutritionEntryCreateDTO,
+  'totalCalories' | 'totalProtein' | 'totalCarbs' | 'totalFat' | 'foodItems'
+> & { eatenAt?: Date };
+
 /**
  * Computed daily calorie summary. Not persisted — derived on read.
  */

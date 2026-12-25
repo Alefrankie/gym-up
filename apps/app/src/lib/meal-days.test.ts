@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { NutritionEntryDto } from '@gym-up/contracts';
+import type { NutritionEntryDto, UpdateMealRequest } from '@gym-up/contracts';
 import { eatenAt, fieldTime, mealDays, MEALS_SHOWN, withChanges } from './meal-days';
 
 const meal = (day: number, hour: number, totalCalories: number): NutritionEntryDto => ({
@@ -31,6 +31,14 @@ it('adds what the server does not have yet, once, and hides what was deleted', (
   const gone = meal(3, 11, 300);
   const list = withChanges([{ ...sent, hasPhoto: true }, gone], [waiting, sent], new Set([gone.id]));
   expect(list.map((e) => [e.id, e.hasPhoto])).toEqual([[waiting.id, false], [sent.id, true]]);
+});
+
+it('shows a correction made here over the copy of the server, without losing its photo', () => {
+  const sent = { ...meal(3, 9, 100), hasPhoto: true };
+  const waiting = meal(3, 10, 200);
+  const fix = { totalCalories: 1000, totalProtein: 1, totalCarbs: 2, totalFat: 3, foodItems: [] };
+  const list = withChanges([sent], [waiting], new Set(), new Map<string, UpdateMealRequest>([[sent.id, fix], [waiting.id, { ...fix, loggedAt: sent.loggedAt }]]));
+  expect(list.map((e) => [e.totalCalories, e.hasPhoto, e.loggedAt])).toEqual([[1000, false, sent.loggedAt], [1000, true, sent.loggedAt]]);
 });
 
 it('reads when a meal was eaten, and refuses the future and the far past', () => {

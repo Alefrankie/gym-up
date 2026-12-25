@@ -49,6 +49,12 @@ export const sendCommand: Sender = async (command: Command) => {
       // It may carry its photo.
       await api('/nutrition/entries', { body: command.meal, timeoutMs: 45_000 });
       return;
+    case 'edit-meal':
+      await api(`/nutrition/entries/${command.mealId}`, { method: 'PUT', body: command.changes }).catch((e) => {
+        // Deleted on another device: nothing left to correct.
+        if (!(e instanceof ApiRequestError && e.status === 404 && e.code === 'NutritionEntryNotFoundError')) throw e;
+      });
+      return;
     case 'delete-meal':
       await api(`/nutrition/entries/${command.mealId}`, { method: 'DELETE' }).catch((e) => {
         if (!(e instanceof ApiRequestError && e.status === 404)) throw e;

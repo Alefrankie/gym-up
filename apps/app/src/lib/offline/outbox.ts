@@ -14,7 +14,7 @@
 // A command can be replaced or dropped while it is being sent. Then its outcome is about something nobody wants any
 // more: the newer command stays in its place and is sent next, and a dropped one does not come back.
 
-import type { LogMealRequest, UpsertSetRequest } from '@gym-up/contracts';
+import type { LogMealRequest, UpdateMealRequest, UpsertSetRequest } from '@gym-up/contracts';
 import { ApiRequestError, NetworkError } from '../api/errors';
 import { idb } from './idb';
 
@@ -27,6 +27,7 @@ export type Command =
   | { type: 'mark-supplement'; supplementId: string; day: string; taken: boolean }
   | { type: 'favorite-exercise'; exerciseId: string; favorite: boolean }
   | { type: 'log-meal'; meal: LogMealRequest }
+  | { type: 'edit-meal'; mealId: string; changes: UpdateMealRequest }
   | { type: 'delete-meal'; mealId: string };
 
 export interface OutboxItem {
@@ -81,9 +82,9 @@ function commandKey(c: Command): string | null {
 function laneOf(c: Command): string {
   if (c.type === 'mark-supplement') return `supplement:${c.supplementId}`;
   if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
-  // A meal saved and then deleted with no signal must arrive in that order.
+  // A meal saved and then corrected or deleted with no signal must arrive in that order.
   if (c.type === 'log-meal') return `meal:${c.meal.id}`;
-  if (c.type === 'delete-meal') return `meal:${c.mealId}`;
+  if (c.type === 'edit-meal' || c.type === 'delete-meal') return `meal:${c.mealId}`;
   return 'workouts';
 }
 
@@ -100,6 +101,7 @@ function retargeted(c: Command, remap: Remap): Command {
     case 'mark-supplement':
     case 'favorite-exercise':
     case 'log-meal':
+    case 'edit-meal':
     case 'delete-meal':
       return c;
   }

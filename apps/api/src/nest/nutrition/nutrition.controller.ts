@@ -18,18 +18,20 @@ import {
   analyzeMealRequestSchema,
   calorieGoalSchema,
   logMealRequestSchema,
+  updateMealRequestSchema,
   type AnalyzeMealRequest,
   type AnalyzeMealResponse,
   type CalorieGoalDto,
   type DailySummaryDto,
   type LogMealRequest,
   type NutritionEntryDto,
+  type UpdateMealRequest,
 } from '@gym-up/contracts';
 import type { User } from '@/lib/contexts/auth/auth.types';
 import { AnalyzeMealUseCase } from '@/lib/contexts/nutrition/application/analyze-meal.use-case';
 import { GetDailyCalorieSummaryUseCase } from '@/lib/contexts/nutrition/application/get-daily-calorie-summary.use-case';
 import { GetNutritionHistoryUseCase } from '@/lib/contexts/nutrition/application/get-nutrition-history.use-case';
-import { LogMealUseCase, formatOfMealKey, mealMoment } from '@/lib/contexts/nutrition/application/log-meal.use-case';
+import { LogMealUseCase, formatOfMealKey, mealMoment, possibleMoment } from '@/lib/contexts/nutrition/application/log-meal.use-case';
 import { SetCalorieGoalUseCase } from '@/lib/contexts/nutrition/application/set-calorie-goal.use-case';
 import { NutritionEntryOwnershipError, NutritionEntryRepository } from '@/lib/contexts/nutrition/domain/nutrition-entry-repository';
 import { NutritionGoalRepository } from '@/lib/contexts/nutrition/domain/nutrition-goal-repository';
@@ -134,6 +136,25 @@ export class NutritionController {
     res.setHeader('content-type', ContentTypes[format]);
     res.setHeader('cache-control', 'private, max-age=3600');
     res.send(Buffer.from(object.bytes));
+  }
+
+  @Put('entries/:id')
+  async correct(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateMealRequestSchema)) body: UpdateMealRequest,
+  ): Promise<NutritionEntryDto> {
+    const owned = await this.ownEntry(id, user.id);
+    const entry = owned && (await this.entries.update(id, {
+      totalCalories: Math.round(body.totalCalories),
+      totalProtein: Math.round(body.totalProtein),
+      totalCarbs: Math.round(body.totalCarbs),
+      totalFat: Math.round(body.totalFat),
+      foodItems: toFoodItems(body),
+      eatenAt: possibleMoment(body.loggedAt),
+    }, user.id));
+    if (!entry) throw new NotFoundException({ message: 'Entry not found', code: 'NutritionEntryNotFoundError' });
+    return toEntryDto(entry);
   }
 
   @Delete('entries/:id')

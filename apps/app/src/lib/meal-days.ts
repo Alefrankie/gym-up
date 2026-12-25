@@ -1,4 +1,4 @@
-import type { NutritionEntryDto } from '@gym-up/contracts';
+import type { NutritionEntryDto, UpdateMealRequest } from '@gym-up/contracts';
 import { dayOf, localDay } from './dates';
 
 /** How many meals the screen asks for. */
@@ -14,11 +14,18 @@ export interface MealDay {
 
 /**
  * The server's list with what this phone changed and the server may not have yet. The server's copy of a meal wins:
- * it knows whether the photo arrived.
+ * it knows whether the photo arrived. A correction made here wins over both.
  */
-export function withChanges(server: NutritionEntryDto[], added: NutritionEntryDto[], deleted: ReadonlySet<string>): NutritionEntryDto[] {
+export function withChanges(
+  server: NutritionEntryDto[],
+  added: NutritionEntryDto[],
+  deleted: ReadonlySet<string>,
+  edited: ReadonlyMap<string, UpdateMealRequest> = new Map(),
+): NutritionEntryDto[] {
   const known = new Set(server.map((e) => e.id));
-  return [...added.filter((e) => !known.has(e.id)), ...server].filter((e) => !deleted.has(e.id));
+  return [...added.filter((e) => !known.has(e.id)), ...server]
+    .filter((e) => !deleted.has(e.id))
+    .map((e) => (edited.has(e.id) ? { ...e, ...edited.get(e.id), userEdited: true } : e));
 }
 
 /** The oldest a meal can be when it is written down; the server takes up to 60 days, and a queued one needs time to arrive. */

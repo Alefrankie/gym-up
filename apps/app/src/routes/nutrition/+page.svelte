@@ -5,7 +5,6 @@
   import BackLink from '#lib/components/BackLink.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
-  import { askConfirm } from '#lib/confirm.svelte';
   import { t, dateLocale } from '#lib/i18n';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -20,6 +19,7 @@
     type LogMealRequest,
     type MealAnalysisDto,
     type NutritionEntryDto,
+    type UpdateMealRequest,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet, invalidateCache, updateCached } from '#lib/offline/cache';
@@ -29,7 +29,7 @@
   import { localDay, relativeDay } from '#lib/dates';
   import { facts } from '#lib/facts';
   import { eatenAt, fieldTime, mealDays, oldestMeal, withChanges } from '#lib/meal-days';
-  import { asEntry, ENTRIES, saveMeal } from '#lib/meal-log';
+  import { asEntry, editMeal, ENTRIES, saveMeal } from '#lib/meal-log';
   import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -37,7 +37,9 @@
   import Icon from '#lib/components/Icon.svelte';
   import MealPhoto from '#lib/components/MealPhoto.svelte';
   import Overlay from '#lib/components/Overlay.svelte';
+  import OverflowMenu from '#lib/components/OverflowMenu.svelte';
   import RecipeBrowser from '#lib/components/RecipeBrowser.svelte';
+  import Sheet from '#lib/components/Sheet.svelte';
 
   interface Draft {
     id: string;
@@ -48,6 +50,8 @@
     /** Date and time it was eaten, once the person says it was not now. */
     when?: string;
     image?: Blob;
+    /** The saved meal being corrected, as it was, and what the form said on opening. */
+    editing?: { entry: NutritionEntryDto; opened: string };
   }
 
   let summary = $state<DailySummaryDto | null>(null);
@@ -55,7 +59,8 @@
   /** Saved or deleted on this phone; kept while the screen is open, since a read may have left before they arrived. */
   let added = $state.raw<NutritionEntryDto[]>([]);
   let deleted = $state.raw<ReadonlySet<string>>(new Set());
-  const entries = $derived(withChanges(listed, added, deleted));
+  let edited = $state.raw<ReadonlyMap<string, UpdateMealRequest>>(new Map());
+  const entries = $derived(withChanges(listed, added, deleted, edited));
   /** Until the meals arrive, their sum and "none yet" are not known. */
   let entriesReady = $state(false);
   /** Something on the screen is missing because it could not be loaded. */
@@ -77,7 +82,8 @@
   }
 
   // A photo already analysed, or a meal with something written in it.
-  guardUnsaved(() => !!draft && (draft.name === undefined || !!draft.name.trim() || !!figures.calories.trim()));
+  guardUnsaved(() => !!draft && (draft.editing ? written() !== draft.editing.opened : draft.name === undefined || !!draft.name.trim() || !!figures.calories.trim()));
+  const written = () => JSON.stringify([draft?.name, draft?.when, figures]);
 
   function describe(e: unknown, fallback: string): string {
     if (e instanceof NetworkError) return t('nutrition.needsConnection');
@@ -105,6 +111,7 @@
     if (!(await session.require())) return;
     for (const { command } of await sync.outbox.items()) {
       if (command.type === 'log-meal') added = [asEntry(command.meal), ...added];
+      if (command.type === 'edit-meal') correct(command.mealId, command.changes);
       if (command.type === 'delete-meal') deleted = new Set([...deleted, command.mealId]);
     }
     await load();
@@ -154,6 +161,22 @@
     figures = { calories: '', protein: '', carbs: '', fat: '' };
   }
 
+  const correct = (id: string, changes: UpdateMealRequest) => (edited = new Map(edited).set(id, { ...edited.get(id), ...changes }));
+
+  function edit(e: NutritionEntryDto) {
+    error = notice = null;
+    const shown = (n: number) => (Math.round(n) ? String(Math.round(n)) : '');
+    figures = { calories: String(Math.round(e.totalCalories)), protein: shown(e.totalProtein), carbs: shown(e.totalCarbs), fat: shown(e.totalFat) };
+    draft = {
+      id: e.id,
+      // One food carries the meal's name; several are listed as they are.
+      ...(e.foodItems.length > 1 ? { foodItems: e.foodItems } : { foodItems: [], name: mealName(e) }),
+      userEdited: true,
+      when: fieldTime(new Date(e.loggedAt)),
+    };
+    draft.editing = { entry: e, opened: written() };
+  }
+
   const usual = $derived(usualMeals(entries, t('nutrition.meal')));
 
   /** Fills the form with a meal eaten before; it can still be changed before saving. */
@@ -192,9 +215,15 @@
     event.preventDefault();
     if (!draft || busy) return;
     const form = event.currentTarget as HTMLFormElement;
+    if (draft.editing && written() === draft.editing.opened) {
+      draft = null;
+      return;
+    }
     const read = readFigures(form);
     if (!read) return;
-    const eaten = eatenAt(draft.when ?? '');
+    // An older meal keeps its moment, even one too old to choose now.
+    const sameMoment = !!draft.editing && draft.when === fieldTime(new Date(draft.editing.entry.loggedAt));
+    const eaten = sameMoment ? new Date(draft.editing!.entry.loggedAt) : draft.editing && !draft.when ? null : eatenAt(draft.when ?? '');
     if (!eaten) {
       const box = form.elements.namedItem('when') as HTMLInputElement;
       box.setCustomValidity(t('nutrition.whenInvalid'));
@@ -204,16 +233,24 @@
     busy = true;
     error = null;
     try {
-      const { image, name, when: _, ...rest } = draft;
+      const { image, name, when: _, editing, ...rest } = draft;
       // Plain copies: the phone's database refuses reactive ones.
       const foodItems = $state.snapshot(rest.foodItems);
       const meal = { ...rest, totalCalories: read.calories, totalProtein: read.protein, totalCarbs: read.carbs, totalFat: read.fat };
+      const foods = foodItems.length ? foodItems : [{ name: name?.trim() || t('nutrition.meal'), ...read }];
+      if (editing) {
+        const { id, userEdited: __, ...totals } = meal;
+        const changes: UpdateMealRequest = { ...totals, foodItems: foods, ...(sameMoment ? {} : { loggedAt: eaten.toISOString() }) };
+        await editMeal(id, changes);
+        correct(id, changes);
+        draft = null;
+        notice = t('nutrition.corrected');
+        return;
+      }
       const body: LogMealRequest = {
         ...meal,
         loggedAt: eaten.toISOString(),
-        foodItems: foodItems.length
-          ? foodItems
-          : [{ name: name?.trim() || t('nutrition.meal'), ...read }],
+        foodItems: foods,
         ...(image ? { imageBase64: await blobToBase64(image), mimeType: 'image/jpeg' as const } : {}),
       };
       added = [await saveMeal(body), ...added];
@@ -227,7 +264,6 @@
   }
 
   async function removeEntry(e: NutritionEntryDto) {
-    if (!await askConfirm({ message: t('nutrition.confirmDelete'), confirmLabel: t('common.delete') })) return;
     error = null;
     try {
       await sync.enqueue({ type: 'delete-meal', mealId: e.id });
@@ -291,32 +327,12 @@
   let editingGoal = $state(false);
 </script>
 
-<main>
-  <BackLink href="/more" label={t('nav.more')} />
-  <h1>{t('nutrition.title')}</h1>
-
-  <Segmented
-    role="tablist"
-    style="margin-bottom: 0.9rem"
-    ariaLabel={t('nutrition.title')}
-    value={tab}
-    onchange={selectTab}
-    options={[
-      { value: 'today', label: t('recipes.tab.today') },
-      { value: 'recipes', label: t('recipes.tab.recipes') },
-    ]}
-  />
-
-  {#if tab === 'today'}
-    {#if error}<LoadError message={error} retry={incomplete} />{/if}
-    {#if notice}<p class="ok" role="status">{notice}</p>{/if}
-
-  <!-- Logging the meal comes first; the day's totals and the goal follow. -->
+{#snippet mealForm()}
   {#if draft}
-    <form class="card meal" novalidate onsubmit={save}>
-      <SectionHeader title={t(draft.name === undefined ? 'nutrition.review' : 'nutrition.addMeal')} />
+    <form class="meal" class:card={!draft.editing} novalidate onsubmit={save}>
+      {#if !draft.editing}<SectionHeader title={t(draft.name === undefined ? 'nutrition.review' : 'nutrition.addMeal')} />{/if}
       {#if draft.name !== undefined}
-        {#if usual.length}
+        {#if usual.length && !draft.editing}
           <div class="usual">
             <p id="usual-meals">{t('nutrition.repeat')}</p>
             <div class="chips" role="group" aria-labelledby="usual-meals">
@@ -343,11 +359,38 @@
       {:else}
         <label>{t('nutrition.when')}<input type="datetime-local" name="when" min={fieldTime(oldestMeal())} max={fieldTime(new Date())} bind:value={draft.when} oninput={(e) => e.currentTarget.setCustomValidity('')} {@attach (el: HTMLInputElement) => el.focus()} /></label>
       {/if}
+      {#if draft.editing && error}<p class="error" role="alert">{error}</p>{/if}
       <div class="row">
         <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
         <button type="submit" class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
       </div>
     </form>
+  {/if}
+{/snippet}
+
+<main>
+  <BackLink href="/more" label={t('nav.more')} />
+  <h1>{t('nutrition.title')}</h1>
+
+  <Segmented
+    role="tablist"
+    style="margin-bottom: 0.9rem"
+    ariaLabel={t('nutrition.title')}
+    value={tab}
+    onchange={selectTab}
+    options={[
+      { value: 'today', label: t('recipes.tab.today') },
+      { value: 'recipes', label: t('recipes.tab.recipes') },
+    ]}
+  />
+
+  {#if tab === 'today'}
+    {#if error}<LoadError message={error} retry={incomplete} />{/if}
+    {#if notice}<p class="ok" role="status">{notice}</p>{/if}
+
+  <!-- Logging the meal comes first; the day's totals and the goal follow. -->
+  {#if draft && !draft.editing}
+    {@render mealForm()}
   {:else}
     <div class="row">
       <label class="cta" class:disabled={busy}>
@@ -413,7 +456,14 @@
                 {#if e.totalProtein || e.totalCarbs || e.totalFat}<span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>{/if}
               </span>
             </div>
-            <button type="button" class="icon ghost" onclick={() => removeEntry(e)} aria-label={t('nutrition.deleteNamed', { name })}><Icon name="trash" size={18} /></button>
+            <OverflowMenu
+              label={t('nutrition.optionsNamed', { name })}
+              title={name}
+              items={[
+                { label: t('common.edit'), icon: 'edit', onselect: () => edit(e) },
+                { label: t('common.delete'), icon: 'trash', danger: true, confirm: { title: t('nutrition.confirmDelete'), message: facts(name, `${Math.round(e.totalCalories)} kcal`), confirmLabel: t('common.delete') }, onselect: () => removeEntry(e) },
+              ]}
+            />
           </li>
         {/each}
       </ul>
@@ -421,6 +471,10 @@
   {/if}
   {:else}
     <RecipeBrowser />
+  {/if}
+
+  {#if draft?.editing}
+    <Sheet title={t('nutrition.editMeal')} onclose={() => (draft = null)}>{@render mealForm()}</Sheet>
   {/if}
 
   {#if photo}
@@ -541,7 +595,7 @@
   }
   .fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 40%)), 1fr));
     gap: 0.6rem;
   }
   .row {

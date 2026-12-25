@@ -6,7 +6,7 @@
 // Per ADR-007 + ADR-011: abstract class (not interface) for TS-native
 // contract; concrete classes `implements` this.
 
-import type { NutritionEntry, NutritionEntryCreateDTO } from './nutrition.types';
+import type { NutritionEntry, NutritionEntryCreateDTO, NutritionEntryUpdateDTO } from './nutrition.types';
 
 /**
  * Thrown when a nutrition entry belongs to a different user.
@@ -60,6 +60,9 @@ export abstract class NutritionEntryRepository {
     input: NutritionEntryCreateDTO,
     currentUserId: string,
   ): Promise<NutritionEntry>;
+
+  /** Correct an entry. Owner-only; undefined when it does not exist. */
+  abstract update(id: string, input: NutritionEntryUpdateDTO, currentUserId: string): Promise<NutritionEntry | undefined>;
 
   /**
    * Delete a nutrition entry (and its file on disk in the SQLite impl).
