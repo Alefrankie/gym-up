@@ -12,7 +12,9 @@
 
 <section class:compact aria-label={t('workout.targetMuscles')}>
   {#if !compact}<SectionHeader title={t('workout.targetMuscles')} />{/if}
-  <ul>
+  <!-- The strip scrolls sideways: the keyboard needs to reach it. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <ul tabindex="0" aria-label={t('workout.targetMuscles')}>
     {#each muscles as m (m.muscle)}
       <li>
         <span class="tile"><MuscleFigure primary={m.muscle} size={20} /></span>

@@ -35,12 +35,15 @@ export interface HistoryMonthGroup {
   shortMonth: string;
   daysInMonth: number;
   items: WorkoutHistoryItemDto[];
+  /** Finished workouts: one still open is listed, but it does not count yet (the same as Progress). */
+  completed: number;
   totalVolume: number;
   totalDurationSeconds: number;
   totalKcal: number;
   maxVolume: number;
   peakId: string | null;
   peakItem: WorkoutHistoryItemDto | null;
+  /** Days with a finished workout. */
   trainedDays: number;
   pulse: MonthPulseDay[];
 }
@@ -86,6 +89,8 @@ export function groupHistoryByMonth(
 
     const dayVolume = new Map<number, number>();
     const trainedSet = new Set<number>();
+    const completedDays = new Set<number>();
+    let completed = 0;
 
     for (const item of g.items) {
       const day = new Date(item.workoutDate).getDate();
@@ -93,6 +98,8 @@ export function groupHistoryByMonth(
       if (day > latestDay) latestDay = day;
 
       if (item.status !== 'in_progress') {
+        completed++;
+        completedDays.add(day);
         const vol = Math.max(0, item.totalVolume);
         totalVolume += vol;
         dayVolume.set(day, (dayVolume.get(day) ?? 0) + vol);
@@ -140,13 +147,14 @@ export function groupHistoryByMonth(
       shortMonth,
       daysInMonth,
       items: g.items,
+      completed,
       totalVolume,
       totalDurationSeconds,
       totalKcal,
       maxVolume,
       peakId,
       peakItem,
-      trainedDays: trainedSet.size,
+      trainedDays: completedDays.size,
       pulse,
     };
   });
