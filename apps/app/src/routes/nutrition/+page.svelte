@@ -28,7 +28,7 @@
   import { withoutThousands } from '#lib/number-format';
   import { localDay, relativeDay } from '#lib/dates';
   import { facts } from '#lib/facts';
-  import { mealDays, MEALS_SHOWN, withChanges } from '#lib/meal-days';
+  import { eatenAt, fieldTime, mealDays, MEALS_SHOWN, oldestMeal, withChanges } from '#lib/meal-days';
   import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -44,6 +44,8 @@
     /** What it was, for a meal written by hand; undefined when a photo already named its foods. */
     name?: string;
     userEdited: boolean;
+    /** Date and time it was eaten, once the person says it was not now. */
+    when?: string;
     image?: Blob;
   }
 
@@ -199,18 +201,26 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (!draft || busy) return;
-    const read = readFigures(event.currentTarget as HTMLFormElement);
+    const form = event.currentTarget as HTMLFormElement;
+    const read = readFigures(form);
     if (!read) return;
+    const eaten = eatenAt(draft.when ?? '');
+    if (!eaten) {
+      const box = form.elements.namedItem('when') as HTMLInputElement;
+      box.setCustomValidity(t('nutrition.whenInvalid'));
+      box.reportValidity();
+      return;
+    }
     busy = true;
     error = null;
     try {
-      const { image, name, ...rest } = draft;
+      const { image, name, when: _, ...rest } = draft;
       // Plain copies: the phone's database refuses reactive ones.
       const foodItems = $state.snapshot(rest.foodItems);
       const meal = { ...rest, totalCalories: read.calories, totalProtein: read.protein, totalCarbs: read.carbs, totalFat: read.fat };
       const body: LogMealRequest = {
         ...meal,
-        loggedAt: new Date().toISOString(),
+        loggedAt: eaten.toISOString(),
         foodItems: foodItems.length
           ? foodItems
           : [{ name: name?.trim() || t('nutrition.meal'), ...read }],
@@ -342,6 +352,11 @@
         <label>{t('nutrition.carbs')}<input name="carbs" inputmode="decimal" autocomplete="off" placeholder="0" bind:value={figures.carbs} oninput={touched} /></label>
         <label>{t('nutrition.fat')}<input name="fat" inputmode="decimal" autocomplete="off" placeholder="0" bind:value={figures.fat} oninput={touched} /></label>
       </div>
+      {#if draft.when === undefined}
+        <button type="button" class="text-toggle ghost" onclick={() => draft && (draft.when = fieldTime(new Date()))}>{t('nutrition.earlier')}</button>
+      {:else}
+        <label>{t('nutrition.when')}<input type="datetime-local" name="when" min={fieldTime(oldestMeal())} max={fieldTime(new Date())} bind:value={draft.when} oninput={(e) => e.currentTarget.setCustomValidity('')} {@attach (el: HTMLInputElement) => el.focus()} /></label>
+      {/if}
       <div class="row">
         <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
         <button type="submit" class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
@@ -385,7 +400,7 @@
           <button type="submit" aria-disabled={savingGoal} aria-busy={savingGoal} aria-label={savingGoal ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if savingGoal}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
         </form>
       {:else}
-        <button type="button" class="goal-toggle ghost" onclick={() => ((goalInput = goal ? String(goal) : ''), (editingGoal = true))}>{goal ? t('nutrition.editGoal') : t('nutrition.setGoal')}</button>
+        <button type="button" class="text-toggle ghost" onclick={() => ((goalInput = goal ? String(goal) : ''), (editingGoal = true))}>{goal ? t('nutrition.editGoal') : t('nutrition.setGoal')}</button>
       {/if}
     </section>
   {:else if !error}
@@ -432,7 +447,7 @@
 <AppNav />
 
 <style>
-  .goal-toggle {
+  .text-toggle {
     justify-self: start;
     min-height: 44px;
     padding: 0;

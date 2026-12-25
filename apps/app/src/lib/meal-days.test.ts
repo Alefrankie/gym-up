@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { NutritionEntryDto } from '@gym-up/contracts';
-import { mealDays, MEALS_SHOWN, withChanges } from './meal-days';
+import { eatenAt, fieldTime, mealDays, MEALS_SHOWN, withChanges } from './meal-days';
 
 const meal = (day: number, hour: number, totalCalories: number): NutritionEntryDto => ({
   id: crypto.randomUUID(),
@@ -31,4 +31,15 @@ it('adds what the server does not have yet, once, and hides what was deleted', (
   const gone = meal(3, 11, 300);
   const list = withChanges([{ ...sent, hasPhoto: true }, gone], [waiting, sent], new Set([gone.id]));
   expect(list.map((e) => [e.id, e.hasPhoto])).toEqual([[waiting.id, false], [sent.id, true]]);
+});
+
+it('reads when a meal was eaten, and refuses the future and the far past', () => {
+  const now = new Date(2026, 11, 25, 9, 30, 40);
+  expect(fieldTime(now)).toBe('2026-12-25T09:30');
+  expect(eatenAt('', now)).toBe(now);
+  expect(eatenAt('2026-12-25T09:30', now)).toBe(now);
+  expect(eatenAt('2026-12-24T21:15', now)).toEqual(new Date(2026, 11, 24, 21, 15));
+  expect(eatenAt('2026-12-25T09:31', now)).toBeNull();
+  expect(eatenAt('2026-09-01T10:00', now)).toBeNull();
+  expect(eatenAt('0002-01-01T10:00', now)).toBeNull();
 });

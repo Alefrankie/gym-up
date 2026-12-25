@@ -1,5 +1,5 @@
 import type { NutritionEntryDto } from '@gym-up/contracts';
-import { dayOf } from './dates';
+import { dayOf, localDay } from './dates';
 
 /** How many meals the screen asks for. */
 export const MEALS_SHOWN = 30;
@@ -19,6 +19,24 @@ export interface MealDay {
 export function withChanges(server: NutritionEntryDto[], added: NutritionEntryDto[], deleted: ReadonlySet<string>): NutritionEntryDto[] {
   const known = new Set(server.map((e) => e.id));
   return [...added.filter((e) => !known.has(e.id)), ...server].filter((e) => !deleted.has(e.id));
+}
+
+/** The oldest a meal can be when it is written down; the server takes up to 60 days, and a queued one needs time to arrive. */
+const OLDEST_DAYS = 59;
+
+/** A moment as a date and time field holds it: the phone's own clock, to the minute. */
+export const fieldTime = (d: Date): string => {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${localDay(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+export const oldestMeal = (now = new Date()): Date => new Date(now.getTime() - OLDEST_DAYS * 86_400_000);
+
+/** When the meal was eaten. Empty means now; null when it is ahead of now or too long ago. */
+export function eatenAt(field: string, now = new Date()): Date | null {
+  if (!field || field === fieldTime(now)) return now;
+  const at = new Date(field);
+  return at <= now && at >= oldestMeal(now) ? at : null;
 }
 
 /** The meals by day, newest first. */
