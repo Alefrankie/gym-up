@@ -15,7 +15,9 @@ import { loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId, type DropRow, t
 import { session } from '#lib/session';
 import { t } from '#lib/i18n';
 import { isTimed, plannedSeconds } from '#lib/timed';
-import { bodyToDisplay, toDisplay, weightText } from '#lib/weight';
+import { bodyToDisplay, toDisplay, weightText, type WeightUnit } from '#lib/weight';
+import { barFor } from '#lib/plates';
+import { warmupSet } from '#lib/warmup';
 
 const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 
@@ -314,7 +316,9 @@ export class WorkoutView {
           ? toDisplay(before.weight, s.unit)
           : ex.last && type !== 'warmup'
             ? toDisplay(ex.last.weight, s.unit)
-            : 0;
+            : type === 'warmup'
+              ? this.#warmup(ex, this.#plannedWorking(ex, s.unit), (ex.sets ?? []).slice(0, n - 1).filter((p) => p.type === 'warmup').length, s.unit).weight
+              : 0;
     const existing = s.rows[k];
     const seconds = this.isTimed(ex) ? ((before && 'seconds' in before ? before.seconds : undefined) ?? plannedSeconds(ex.type, planned, ex.targetReps)) : undefined;
     // Opened before times existed: the sets still to do get theirs.
@@ -327,9 +331,30 @@ export class WorkoutView {
       ...(before && 'distanceM' in before && before.distanceM !== undefined ? { distanceM: before.distanceM } : {}),
       type,
       weight,
+      ...(type === 'warmup' && planned?.weight === undefined ? { suggested: weight } : {}),
       completed: false,
-      awaitingHistory: !ex.last && type !== 'warmup',
+      awaitingHistory: !ex.last && (type !== 'warmup' || planned?.weight === undefined),
     };
+  }
+
+  /** The weight the first working set of an exercise will start with, before any row exists. */
+  #plannedWorking(ex: RoutineExerciseDto, unit: WeightUnit): number {
+    const kg = ex.sets?.find((p) => p.type !== 'warmup')?.weight ?? ex.last?.sets?.[0]?.weight ?? ex.last?.weight;
+    return kg === undefined ? 0 : toDisplay(kg, unit);
+  }
+
+  /** The next warm-up beside these sets: a step further, never lighter than the last one. Null where no load climbs. */
+  #nextWarmup(ex: RoutineExerciseDto, rows: (SetRow | undefined)[], unit: WeightUnit): { weight: number; reps: number } | null {
+    if (this.isTimed(ex) || this.isBodyweight(ex)) return null;
+    const done = rows.filter((r) => r?.type === 'warmup');
+    const next = this.#warmup(ex, rows.find((r) => r && r.type !== 'warmup')?.weight ?? 0, done.length, unit);
+    return { ...next, weight: Math.max(next.weight, done.at(-1)?.weight ?? 0) };
+  }
+
+  /** What to put on a warm-up set; one held for time keeps the working weight out of it. */
+  #warmup(ex: RoutineExerciseDto, working: number, index: number, unit: WeightUnit) {
+    if (this.isTimed(ex)) return { weight: 0, reps: 1 };
+    return warmupSet(working, index, unit, ex.equipment === 'barbell' ? barFor(ex.exerciseId, unit) : 0);
   }
 
   /** Exercises outside the original routine and older snapshots may have no history attached. */
@@ -663,8 +688,11 @@ export class WorkoutView {
     for (const number of this.setNumbers(ex)) {
       if (number === n) continue;
       const other = this.row(ex.exerciseId, number);
+      // Each warm-up has its own step.
+      if (type === 'warmup') break;
       if (other && !other.completed && (other.type ?? 'normal') === type) other.weight = r.weight;
     }
+    if (type !== 'warmup') this.#followWorking(ex);
 
     const before = this.lastWeightFor(ex, n);
     if (before !== null && r.weight > 0 && r.weight < before && !this.#dropped.has(ex.exerciseId)) {
@@ -720,10 +748,12 @@ export class WorkoutView {
       }
       r.drops = undefined;
     }
+    const was = r.type ?? 'normal';
     r.type = type;
     const ex = this.snap?.exercises.find((e) => e.exerciseId === exerciseId);
     if (ex) {
       const nums = this.setNumbers(ex);
+      if (!r.completed && (type === 'warmup') !== (was === 'warmup')) this.#fitToType(ex, r, nums);
       const order = this.#groupedOrder(ex, nums);
       if (order.some((k, i) => k !== nums[i])) {
         r.awaitingHistory = false;
@@ -733,6 +763,30 @@ export class WorkoutView {
       }
     }
     await this.edited(exerciseId, setNumber);
+  }
+
+  /** A set still to do that becomes a warm-up, or stops being one, takes the load of its new kind; one typed by hand stays. */
+  #fitToType(ex: RoutineExerciseDto, r: SetRow, nums: number[]) {
+    const others = nums.map((k) => this.row(ex.exerciseId, k)).filter((o) => o && o.id !== r.id);
+    const working = others.find((o) => o!.type !== 'warmup');
+    if (!working || !this.snap) return;
+    const load = r.type !== 'warmup' ? working : r.weight === working.weight ? this.#nextWarmup(ex, others, this.snap.unit) : null;
+    if (load && !this.isTimed(ex) && !this.isBodyweight(ex)) Object.assign(r, { weight: load.weight, reps: load.reps, suggested: r.type === 'warmup' ? load.weight : undefined });
+  }
+
+  /** Warm-ups still to do that nobody typed over move with the working weight. */
+  #followWorking(ex: RoutineExerciseDto) {
+    const before: SetRow[] = [];
+    for (const n of this.setNumbers(ex)) {
+      const r = this.row(ex.exerciseId, n);
+      if (r?.type !== 'warmup') continue;
+      if (!r.completed && r.weight === r.suggested) {
+        const working = this.setNumbers(ex).map((k) => this.row(ex.exerciseId, k)).find((o) => o && o.type !== 'warmup');
+        const next = working && this.#nextWarmup(ex, [...before, working], this.unit);
+        if (next) r.weight = r.suggested = next.weight;
+      }
+      before.push(r);
+    }
   }
 
   // Changes to the exercise list belong to this workout only: the routine it came from is never touched.
@@ -823,20 +877,15 @@ export class WorkoutView {
     return { weight: toDisplay(set?.weight ?? ex.last.weight, this.snap.unit), reps: set?.reps ?? ex.last.reps, seconds: set ? set.seconds : ex.last.seconds };
   }
 
-  /** Adds one more set to an exercise, copying the previous set's reps and weight (warm-ups copy the last warm-up and sit before working sets). */
+  /** Adds one more set to an exercise, copying the previous set's reps and weight. A warm-up takes the next step up to the working weight, and sits before the working sets. */
   async addSet(ex: RoutineExerciseDto, type: SetType = 'normal') {
     const snap = this.snap;
     if (!snap) return;
     const nums = this.setNumbers(ex);
     const n = (nums[nums.length - 1] ?? 0) + 1;
-    const lastWarmup =
-      type === 'warmup'
-        ? [...nums]
-            .reverse()
-            .map((k) => snap.rows[rowKey(ex.exerciseId, k)])
-            .find((row) => row?.type === 'warmup')
-        : undefined;
-    const source = lastWarmup ?? snap.rows[rowKey(ex.exerciseId, n - 1)];
+    const rows = nums.map((k) => snap.rows[rowKey(ex.exerciseId, k)]);
+    const warmup = type === 'warmup' ? this.#nextWarmup(ex, rows, snap.unit) : null;
+    const source = warmup ? { ...rows.at(-1), ...warmup } : rows.at(-1);
     // Same rule as a row created with the exercise: on a bodyweight lift the box is the added
     // weight, so only a load the routine states for this set is carried in, never the set before.
     const planned = ex.sets?.[n - 1]?.weight;
@@ -851,6 +900,7 @@ export class WorkoutView {
       ...(this.isTimed(ex) ? { seconds: source?.seconds ?? plannedSeconds(ex.type, ex.sets?.[n - 1], ex.targetReps) } : {}),
       ...(source?.distanceM === undefined ? {} : { distanceM: source.distanceM }),
       weight,
+      ...(warmup ? { suggested: weight } : {}),
       completed: false,
       ...(type !== 'normal' ? { type } : {}),
     };

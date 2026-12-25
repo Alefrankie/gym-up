@@ -10,6 +10,8 @@ import { kv } from './idb';
 export interface SetRow {
   /** A default row eligible for history that arrives after the workout opens. */
   awaitingHistory?: boolean;
+  /** The weight the app put on a warm-up; while the box still holds it, it follows the working weight. */
+  suggested?: number;
   /** Client-generated id; the same id is sent on every retry (idempotent upsert). */
   id: string;
   /** Reps; on a unilateral exercise, the left side (DR-0040). */

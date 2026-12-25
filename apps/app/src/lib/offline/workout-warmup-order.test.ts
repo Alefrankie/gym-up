@@ -40,7 +40,8 @@ it('inserts a warmup set before existing working sets and preserves display numb
   await view.addSet(exercise, 'warmup');
 
   expect(view.setNumbers(exercise)).toEqual([1, 2, 3, 4]);
-  expect(view.row('press', 1)).toMatchObject({ type: 'warmup', weight: 80, reps: 8 });
+  // Half of the working weight, not the working weight itself.
+  expect(view.row('press', 1)).toMatchObject({ type: 'warmup', weight: 40, reps: 10 });
   expect(view.row('press', 2)).toMatchObject({ id: 'w1', weight: 80, reps: 8 });
   expect(view.row('press', 3)).toMatchObject({ id: 'w2', weight: 80, reps: 8 });
   expect(view.row('press', 4)).toMatchObject({ id: 'w3', weight: 80, reps: 8 });
@@ -53,7 +54,7 @@ it('inserts a warmup set before existing working sets and preserves display numb
   expect(saved?.rows['press:2']?.id).toBe('w1');
 });
 
-it('inserts a subsequent warmup after existing warmups and copies from the previous warmup', async () => {
+it('inserts a subsequent warmup after existing warmups, a step closer to the working weight', async () => {
   const id = 'warmup-insert-after-existing';
   const view = makeView(id, {
     'press:1': { id: 'wu1', weight: 20, reps: 12, completed: false, type: 'warmup' },
@@ -64,7 +65,7 @@ it('inserts a subsequent warmup after existing warmups and copies from the previ
   await view.addSet(exercise, 'warmup');
 
   expect(view.row('press', 1)).toMatchObject({ id: 'wu1', type: 'warmup', weight: 20, reps: 12 });
-  expect(view.row('press', 2)).toMatchObject({ type: 'warmup', weight: 20, reps: 12 });
+  expect(view.row('press', 2)).toMatchObject({ type: 'warmup', weight: 55, reps: 6 });
   expect(view.row('press', 3)).toMatchObject({ id: 'w1', weight: 80, reps: 8 });
   expect(view.row('press', 4)).toMatchObject({ id: 'w2', weight: 80, reps: 8 });
 });
@@ -129,4 +130,31 @@ it('preserves completed status when adding a warmup shifts a completed working s
   expect(view.row('press', 1)).toMatchObject({ type: 'warmup', completed: false });
   expect(view.row('press', 2)).toMatchObject({ id: 'w1', completed: true });
   expect(view.row('press', 3)).toMatchObject({ id: 'w2', completed: false });
+});
+
+it('a set still to do takes the load of its new kind, and gets it back', async () => {
+  const view = makeView('warmup-retype-load', {
+    'press:1': { id: 'w1', weight: 80, reps: 8, completed: false },
+    'press:2': { id: 'w2', weight: 80, reps: 8, completed: false },
+  });
+
+  await view.retype('press', 2, 'warmup');
+  expect(view.row('press', 1)).toMatchObject({ id: 'w2', type: 'warmup', weight: 40, reps: 10 });
+
+  await view.retype('press', 1, 'normal');
+  expect(view.row('press', 1)).toMatchObject({ id: 'w2', type: 'normal', weight: 80, reps: 8 });
+});
+
+it('never suggests a warmup lighter than the one before, nor changes the others when one is edited', async () => {
+  const view = makeView('warmup-steps', {
+    'press:1': { id: 'wu1', weight: 65, reps: 5, completed: false, type: 'warmup' },
+    'press:2': { id: 'w1', weight: 80, reps: 8, completed: false },
+  });
+
+  await view.addSet(exercise, 'warmup');
+  expect(view.row('press', 2)).toMatchObject({ type: 'warmup', weight: 65 });
+
+  view.row('press', 1)!.weight = 30;
+  view.weightChanged(exercise, 1);
+  expect(view.row('press', 2)?.weight).toBe(65);
 });
