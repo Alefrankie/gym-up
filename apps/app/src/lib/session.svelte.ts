@@ -7,6 +7,7 @@ import { clearCache } from '#lib/offline/cache';
 import { kv } from '#lib/offline/idb';
 import { clearAllSessions } from '#lib/offline/workout-session';
 import { clearRecipeDrafts } from '#lib/offline/recipe-draft';
+import { clearWaitingPhotos, sendWaitingPhotos, waitingPhotos } from '#lib/offline/photo-queue';
 import { sync } from '#lib/offline/sync.svelte';
 import { onSessionExpired, tokenStore } from '#lib/api/token';
 
@@ -47,7 +48,8 @@ class Session {
     const previousId = previous?.data?.id;
     if (typeof previousId === 'string' && previousId !== user.id) {
       await sync.refresh();
-      if (sync.pending > 0 && !(await askConfirm(tn('auth.otherAccountPending', sync.pending)))) {
+      const unsent = sync.pending + (await waitingPhotos()).length;
+      if (unsent > 0 && !(await askConfirm(tn('auth.otherAccountPending', unsent)))) {
         await api('/auth/logout', { method: 'POST', token, timeoutMs: 4000 }).catch(() => {});
         return false;
       }
@@ -59,6 +61,7 @@ class Session {
     await this.set(user);
     // Changes held back by an expired session go out now instead of at the next periodic retry.
     void sync.kick(true);
+    void sendWaitingPhotos().catch(() => {});
     return true;
   }
 
@@ -112,7 +115,8 @@ class Session {
   }
 
   async signOut(): Promise<void> {
-    if (sync.pending > 0 && !await askConfirm(tn('auth.logoutPending', sync.pending))) {
+    const unsent = sync.pending + (await waitingPhotos()).length;
+    if (unsent > 0 && !await askConfirm(tn('auth.logoutPending', unsent))) {
       return;
     }
     try {
@@ -132,6 +136,7 @@ class Session {
     await clearCache();
     await clearAllSessions();
     await clearRecipeDrafts();
+    await clearWaitingPhotos();
     await sync.outbox.discardAll();
     await sync.refresh();
   }

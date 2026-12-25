@@ -38,6 +38,7 @@
   async function more() {
     if (!next || loadingMore) return;
     loadingMore = true;
+    error = null;
     try {
       const res = await api(`/community/feed?cursor=${encodeURIComponent(next)}`, { schema: communityPageSchema });
       const seen = new Set(items?.map((w) => w.id));

@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { navigating, page } from '$app/state';
   import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
+  import { startPhotoQueue } from '#lib/offline/photo-queue';
   import { sync } from '#lib/offline/sync.svelte';
   import { htmlLang, i18n, t, tn } from '#lib/i18n';
   import { rememberPlace, returnToPlace } from '#lib/keep-place';
@@ -90,6 +91,7 @@
   // The sync loop runs for the whole life of the app, whichever screen is open.
   onMount(() => {
     sync.start();
+    startPhotoQueue();
     void appUpdates.check();
 
     // The Android WebView has its own native offline storage and does not need this worker.

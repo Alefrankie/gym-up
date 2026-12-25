@@ -13,6 +13,7 @@ vi.mock('#lib/i18n', () => ({ t: (k: string) => k, tn: (k: string) => k }));
 vi.mock('#lib/offline/sync.svelte', () => ({ sync: { pending: 0, kick: vi.fn(), refresh: vi.fn(), outbox: { discardAll: vi.fn() } } }));
 vi.mock('#lib/offline/workout-session', () => ({ clearAllSessions: vi.fn() }));
 vi.mock('#lib/offline/cache', () => ({ clearCache: vi.fn() }));
+vi.mock('#lib/offline/photo-queue', () => ({ clearWaitingPhotos: vi.fn(), sendWaitingPhotos: async () => ({ sent: 0, refused: [] }), waitingPhotos: async () => [] }));
 vi.mock('#lib/offline/recipe-draft', () => ({ clearRecipeDrafts: vi.fn() }));
 vi.mock('#lib/offline/idb', () => ({ kv: { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => void store.set(k, v) } }));
 vi.mock('#lib/api/token', () => ({ onSessionExpired: (l: () => void) => (expire.run = l), tokenStore: { get: () => token.value, set: (t: string) => (token.value = t), clear: () => (token.value = null) } }));

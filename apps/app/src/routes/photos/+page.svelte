@@ -7,8 +7,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { photoListResponseSchema, type PhotoDto } from '@gym-up/contracts';
   import { ApiRequestError, NetworkError } from '#lib/api/client';
-  import { deleteRequest, fetchBlob, uploadBlob } from '#lib/api/binary';
+  import { deleteRequest, fetchBlob } from '#lib/api/binary';
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
+  import { dropPhoto, keepPhoto, sendWaitingPhotos, waitingPhotos, type WaitingPhoto } from '#lib/offline/photo-queue';
   import { compressImage } from '#lib/image';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -21,8 +22,8 @@
   let urls = $state<Record<string, string>>({});
   let error = $state<string | null>(null);
   let busy = $state(false);
-  /** Taken but not on the server yet. The id stays with the photo, so sending it again never stores it twice. */
-  let waiting = $state.raw<{ id: string; blob: Blob; takenAt: number }[]>([]);
+  /** Taken but not on the server yet: kept on this phone, and sent by themselves when they can be. */
+  let waiting = $state.raw<WaitingPhoto[]>([]);
   let viewing = $state<PhotoDto | null>(null);
   let comparing = $state(false);
 
@@ -65,7 +66,9 @@
   }
 
   onMount(async () => {
-    if (await session.require()) await load();
+    if (!(await session.require())) return;
+    waiting = await waitingPhotos();
+    await Promise.all([load(), send()]);
   });
 
   onDestroy(() => {
@@ -81,7 +84,8 @@
     busy = true;
     error = null;
     try {
-      waiting = [...waiting, { id: crypto.randomUUID(), blob: await compressImage(file), takenAt: file.lastModified }];
+      await keepPhoto(await compressImage(file), file.lastModified);
+      waiting = await waitingPhotos();
     } catch {
       error = t('photos.uploadError');
     }
@@ -89,29 +93,19 @@
     await send();
   }
 
-  /** A lost connection or a server hiccup: the same photo can still go through. */
-  const worthRetrying = (e: unknown) =>
-    e instanceof NetworkError || (e instanceof ApiRequestError && (e.status === 429 || (e.status >= 500 && e.status !== 503)));
-
   async function send() {
     if (busy || !waiting.length) return;
     busy = true;
-    let sent = false;
     try {
-      for (let next = waiting[0]; next; next = waiting[0]) {
-        try {
-          await uploadBlob(`/photos/${next.id}?takenAt=${next.takenAt}`, next.blob);
-          sent = true;
-        } catch (e) {
-          if (worthRetrying(e)) break;
-          error = describe(e, t('photos.uploadError'));
-        }
-        waiting = waiting.slice(1);
+      const { refused } = await sendWaitingPhotos();
+      for (const r of refused) {
+        error = describe(r.error, t('photos.uploadError'));
+        await dropPhoto(r.photo.id);
       }
-      if (sent) {
-        await invalidateCache(['/photos']);
-        await load();
-      }
+      const left = await waitingPhotos();
+      const arrived = waiting.length - left.length > refused.length;
+      waiting = left;
+      if (arrived) await load();
     } finally {
       busy = false;
     }

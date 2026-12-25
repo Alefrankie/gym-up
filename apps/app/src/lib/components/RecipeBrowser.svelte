@@ -90,6 +90,7 @@
   async function more() {
     if (!next || loadingMore) return;
     loadingMore = true;
+    error = null;
     try {
       const res = await api(path(next), { schema: recipePageSchema });
       const seen = new Set(items?.map((r) => r.id));

@@ -69,3 +69,4 @@ Private Supabase Storage bucket. Owner-only via signed URLs. Never in public vie
 - 2026-11-04 migrated to DDE from docs/architecture/decisions/005-private-photos.md; status mapped to the code as of today: implemented. Tier computed from reversibility x scope (+ risk overrides). Deciders inferred from repo ownership.
 - 2026-11-04 validation.criteria derived from the Decision text at migration; no evidence recorded yet.
 - 2026-11-04 note: Storage moved from a private Supabase bucket to Cloudflare R2 under DR-0027; the owner-only rule is unchanged.
+- 2026-12-25 note: a photo taken with no signal now waits in the browser storage of its owner's phone (`apps/app/src/lib/offline/photo-queue.ts`) until it is uploaded, and is then removed from there. Signing out, or signing in as another person, deletes the ones still waiting; signing out says so first. The owner-only rule on the server is unchanged.

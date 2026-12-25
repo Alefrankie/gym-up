@@ -50,6 +50,7 @@
   async function more() {
     if (!next || loadingMore) return;
     loadingMore = true;
+    error = null;
     try {
       const res = await api(`/community/members/${id}/workouts?cursor=${encodeURIComponent(next)}`, { schema: communityPageSchema });
       workouts = [...(workouts ?? []), ...res.items];
