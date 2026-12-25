@@ -294,6 +294,11 @@ export class WorkoutView {
       if (r.from === this.#id) onRemap(r.to);
     });
     const local = await loadSnapshot(this.#id);
+    if (local && (await this.#lostPlan(local))) {
+      await this.#buildFromServer();
+      if (this.snap) return;
+      this.error = null; // no signal: what is here still serves
+    }
     if (local) {
       this.#ensureRows(local);
       this.snap = local;
@@ -308,37 +313,50 @@ export class WorkoutView {
     this.#unsubscribe?.();
   }
 
+  /** A copy built without its routine (older versions did it with a workout of another day): only what was done is in it. */
+  async #lostPlan(s: WorkoutSnapshot): Promise<boolean> {
+    if (s.status !== 'in_progress' || !s.exercises.every((e) => e.targetSets === 0)) return false;
+    return (await sync.outbox.pendingSetIds(this.#id)).size === 0 && !(await sync.outbox.hasPendingRemoval(this.#id));
+  }
+
+  /**
+   * The routine a server workout follows. One still under way asks for its own: today's may be another, when it was
+   * started yesterday or is not the day's.
+   */
+  async #planOf(status: WorkoutSnapshot['status'], routineDayId: string) {
+    if (status === 'in_progress') {
+      const own = await cachedGet(`/workouts/routine/${encodeURIComponent(routineDayId)}`, todayWorkoutResponseSchema).catch(() => null);
+      return own?.data.kind === 'workout_day' ? own.data : null;
+    }
+    const today = await cachedGet('/workouts/today', todayWorkoutResponseSchema);
+    return today.data.kind === 'workout_day' && today.data.existingWorkoutId === this.#id ? today.data : null;
+  }
+
   /** Opens a workout this device has no local copy of (history, another device). Needs the server or the cache. */
   async #buildFromServer() {
     const id = this.#id;
     try {
       const detail = await api(`/workouts/${id}`, { schema: workoutDetailSchema });
-      const today = await cachedGet('/workouts/today', todayWorkoutResponseSchema);
-      let exercises: RoutineExerciseDto[] = [];
-      let dayName = detail.routineDayName ?? UNNAMED;
-      let u = session.user?.weightUnit ?? 'kg';
-      if (today.data.kind === 'workout_day' && today.data.existingWorkoutId === id) {
-        exercises = today.data.exercises;
-        dayName = today.data.routineDay.dayName;
-        u = today.data.weightUnit;
-      } else {
-        const seen = new Map<string, RoutineExerciseDto>();
-        for (const e of detail.entries) {
-          if (!seen.has(e.exerciseId)) {
-            seen.set(e.exerciseId, {
-              id: e.exerciseId,
-              exerciseId: e.exerciseId,
-              exerciseName: e.exerciseName,
-              muscleGroup: e.muscleGroup,
-              type: e.exerciseType,
-              isUnilateral: e.isUnilateral,
-              targetSets: 0,
-              targetReps: 10,
-              exerciseOrder: seen.size + 1,
-            });
-          }
-        }
-        exercises = [...seen.values()];
+      const plan = await this.#planOf(detail.workout.status, detail.workout.routineDayId);
+      const dayName = plan?.routineDay.dayName ?? detail.routineDayName ?? UNNAMED;
+      const u = plan?.weightUnit ?? session.user?.weightUnit ?? 'kg';
+      // The plan first, then what was done outside it (an exercise added or replaced on the other device).
+      const exercises: RoutineExerciseDto[] = [...(plan?.exercises ?? [])];
+      const seen = new Set(exercises.map((e) => e.exerciseId));
+      for (const e of detail.entries) {
+        if (seen.has(e.exerciseId)) continue;
+        seen.add(e.exerciseId);
+        exercises.push({
+          id: e.exerciseId,
+          exerciseId: e.exerciseId,
+          exerciseName: e.exerciseName,
+          muscleGroup: e.muscleGroup,
+          type: e.exerciseType,
+          isUnilateral: e.isUnilateral,
+          targetSets: 0,
+          targetReps: 10,
+          exerciseOrder: exercises.length + 1,
+        });
       }
       const built: WorkoutSnapshot = {
         workoutId: id,
