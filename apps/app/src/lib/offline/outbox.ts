@@ -14,7 +14,7 @@
 // A command can be replaced or dropped while it is being sent. Then its outcome is about something nobody wants any
 // more: the newer command stays in its place and is sent next, and a dropped one does not come back.
 
-import type { UpsertSetRequest } from '@gym-up/contracts';
+import type { LogMealRequest, UpsertSetRequest } from '@gym-up/contracts';
 import { ApiRequestError, NetworkError } from '../api/errors';
 import { idb } from './idb';
 
@@ -25,7 +25,9 @@ export type Command =
   | { type: 'finish-workout'; workoutId: string; durationSeconds?: number }
   | { type: 'discard-workout'; workoutId: string }
   | { type: 'mark-supplement'; supplementId: string; day: string; taken: boolean }
-  | { type: 'favorite-exercise'; exerciseId: string; favorite: boolean };
+  | { type: 'favorite-exercise'; exerciseId: string; favorite: boolean }
+  | { type: 'log-meal'; meal: LogMealRequest }
+  | { type: 'delete-meal'; mealId: string };
 
 export interface OutboxItem {
   seq?: number;
@@ -74,11 +76,14 @@ function commandKey(c: Command): string | null {
 
 /**
  * Commands that must keep their order between them. All workouts share one: starting one may answer with another that a
- * queued command still has to finish or cancel. A supplement or a favorite depends on nothing else.
+ * queued command still has to finish or cancel. A supplement, a favorite or a meal depends on nothing else.
  */
 function laneOf(c: Command): string {
   if (c.type === 'mark-supplement') return `supplement:${c.supplementId}`;
   if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
+  // A meal saved and then deleted with no signal must arrive in that order.
+  if (c.type === 'log-meal') return `meal:${c.meal.id}`;
+  if (c.type === 'delete-meal') return `meal:${c.mealId}`;
   return 'workouts';
 }
 
@@ -94,6 +99,8 @@ function retargeted(c: Command, remap: Remap): Command {
       return c.workoutId === remap.from ? { ...c, workoutId: remap.to } : c;
     case 'mark-supplement':
     case 'favorite-exercise':
+    case 'log-meal':
+    case 'delete-meal':
       return c;
   }
 }

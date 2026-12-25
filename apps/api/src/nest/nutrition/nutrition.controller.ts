@@ -29,7 +29,7 @@ import type { User } from '@/lib/contexts/auth/auth.types';
 import { AnalyzeMealUseCase } from '@/lib/contexts/nutrition/application/analyze-meal.use-case';
 import { GetDailyCalorieSummaryUseCase } from '@/lib/contexts/nutrition/application/get-daily-calorie-summary.use-case';
 import { GetNutritionHistoryUseCase } from '@/lib/contexts/nutrition/application/get-nutrition-history.use-case';
-import { LogMealUseCase, formatOfMealKey } from '@/lib/contexts/nutrition/application/log-meal.use-case';
+import { LogMealUseCase, formatOfMealKey, mealMoment } from '@/lib/contexts/nutrition/application/log-meal.use-case';
 import { SetCalorieGoalUseCase } from '@/lib/contexts/nutrition/application/set-calorie-goal.use-case';
 import { NutritionEntryOwnershipError, NutritionEntryRepository } from '@/lib/contexts/nutrition/domain/nutrition-entry-repository';
 import { NutritionGoalRepository } from '@/lib/contexts/nutrition/domain/nutrition-goal-repository';
@@ -101,6 +101,7 @@ export class NutritionController {
       totalFat: body.totalFat,
       foodItems: toFoodItems(body),
       userEdited: body.userEdited,
+      photoDate: mealMoment(body.loggedAt),
       image,
     });
     return toEntryDto(entry);

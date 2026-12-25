@@ -9,26 +9,26 @@
   import { t, dateLocale } from '#lib/i18n';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     analyzeMealResponseSchema,
     calorieGoalSchema,
     dailySummarySchema,
     MEAL_LIMITS,
-    nutritionEntrySchema,
     nutritionHistoryResponseSchema,
     type DailySummaryDto,
+    type LogMealRequest,
     type MealAnalysisDto,
     type NutritionEntryDto,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
-  import { deleteRequest } from '#lib/api/binary';
-  import { cachedGet, invalidateCache } from '#lib/offline/cache';
+  import { cachedGet, invalidateCache, updateCached } from '#lib/offline/cache';
+  import { sync } from '#lib/offline/sync.svelte';
   import { blobToBase64, compressImage } from '#lib/image';
   import { withoutThousands } from '#lib/number-format';
   import { localDay, relativeDay } from '#lib/dates';
   import { facts } from '#lib/facts';
-  import { mealDays, MEALS_SHOWN } from '#lib/meal-days';
+  import { mealDays, MEALS_SHOWN, withChanges } from '#lib/meal-days';
   import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -47,8 +47,13 @@
     image?: Blob;
   }
 
+  const ENTRIES = `/nutrition/entries?limit=${MEALS_SHOWN}`;
   let summary = $state<DailySummaryDto | null>(null);
-  let entries = $state<NutritionEntryDto[]>([]);
+  let listed = $state.raw<NutritionEntryDto[]>([]);
+  /** Saved or deleted on this phone; kept while the screen is open, since a read may have left before they arrived. */
+  let added = $state.raw<NutritionEntryDto[]>([]);
+  let deleted = $state.raw<ReadonlySet<string>>(new Set());
+  const entries = $derived(withChanges(listed, added, deleted));
   /** Until the meals arrive, their sum and "none yet" are not known. */
   let entriesReady = $state(false);
   /** Something on the screen is missing because it could not be loaded. */
@@ -81,12 +86,12 @@
   }
 
   async function load() {
-    const showEntries = (list: NutritionEntryDto[]) => ((entries = list), (entriesReady = true));
+    const showEntries = (list: NutritionEntryDto[]) => ((listed = list), (entriesReady = true));
     try {
       // Each part shows as soon as it arrives.
       await Promise.all([
         cachedGet('/nutrition/summary', dailySummarySchema, { onCached: (c) => (summary = c.data) }).then((r) => (summary = r.data)),
-        cachedGet(`/nutrition/entries?limit=${MEALS_SHOWN}`, nutritionHistoryResponseSchema, { onCached: (c) => showEntries(c.data) }).then((r) => showEntries(r.data)),
+        cachedGet(ENTRIES, nutritionHistoryResponseSchema, { onCached: (c) => showEntries(c.data) }).then((r) => showEntries(r.data)),
       ]);
     } catch (e) {
       error = describe(e, t('nutrition.loadError'));
@@ -95,7 +100,32 @@
 
   onMount(async () => {
     if (page.url.searchParams.get('tab') === 'recetas') tab = 'recipes';
-    if (await session.require()) await load();
+    if (!(await session.require())) return;
+    for (const { command } of await sync.outbox.items()) {
+      if (command.type === 'log-meal') added = [asEntry(command.meal), ...added];
+      if (command.type === 'delete-meal') deleted = new Set([...deleted, command.mealId]);
+    }
+    await load();
+  });
+
+  const asEntry = ({ imageBase64: _, mimeType: __, loggedAt, ...meal }: LogMealRequest): NutritionEntryDto => ({
+    ...meal,
+    totalCalories: Math.round(meal.totalCalories),
+    totalProtein: Math.round(meal.totalProtein),
+    totalCarbs: Math.round(meal.totalCarbs),
+    totalFat: Math.round(meal.totalFat),
+    loggedAt: loggedAt ?? new Date().toISOString(),
+    hasPhoto: false,
+  });
+
+  // Once everything has been sent, the server's copy brings the photo of a meal saved here.
+  let waited = false;
+  $effect(() => {
+    if (sync.pending > 0) waited = true;
+    else if (waited) {
+      waited = false;
+      void untrack(load);
+    }
   });
 
   async function analyze(event: Event) {
@@ -175,19 +205,24 @@
     error = null;
     try {
       const { image, name, ...rest } = draft;
+      // Plain copies: the phone's database refuses reactive ones.
+      const foodItems = $state.snapshot(rest.foodItems);
       const meal = { ...rest, totalCalories: read.calories, totalProtein: read.protein, totalCarbs: read.carbs, totalFat: read.fat };
-      const body = {
+      const body: LogMealRequest = {
         ...meal,
-        foodItems: meal.foodItems.length
-          ? meal.foodItems
+        loggedAt: new Date().toISOString(),
+        foodItems: foodItems.length
+          ? foodItems
           : [{ name: name?.trim() || t('nutrition.meal'), ...read }],
-        ...(image ? { imageBase64: await blobToBase64(image), mimeType: 'image/jpeg' } : {}),
+        ...(image ? { imageBase64: await blobToBase64(image), mimeType: 'image/jpeg' as const } : {}),
       };
-      await api('/nutrition/entries', { body, schema: nutritionEntrySchema, timeoutMs: 45_000 });
+      // On the phone first, so it is never lost for lack of signal; the queue sends it.
+      await sync.enqueue({ type: 'log-meal', meal: body });
+      const entry = asEntry(body);
+      added = [entry, ...added];
+      await updateCached<NutritionEntryDto[]>(ENTRIES, (list) => withChanges(list, [entry], new Set()));
       draft = null;
       notice = t('nutrition.saved');
-      await invalidateCache(['/nutrition']);
-      await load();
     } catch (e) {
       error = describe(e, t('nutrition.saveError'));
     } finally {
@@ -199,9 +234,9 @@
     if (!await askConfirm({ message: t('nutrition.confirmDelete'), confirmLabel: t('common.delete') })) return;
     error = null;
     try {
-      await deleteRequest(`/nutrition/entries/${e.id}`);
-      await invalidateCache(['/nutrition']);
-      await load();
+      await sync.enqueue({ type: 'delete-meal', mealId: e.id });
+      deleted = new Set([...deleted, e.id]);
+      await updateCached<NutritionEntryDto[]>(ENTRIES, (list) => list.filter((x) => x.id !== e.id));
     } catch (err) {
       error = describe(err, t('nutrition.deleteError'));
     }
@@ -248,6 +283,15 @@
   const today = localDay();
   const dayTitle = (day: string) => relativeDay(day, today).replace(/^./, (c) => c.toUpperCase());
   let photo = $state<{ url: string; name: string } | null>(null);
+  /**
+   * Eaten today. Summed here so a meal still waiting to be sent counts; the server's sum is only for the moment
+   * before the meals arrive, or a day with more of them than the list holds.
+   */
+  const consumed = $derived.by(() => {
+    if (!entriesReady) return summary?.consumed ?? 0;
+    const first = days[0]?.day === today ? days[0].calories : 0;
+    return first ?? summary?.consumed ?? 0;
+  });
   let editingGoal = $state(false);
 </script>
 
@@ -316,17 +360,17 @@
 
   {#if summary}
     {@const goal = summary.goal}
-    {@const over = goal !== null && summary.consumed > goal}
+    {@const over = goal !== null && consumed > goal}
     <section class="card hero">
       <p class="total">
-        <span class="big-number kcal" class:over>{Math.round(summary.consumed)}</span>
+        <span class="big-number kcal" class:over>{Math.round(consumed)}</span>
         <span class="muted">{goal ? `/ ${goal} kcal` : 'kcal'}</span>
       </p>
       {#if goal}
-        <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax={goal} aria-valuenow={Math.min(summary.consumed, goal)}>
-          <div class="fill" class:over style="width: {Math.min(100, (summary.consumed / goal) * 100)}%"></div>
+        <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax={goal} aria-valuenow={Math.min(consumed, goal)}>
+          <div class="fill" class:over style="width: {Math.min(100, (consumed / goal) * 100)}%"></div>
         </div>
-        <p class="muted left">{summary.remaining !== null && summary.remaining >= 0 ? t('nutrition.remaining', { n: summary.remaining }) : t('nutrition.over', { n: Math.abs(summary.remaining ?? 0) })}</p>
+        <p class="muted left">{over ? t('nutrition.over', { n: Math.round(consumed - goal) }) : t('nutrition.remaining', { n: Math.round(goal - consumed) })}</p>
       {:else}
         <p class="muted left">{t('nutrition.noGoal')}</p>
       {/if}

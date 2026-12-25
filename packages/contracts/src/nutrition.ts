@@ -47,6 +47,8 @@ export const logMealRequestSchema = mealAnalysisSchema.extend({
   foodItems: z.array(foodItemSchema).max(100),
   imageBase64: z.string().min(1).optional(),
   mimeType: mealMimeTypeSchema.optional(),
+  /** When it was eaten, by the phone's clock: a meal saved with no signal arrives later. Absent means now. */
+  loggedAt: isoDateSchema.optional(),
   /** True when the user changed the AI estimate before saving. */
   userEdited: z.boolean().default(false),
 });

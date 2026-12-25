@@ -23,6 +23,14 @@ export interface LogMealInput {
   photoDate?: Date;
 }
 
+const OLDEST_MS = 60 * 86_400_000;
+
+/** The moment a meal is dated. A phone clock ahead of the server, or a date no queue could explain, means now. */
+export function mealMoment(loggedAt: string | undefined, now = new Date()): Date {
+  const at = loggedAt ? Date.parse(loggedAt) : NaN;
+  return at <= now.getTime() && at >= now.getTime() - OLDEST_MS ? new Date(at) : now;
+}
+
 export const mealKey = (userId: string, id: string, format: PhotoFormat) => `meals/${userId}/${id}.${format}`;
 
 export function formatOfMealKey(storagePath: string): PhotoFormat | null {
@@ -41,6 +49,7 @@ export class LogMealUseCase {
     const existing = await this.entries.findById(input.id, input.userId);
     if (existing) return { entry: existing, created: false };
 
+    const at = input.photoDate ?? new Date();
     let storagePath = '';
     if (input.image && this.storage) {
       storagePath = mealKey(input.userId, input.id, input.image.format);
@@ -52,7 +61,9 @@ export class LogMealUseCase {
           id: input.id,
           userId: input.userId,
           storagePath,
-          photoDate: (input.photoDate ?? new Date()).getTime(),
+          photoDate: at.getTime(),
+          // The day's sum and the order of the list go by this one.
+          createdAt: new Date(Math.floor(at.getTime() / 1000) * 1000),
           totalCalories: Math.round(input.totalCalories),
           totalProtein: Math.round(input.totalProtein),
           totalCarbs: Math.round(input.totalCarbs),

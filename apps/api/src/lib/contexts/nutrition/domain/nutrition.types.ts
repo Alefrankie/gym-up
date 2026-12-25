@@ -147,7 +147,7 @@ export interface NutritionEntryCreateDTO {
   foodItems: FoodItem[];
   aiRawResponse: Record<string, unknown> | null;
   userEdited: boolean;
-  /** Optional explicit createdAt. Used in tests for deterministic ordering. */
+  /** When the meal was eaten; the day's sum goes by it. Absent means now. */
   createdAt?: Date;
 }
 

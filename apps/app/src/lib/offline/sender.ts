@@ -45,5 +45,14 @@ export const sendCommand: Sender = async (command: Command) => {
     case 'favorite-exercise':
       await api(`/exercises/${command.exerciseId}/favorite`, { method: 'PUT', body: { favorite: command.favorite } });
       return;
+    case 'log-meal':
+      // It may carry its photo.
+      await api('/nutrition/entries', { body: command.meal, timeoutMs: 45_000 });
+      return;
+    case 'delete-meal':
+      await api(`/nutrition/entries/${command.mealId}`, { method: 'DELETE' }).catch((e) => {
+        if (!(e instanceof ApiRequestError && e.status === 404)) throw e;
+      });
+      return;
   }
 };

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { NutritionEntryDto } from '@gym-up/contracts';
-import { mealDays, MEALS_SHOWN } from './meal-days';
+import { mealDays, MEALS_SHOWN, withChanges } from './meal-days';
 
 const meal = (day: number, hour: number, totalCalories: number): NutritionEntryDto => ({
   id: crypto.randomUUID(),
@@ -23,4 +23,12 @@ it('groups by the day on the phone, newest first, with the sum of each day', () 
 it('gives no sum for the oldest day of a full list, which may have more meals', () => {
   const list = Array.from({ length: MEALS_SHOWN }, (_, i) => meal(i < 28 ? 9 : 8, 10, 10));
   expect(mealDays(list).map((d) => d.calories)).toEqual([280, null]);
+});
+
+it('adds what the server does not have yet, once, and hides what was deleted', () => {
+  const sent = meal(3, 9, 100);
+  const waiting = meal(3, 10, 200);
+  const gone = meal(3, 11, 300);
+  const list = withChanges([{ ...sent, hasPhoto: true }, gone], [waiting, sent], new Set([gone.id]));
+  expect(list.map((e) => [e.id, e.hasPhoto])).toEqual([[waiting.id, false], [sent.id, true]]);
 });

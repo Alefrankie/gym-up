@@ -12,6 +12,15 @@ export interface MealDay {
   calories: number | null;
 }
 
+/**
+ * The server's list with what this phone changed and the server may not have yet. The server's copy of a meal wins:
+ * it knows whether the photo arrived.
+ */
+export function withChanges(server: NutritionEntryDto[], added: NutritionEntryDto[], deleted: ReadonlySet<string>): NutritionEntryDto[] {
+  const known = new Set(server.map((e) => e.id));
+  return [...added.filter((e) => !known.has(e.id)), ...server].filter((e) => !deleted.has(e.id));
+}
+
 /** The meals by day, newest first. */
 export function mealDays(entries: NutritionEntryDto[]): MealDay[] {
   const days = new Map<string, NutritionEntryDto[]>();

@@ -167,6 +167,12 @@ describe('nutrition', () => {
     await call(base, 'PUT', '/nutrition/goal', { token: s.token, body: { dailyCalorieGoal: 2000 } });
     await call(base, 'POST', '/nutrition/entries', { token: s.token, body: meal({ totalCalories: 700 }) });
     await call(base, 'POST', '/nutrition/entries', { token: s.token, body: meal({ totalCalories: 450 }) });
+    // Eaten two days ago with no signal: not today's. A clock in the future is not believed: today's.
+    const eaten = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const late = await call(base, 'POST', '/nutrition/entries', { token: s.token, body: meal({ totalCalories: 9000, loggedAt: eaten }) });
+    expect(((await late.json()) as { loggedAt: string }).loggedAt).toBe(eaten);
+    const ahead = await call(base, 'POST', '/nutrition/entries', { token: s.token, body: meal({ totalCalories: 0, loggedAt: new Date(Date.now() + 86_400_000).toISOString() }) });
+    expect(Date.parse(((await ahead.json()) as { loggedAt: string }).loggedAt)).toBeLessThanOrEqual(Date.now());
     const summary = dailySummarySchema.parse(await (await call(base, 'GET', '/nutrition/summary', { token: s.token })).json());
     expect(summary).toEqual({ consumed: 1150, goal: 2000, remaining: 850 });
   });
