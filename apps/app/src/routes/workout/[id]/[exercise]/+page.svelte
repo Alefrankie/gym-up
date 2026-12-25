@@ -12,6 +12,8 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { equipment, muscle } from '#lib/labels';
+  import { setClock } from '#lib/offline/set-clock.svelte';
+  import TimerLine from '#lib/components/TimerLine.svelte';
   import { REST_SECONDS, restTimer } from '#lib/offline/rest.svelte';
   import { useWorkoutView } from '#lib/offline/workout-context';
   import { MAX_DROPS } from '#lib/offline/workout-view.svelte';
@@ -107,10 +109,22 @@
 
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+  /** Stops the set's stopwatch: what was held is its time, and the set is done. */
+  function stopClock(n: number) {
+    const r = ex ? view.row(ex.exerciseId, n) : undefined;
+    if (!ex || !r) return;
+    r.seconds = setClock.stop();
+    navigator.vibrate?.(18);
+    void view.commit(ex.exerciseId, n, true);
+  }
+
   async function removeSet(n: number) {
     if (!ex) return;
     const r = view.row(ex.exerciseId, n);
-    if (!r?.completed || await askConfirm({ message: t('workout.removeSetConfirm', { n }), confirmLabel: t('common.remove') })) void view.removeSet(ex, n);
+    if (!r?.completed || await askConfirm({ message: t('workout.removeSetConfirm', { n }), confirmLabel: t('common.remove') })) {
+      if (r?.id && setClock.row === r.id) setClock.cancel();
+      void view.removeSet(ex, n);
+    }
   }
 
   // The kind of set is chosen when the set is added; tapping a set's number marks it done.
@@ -148,7 +162,7 @@
     step={t('workout.exerciseOf', { n: index + 1, total: exercises.length })}
     top={[muscle(ex.muscleGroup), ex.equipment ? equipment(ex.equipment) : null].filter(Boolean).join(' · ')}
   >
-    {#snippet bottom()}{t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
+    {#snippet bottom()}{ex!.restSeconds === 0 ? t('workout.noRest') : t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
     {#if bodyweight && !bodyWeight}<a class="hlink" href="/settings">{t('workout.bodyWeightUnset')}</a>{/if}
   </ExerciseHero>
 
@@ -190,6 +204,8 @@
     onactivate={({ n }) => {
       const r = view.row(ex.exerciseId, n);
       if (!r) return;
+      // Ticking the set being timed stops its clock.
+      if (r.id && setClock.row === r.id) return stopClock(n);
       if (!r.completed) navigator.vibrate?.(18);
       view.commit(ex.exerciseId, n, !r.completed);
     }}
@@ -259,7 +275,22 @@
     }}
     ondropremove={({ n }, i) => view.removeDrop(ex, n, i)}
     onadddrop={({ n }) => view.addDrop(ex, n)}
-  />
+  >
+    {#snippet under(row)}
+      {#if timed && !view.isCompleted}
+        {#if setClock.row === row.id}
+          <div class="clock">
+            <TimerLine label={t('workout.clockRunning')} time={setClock.label} part={setClock.progress} ember={setClock.reached}>
+              <button type="button" onclick={() => setClock.cancel()}>{t('workout.clockDiscard')}</button>
+              <button type="button" class="stop" onclick={() => stopClock(row.n)}><Icon name="stop" size={16} /> {t('workout.clockStop')}</button>
+            </TimerLine>
+          </div>
+        {:else if row.active}
+          <button type="button" class="start" onclick={() => setClock.start(row.id, view.row(ex!.exerciseId, row.n)?.seconds ?? 0)}><Icon name="play" size={16} /> {t('workout.clockStart')}</button>
+        {/if}
+      {/if}
+    {/snippet}
+  </SetRows>
 
   {#if barWeight > 0}<PlateLine weight={barWeight} unit={view.unit} exerciseId={ex.exerciseId} />{/if}
 
@@ -284,6 +315,27 @@
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
 
 <style>
+  .clock {
+    padding: 0 0.9rem 0.5rem;
+    background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  }
+  .clock .stop,
+  .start {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    color: var(--accent-hi);
+    font-weight: 600;
+  }
+  .start {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 0;
+    background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+    box-shadow: none;
+    font-size: var(--t-sm);
+  }
   .round {
     display: grid;
     place-items: center;

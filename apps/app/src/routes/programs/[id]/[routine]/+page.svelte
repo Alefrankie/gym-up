@@ -28,7 +28,9 @@
   import { muscleLoad } from '#lib/muscle-load';
   import { equipment, muscle } from '#lib/labels';
   import { targetText } from '#lib/set-text';
-  import { isTimed } from '#lib/timed';
+  import { clock, isTimed } from '#lib/timed';
+  import { REST_SECONDS } from '#lib/offline/rest.svelte';
+  import Select from '#lib/components/Select.svelte';
   import { saveProgram } from '#lib/programs';
   import { session } from '#lib/session';
   import ExercisePicker from '#lib/components/ExercisePicker.svelte';
@@ -67,6 +69,12 @@
     notes: string | null;
     sets: SetPlan;
   }
+
+  /** Rests to choose from, plus the one a routine already has. */
+  const restOptions = (current: number | null) =>
+    [...new Set([0, 30, 45, 60, REST_SECONDS, 120, 150, 180, 240, 300, ...(current === null ? [] : [current])])]
+      .sort((a, b) => a - b)
+      .map((s) => ({ value: String(s), label: s ? clock(s) : t('workout.noRest') }));
 
   /** Older servers do not say how an exercise is measured: the library does. */
   const measure = (e: { type?: string; exerciseId: string }) => e.type ?? library.find((x) => x.id === e.exerciseId)?.exerciseType;
@@ -401,6 +409,18 @@
     {#if editable}
       <section class="exercise-settings">
         <SetPlanEditor title={t('routine.setsTitle')} type={measure(d)} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
+        <label class="rest-field">
+          <span>{t('routine.rest')}</span>
+          <Select
+            label={t('routine.rest')}
+            value={String(d.restSeconds ?? REST_SECONDS)}
+            options={restOptions(d.restSeconds)}
+            onchange={(v) => {
+              d.restSeconds = Number(v);
+              touch();
+            }}
+          />
+        </label>
       </section>
     {/if}
     <RecentSessions exerciseId={d.exerciseId} unit={session.user?.weightUnit ?? 'kg'} />
@@ -488,6 +508,17 @@
     gap: 0.4rem;
     margin-block: 0.75rem 1.25rem;
     font-size: var(--t-sm);
+  }
+  .rest-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    margin-top: 1rem;
+  }
+  .rest-field > :global(.select) {
+    flex: 0 1 9rem;
   }
   .exercise-settings {
     margin-top: 0.5rem;

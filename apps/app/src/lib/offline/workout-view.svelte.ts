@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { api, ApiRequestError } from '#lib/api/client';
 import { cachedGet } from './cache';
 import { REST_SECONDS, restTimer } from './rest.svelte';
+import { setClock } from './set-clock.svelte';
 import { coachSay } from '#lib/coach/coach.svelte';
 import { reactToSet } from '#lib/coach/triggers';
 import { cancelWorkoutById } from './start-workout';
@@ -517,7 +518,9 @@ export class WorkoutView {
 
   #startRest(ex: RoutineExerciseDto | undefined) {
     // Sets still to do: the Coach talks during the rest and calls you back to the bar when it ends.
-    restTimer.start(REST_SECONDS, this.pendingSets > 0 ? { exercise: ex?.exerciseName } : undefined);
+    const rest = ex?.restSeconds ?? REST_SECONDS;
+    if (rest <= 0) return restTimer.skip();
+    restTimer.start(rest, this.pendingSets > 0 ? { exercise: ex?.exerciseName } : undefined);
   }
 
   // Drops of a drop set (DR-0033): rows with the set's number and `dropIndex` 1, 2, 3…, sent on their own.
@@ -973,6 +976,7 @@ export class WorkoutView {
     await sync.enqueue({ type: 'finish-workout', workoutId: this.#id, durationSeconds });
     await setActiveWorkoutId(null);
     restTimer.skip();
+    setClock.cancel();
     coachSay('finish');
     this.finishing = false;
     // The summary is the reward: time, volume, records and sharing.

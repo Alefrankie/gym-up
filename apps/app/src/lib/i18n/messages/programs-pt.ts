@@ -112,6 +112,7 @@ export const pt: Record<keyof typeof es, string> = {
   'routine.weekday': 'Dias previstos (opcional)',
   'routine.replaceExercise': 'Substituir exercício',
   'routine.setsTitle': 'Séries nesta rotina',
+  'routine.rest': 'Descanso entre séries',
   'routine.logPastTitle': 'Em que dia treinaste?',
   'routine.logPastHint': 'Para treinos de antes de teres a app. Aqui não se conta o tempo.',
   'routine.otherDate': 'Outra data',

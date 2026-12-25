@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { onDestroy, onMount, type Snippet } from 'svelte';
   import { restTimer } from '#lib/offline/rest.svelte';
+  import { setClock } from '#lib/offline/set-clock.svelte';
   import { WorkoutView } from '#lib/offline/workout-view.svelte';
   import { provideWorkoutView } from '#lib/offline/workout-context';
   import { t } from '#lib/i18n';
@@ -32,7 +33,7 @@
       if (document.visibilityState === 'hidden') {
         away = true;
         // The rest timer already owns Android's one scheduled voice alarm.
-        if (!coachVoice.enabled || !coachVoice.inApp || restTimer.seconds > 0 || !view.snap || view.isCompleted) return;
+        if (!coachVoice.enabled || !coachVoice.inApp || restTimer.seconds > 0 || setClock.row || !view.snap || view.isCompleted) return;
         const line = coachLine('leftApp');
         if (line) void coachVoice.scheduleAt(line.text, line.locale, Date.now() + 2500).then((ok) => {
           if (ok && away) scheduled = true;

@@ -49,6 +49,7 @@
     "#lib/session": "./src/lib/session.svelte.ts",
     "#lib/offline/sync.svelte": "./src/lib/offline/sync.svelte.ts",
     "#lib/offline/rest.svelte": "./src/lib/offline/rest.svelte.ts",
+    "#lib/offline/set-clock.svelte": "./src/lib/offline/set-clock.svelte.ts",
     "#lib/offline/workout-view.svelte": "./src/lib/offline/workout-view.svelte.ts",
     "#lib/i18n": "./src/lib/i18n/index.svelte.ts",
     "#lib/nudge.svelte": "./src/lib/nudge.svelte.ts",

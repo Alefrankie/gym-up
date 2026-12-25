@@ -52,6 +52,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |
 | Ficha de ejercicio | `ExerciseInfo`, `ExerciseScreen` | |
 | Filas de series | `SetRows` | `mode="log"` (check) o `"plan"` (quitar); mismo aspecto. `SetPlanEditor` lo envuelve para rutinas. `timed`: la celda de reps es un reloj (`clock`/`parseClock`, `src/lib/timed.ts`); `unweighted`: sin celda de peso (cardio). |
+| Línea de tiempo en marcha | `TimerLine` | Descanso (`RestCountdown`, se vacía) y cronómetro de serie (`setClock`, se llena; `ember` al llegar a lo previsto). Con texto grande los botones bajan a otra línea. |
 | Discos por lado | `PlateLine` | Bajo las series con barra ([DR-0045](../../../decisions/DR-0045-plates-per-side.md)): dibujo del extremo, discos y barra; al tocar, `Dropdown` de barras. |
 | Últimas sesiones | `RecentSessions` | Única vista del historial reciente; enlaza al progreso. |
 | Récords | `RecordsList` | Mejor serie de cada ejercicio ([DR-0020](../../../decisions/DR-0020-personal-records.md)), en Progreso. Cinco y «Ver los N». «Nuevo» solo si supera una marca anterior en los últimos 7 días. |

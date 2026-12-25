@@ -4,6 +4,7 @@ import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHist
 import { api } from '../api/client';
 import { invalidateCache, updateCached } from './cache';
 import { restTimer } from './rest.svelte';
+import { setClock } from './set-clock.svelte';
 import { sync } from './sync.svelte';
 import { deleteSnapshot, getActiveWorkoutId, loadSnapshot, saveSnapshot, setActiveWorkoutId } from './workout-session';
 
@@ -62,6 +63,7 @@ export async function cancelWorkoutById(id: string): Promise<void> {
   await deleteSnapshot(id);
   if ((await getActiveWorkoutId()) === id) await setActiveWorkoutId(null);
   restTimer.skip();
+  setClock.cancel();
   // The cached copy of today's routine may still say "in progress": fix it so Inicio offers to start again.
   await updateCached<TodayWorkoutResponse>('/workouts/today', (d) =>
     d.kind === 'workout_day' && d.existingWorkoutId === id ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d,

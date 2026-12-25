@@ -32,6 +32,7 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n';
   import { weightText } from '#lib/weight';
   import Icon from './Icon.svelte';
@@ -73,6 +74,7 @@
     ondropcheck,
     ondropremove,
     onadddrop,
+    under,
   }: {
     mode: 'log' | 'plan';
     rows: SetRowItem[];
@@ -107,6 +109,8 @@
     ondropcheck?: (row: SetRowItem, i: number) => void;
     ondropremove?: (row: SetRowItem, i: number) => void;
     onadddrop?: (row: SetRowItem) => void;
+    /** Log: a line of its own under a set, e.g. its stopwatch. */
+    under?: Snippet<[SetRowItem]>;
   } = $props();
 
   const log = $derived(mode === 'log');
@@ -215,6 +219,7 @@
             <button type="button" class="del" disabled={disabled || rows.length <= 1 || !onremove} aria-label={t('plan.removeSet', { n: r.n })} onclick={() => onremove?.(r)}><Icon name="x" size={18} /></button>
           {/if}
         </div>
+        {#if log}{@render under?.(r)}{/if}
         {#if log && restAfter === r.n}<div class="inrest"><RestCountdown inline /></div>{/if}
         {#if log && r.type === 'drop'}
           {#each r.drops ?? [] as d, i (d.id)}
@@ -506,7 +511,8 @@
   }
   .heads {
     color: var(--faint);
-    font-size: var(--t-xs);
+    /* Three captions side by side: large text stops before they touch. */
+    font-size: min(var(--t-xs), 4vw);
     font-weight: 500;
     text-align: center;
   }
