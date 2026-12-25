@@ -138,6 +138,16 @@ describe('Outbox', () => {
     expect(tried).toEqual(['upsert-set', 'mark-supplement']);
   });
 
+  it('sends only the last calorie goal, and clearing it counts as one', async () => {
+    const sent: Command[] = [];
+    const outbox = new Outbox(async (c) => void sent.push(c), now);
+    await outbox.enqueue({ type: 'calorie-goal', goal: 2000 });
+    await outbox.enqueue({ type: 'calorie-goal', goal: null });
+
+    await outbox.drain();
+    expect(sent).toEqual([{ type: 'calorie-goal', goal: null }]);
+  });
+
   it('stops at once when the whole service is unavailable', async () => {
     let calls = 0;
     const outbox = new Outbox(async () => { calls++; throw new ApiRequestError(503, 'down'); }, now);

@@ -28,7 +28,8 @@ export type Command =
   | { type: 'favorite-exercise'; exerciseId: string; favorite: boolean }
   | { type: 'log-meal'; meal: LogMealRequest }
   | { type: 'edit-meal'; mealId: string; changes: UpdateMealRequest }
-  | { type: 'delete-meal'; mealId: string };
+  | { type: 'delete-meal'; mealId: string }
+  | { type: 'calorie-goal'; goal: number | null };
 
 export interface OutboxItem {
   seq?: number;
@@ -72,6 +73,7 @@ function commandKey(c: Command): string | null {
   if (c.type === 'mark-supplement') return `supplement:${c.supplementId}:${c.day}`;
   // Starring and unstarring the same exercise: only the last tap matters (DR-0041).
   if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
+  if (c.type === 'calorie-goal') return c.type;
   return null;
 }
 
@@ -85,6 +87,7 @@ function laneOf(c: Command): string {
   // A meal saved and then corrected or deleted with no signal must arrive in that order.
   if (c.type === 'log-meal') return `meal:${c.meal.id}`;
   if (c.type === 'edit-meal' || c.type === 'delete-meal') return `meal:${c.mealId}`;
+  if (c.type === 'calorie-goal') return c.type;
   return 'workouts';
 }
 
@@ -103,6 +106,7 @@ function retargeted(c: Command, remap: Remap): Command {
     case 'log-meal':
     case 'edit-meal':
     case 'delete-meal':
+    case 'calorie-goal':
       return c;
   }
 }

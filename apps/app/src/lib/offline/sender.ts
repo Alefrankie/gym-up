@@ -55,6 +55,9 @@ export const sendCommand: Sender = async (command: Command) => {
         if (!(e instanceof ApiRequestError && e.status === 404 && e.code === 'NutritionEntryNotFoundError')) throw e;
       });
       return;
+    case 'calorie-goal':
+      await api('/nutrition/goal', { method: 'PUT', body: { dailyCalorieGoal: command.goal } });
+      return;
     case 'delete-meal':
       await api(`/nutrition/entries/${command.mealId}`, { method: 'DELETE' }).catch((e) => {
         if (!(e instanceof ApiRequestError && e.status === 404)) throw e;

@@ -22,7 +22,7 @@
     type UpdateMealRequest,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
-  import { cachedGet, invalidateCache, updateCached } from '#lib/offline/cache';
+  import { cachedGet, updateCached } from '#lib/offline/cache';
   import { sync } from '#lib/offline/sync.svelte';
   import { blobToBase64, compressImage } from '#lib/image';
   import { withoutThousands } from '#lib/number-format';
@@ -55,6 +55,8 @@
   }
 
   let summary = $state<DailySummaryDto | null>(null);
+  /** The goal set on this phone, which the server may not have yet. */
+  let goalSet = $state<{ goal: number | null } | null>(null);
   let listed = $state.raw<NutritionEntryDto[]>([]);
   /** Saved or deleted on this phone; kept while the screen is open, since a read may have left before they arrived. */
   let added = $state.raw<NutritionEntryDto[]>([]);
@@ -112,6 +114,7 @@
     for (const { command } of await sync.outbox.items()) {
       if (command.type === 'log-meal') added = [asEntry(command.meal), ...added];
       if (command.type === 'edit-meal') correct(command.mealId, command.changes);
+      if (command.type === 'calorie-goal') goalSet = { goal: command.goal };
       if (command.type === 'delete-meal') deleted = new Set([...deleted, command.mealId]);
     }
     await load();
@@ -288,10 +291,11 @@
     }
     savingGoal = true;
     try {
-      await api('/nutrition/goal', { method: 'PUT', body: parsed.data, schema: calorieGoalSchema });
+      const goal = parsed.data.dailyCalorieGoal;
+      await sync.enqueue({ type: 'calorie-goal', goal });
+      goalSet = { goal };
       editingGoal = false;
-      await invalidateCache(['/nutrition']);
-      await load();
+      await updateCached<DailySummaryDto>('/nutrition/summary', (s) => ({ ...s, goal, remaining: goal === null ? null : goal - s.consumed }));
     } catch (e) {
       error = describe(e, t('nutrition.goalSaveError'));
     } finally {
@@ -403,7 +407,7 @@
   {/if}
 
   {#if summary}
-    {@const goal = summary.goal}
+    {@const goal = goalSet ? goalSet.goal : summary.goal}
     {@const over = goal !== null && consumed > goal}
     <section class="card hero">
       <p class="total">
