@@ -47,6 +47,14 @@ it('a routine that states less than was lifted last time is offered that weight,
   expect(view.stepUp(ex())).toBeNull();
 });
 
+it('the list says the weight of today, not the last one', async () => {
+  const before = view.todayWeight(ex());
+  const { from, to } = view.stepUp(ex())!;
+  expect(before).toBe(from);
+  await view.takeStepUp(ex());
+  expect(view.todayWeight(ex())).toBe(to);
+});
+
 it('without weight to raise, offers one more rep, or five more seconds on a hold', async () => {
   ex().type = 'bodyweight_reps';
   ex().last!.sets = [{ weight: 0, reps: 12 }, { weight: 0, reps: 8 }];

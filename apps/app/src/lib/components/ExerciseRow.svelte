@@ -18,6 +18,7 @@
     href,
     onclick,
     progress,
+    weight,
     sets,
     lines = false,
     onmenu,
@@ -31,6 +32,8 @@
     onclick?: () => void;
     /** Sets done out of total, when the workout is under way. */
     progress?: { done: number; total: number };
+    /** What it is done with today, in `unit`. Without it, what the plan states, or else the last time's. */
+    weight?: number;
     /** Logged sets to list under the name (summary of a workout). */
     sets?: { n: number; /** Time in seconds, on an exercise done by time. */ seconds?: number; /** Metres of a cardio set. */ distanceM?: number; reps: number; repsRight?: number | null; weight: number; body?: number | null; type: SetType; drops?: { reps: number; weight: number }[]; record?: boolean }[];
     /** Sets as chips ("14 × 15 kg", equal ones in a row joined as "· 3 sets") with the exercise volume under them: the finished-workout summary. */
@@ -44,6 +47,12 @@
   } = $props();
 
   const finished = $derived(!!progress && progress.total > 0 && progress.done >= progress.total);
+
+  const load = $derived.by(() => {
+    if (weight !== undefined) return weight;
+    const kg = ex.sets?.find((s) => s.type !== 'warmup')?.weight ?? ex.last?.weight;
+    return kg ? toDisplay(kg, unit) : 0;
+  });
 
   type LoggedSet = NonNullable<typeof sets>[number];
   /** Reps of a set as read aloud: "10", or per side "I 10 / D 8" when a unilateral set's sides differ (DR-0040). */
@@ -78,7 +87,7 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        <Facts of={[ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), targetText(ex), !!ex.last?.weight && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`]} />
+        <Facts of={[ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), targetText(ex), load > 0 && `${weightText(load)} ${unit}`]} />
       </span>
     {/if}
   </span>

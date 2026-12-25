@@ -423,7 +423,7 @@
   label={(ex) => exerciseName(ex.exerciseName)}
 >
   {#snippet row(ex, _i, menu)}
-    <div class="vt" style:view-transition-name={view.isCompleted ? undefined : `ex-${ex.exerciseId}`}><ExerciseRow onmenu={menu} {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.isCompleted ? undefined : view.progress(ex)} sets={view.isCompleted ? view.doneSets(ex) : undefined} lines={view.isCompleted} compact={!view.isCompleted} inset={view.isCompleted} /></div>
+    <div class="vt" style:view-transition-name={view.isCompleted ? undefined : `ex-${ex.exerciseId}`}><ExerciseRow onmenu={menu} {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.isCompleted ? undefined : view.progress(ex)} weight={view.todayWeight(ex)} sets={view.isCompleted ? view.doneSets(ex) : undefined} lines={view.isCompleted} compact={!view.isCompleted} inset={view.isCompleted} /></div>
   {/snippet}
 </SortableRows>
 {#if !view.isCompleted}
@@ -431,7 +431,7 @@
     <SectionHeader title={t('workout.doneCount', { n: finishedList.length })} />
     <div class="done-list">
       {#each finishedList as ex (ex.exerciseId)}
-        <ExerciseRow {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.progress(ex)} compact />
+        <ExerciseRow {ex} unit={view.unit} href={`/workout/${id}/${ex.exerciseId}`} progress={view.progress(ex)} weight={view.todayWeight(ex)} compact />
       {/each}
     </div>
   {/if}

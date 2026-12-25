@@ -760,6 +760,11 @@ export class WorkoutView {
     return first !== undefined && first > 0 && toDisplay(first, this.unit) < last && working.every((s, i) => stated[i] === first && s.r!.weight === toDisplay(first, this.unit));
   }
 
+  /** The weight its working sets carry today, in the unit shown; 0 when there is none to say. */
+  todayWeight(ex: RoutineExerciseDto): number {
+    return mainWeight(this.setNumbers(ex).map((n) => this.row(ex.exerciseId, n)).filter((r) => !!r && r.type !== 'warmup') as { weight: number }[]);
+  }
+
   /** Whether progress on it is measured in weight: not on a hold, a run, a push-up or a band. */
   #loaded(ex: RoutineExerciseDto): boolean {
     return !this.isTimed(ex) && !this.isBodyweight(ex) && ex.equipment !== 'band';
