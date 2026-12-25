@@ -35,6 +35,7 @@ export class SqliteProgressRepository implements ProgressRepository {
         reps: workoutEntries.reps,
         repsRight: workoutEntries.repsRight,
         durationSeconds: workoutEntries.durationSeconds,
+        distanceM: workoutEntries.distanceM,
         weight: workoutEntries.weight,
       })
       .from(workoutEntries)

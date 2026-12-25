@@ -29,6 +29,8 @@ export interface ChartDataPoint {
   /** Longest set and total time of the day, in seconds; only on a day with sets done by time. */
   seconds?: number;
   totalSeconds?: number;
+  /** Metres covered that day; only when a cardio set noted its distance. */
+  totalDistanceM?: number;
 }
 
 /**

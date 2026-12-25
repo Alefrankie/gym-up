@@ -5,8 +5,11 @@ import { weightText, type WeightUnit } from '#lib/weight';
 export const distanceUnit = (unit: WeightUnit): 'km' | 'mi' => (unit === 'lbs' ? 'mi' : 'km');
 const metresPer = (unit: WeightUnit): number => (unit === 'lbs' ? 1609.344 : 1000);
 
+/** Stored metres in the unit shown, two decimals at most. */
+export const toDistance = (metres: number, unit: WeightUnit): number => Math.round((metres / metresPer(unit)) * 100) / 100;
+
 /** Stored metres as their box shows them, without the unit: "5,2". */
-export const distanceValue = (metres: number, unit: WeightUnit): string => weightText(metres / metresPer(unit));
+export const distanceValue = (metres: number, unit: WeightUnit): string => weightText(toDistance(metres, unit));
 
 /** A distance to be read: "5,2 km", never split between two lines. */
 export const distanceText = (metres: number, unit: WeightUnit): string => `${distanceValue(metres, unit)}\u00a0${distanceUnit(unit)}`;

@@ -25,6 +25,8 @@ export const chartPointSchema = z.object({
   /** Longest set and total time of the day, in seconds; only when it had sets done by time. */
   seconds: z.number().optional(),
   totalSeconds: z.number().optional(),
+  /** Metres covered in the day's cardio sets; only when one noted its distance. */
+  totalDistanceM: z.number().optional(),
 });
 export type ChartPointDto = z.infer<typeof chartPointSchema>;
 

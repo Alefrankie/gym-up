@@ -156,6 +156,13 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
     expect(aggregateByDate([hold(45), hold(60)])).toEqual([{ date: '2026-08-01', weight: 0, volume: 0, reps: 0, totalReps: 0, seconds: 60, totalSeconds: 105 }]);
   });
 
+  it('adds up the distance of the day, and leaves it out when no set noted it', () => {
+    const at = new Date('2026-08-01T12:00:00Z');
+    const run = (distanceM: number | null) => ({ workoutDate: at, reps: 1, weight: 0, durationSeconds: 600, distanceM });
+    expect(aggregateByDate([run(2000), run(null), run(1500)])[0]).toMatchObject({ totalSeconds: 1800, totalDistanceM: 3500 });
+    expect(aggregateByDate([run(null)])[0]).not.toHaveProperty('totalDistanceM');
+  });
+
   it('orders results by date ASC', async () => {
     const wid1 = await seedWorkout(new Date('2026-08-02T12:00:00Z'));
     const wid2 = await seedWorkout(new Date('2026-07-25T12:00:00Z'));

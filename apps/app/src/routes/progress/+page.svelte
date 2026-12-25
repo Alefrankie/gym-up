@@ -9,6 +9,7 @@
   import SessionBars from '#lib/components/SessionBars.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { distanceUnit, toDistance } from '#lib/distance';
   import { clock } from '#lib/timed';
   import { muscle } from '#lib/labels';
   import { toDisplay, toDisplayVolume } from '#lib/weight';
@@ -153,7 +154,8 @@
   let historyReady = $state(false);
   let exerciseId = $state('');
   let range = $state<DateRange>('30d');
-  let metric = $state<'weight' | 'volume'>('weight');
+  type Metric = 'weight' | 'volume' | 'distance';
+  let picked = $state<Metric>('weight');
   let points = $state.raw<ChartPointDto[]>([]);
   const chartKnown = $derived(historyReady || points.length > 0);
   let error = $state<string | null>(null);
@@ -164,20 +166,24 @@
   const unit = $derived(session.user?.weightUnit ?? 'kg');
   /** Pull-ups or push-ups without added weight: nothing in kilos ever moves, the reps do (as in the records). */
   const byTime = $derived(points.some((p) => p.seconds));
-  /** Days noted in reps before times existed cannot stand next to a time. */
-  const drawn = $derived(byTime ? points.filter((p) => p.seconds) : points);
   const byReps = $derived(!byTime && points.length > 0 && points.every((p) => p.weight === 0 && p.reps !== undefined));
-  const metrics = $derived<{ value: 'weight' | 'volume'; label: string }[]>([
+  const metrics = $derived<{ value: Metric; label: string }[]>([
     { value: 'weight', label: t(byTime ? 'progress.longestSet' : byReps ? 'progress.bestSet' : 'progress.maxWeight') },
     { value: 'volume', label: t(byTime ? 'progress.totalTime' : byReps ? 'progress.totalReps' : 'progress.volume') },
+    ...(points.some((p) => p.totalDistanceM) ? [{ value: 'distance' as const, label: t('workout.distance') }] : []),
   ]);
+  /** The one picked, unless the exercise now chosen has no distance. */
+  const metric = $derived<Metric>(metrics.some((m) => m.value === picked) ? picked : 'weight');
+  const byClock = $derived(byTime && metric !== 'distance');
+  /** Days noted in reps before times existed cannot stand next to a time, nor days without a distance next to one. */
+  const drawn = $derived(metric === 'distance' ? points.filter((p) => p.totalDistanceM) : byTime ? points.filter((p) => p.seconds) : points);
   /** Weights keep the quarter kilo; a session's volume reads better whole. */
   const convert = (kg: number) => {
     if (metric === 'volume') return toDisplayVolume(kg, unit);
     return Math.round(toDisplay(kg, unit) * 100) / 100;
   };
   const values = $derived(
-    byTime ? drawn.map((p) => (metric === 'weight' ? p.seconds : p.totalSeconds) ?? 0) : byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
+    metric === 'distance' ? drawn.map((p) => toDistance(p.totalDistanceM!, unit)) : byTime ? drawn.map((p) => (metric === 'weight' ? p.seconds : p.totalSeconds) ?? 0) : byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
   );
 
   const reason = (e: unknown, fallback: string) =>
@@ -376,12 +382,13 @@
           <p class="muted">{t('progress.noData')}</p>
         {:else}
           <!-- Variant 2 (DR-0037): the shared per-session bars; the metric tabs sit between tiles and bars. -->
-          <SessionBars {values} dates={drawn.map((p) => p.date)} format={byTime ? clock : undefined} unit={byTime ? '' : byReps ? tn('progress.repsUnit', 2) : unit} label={metrics.find((m) => m.value === metric)!.label}>
+          <SessionBars {values} dates={drawn.map((p) => p.date)} format={byClock ? clock : undefined} unit={metric === 'distance' ? distanceUnit(unit) : byTime ? '' : byReps ? tn('progress.repsUnit', 2) : unit} label={metrics.find((m) => m.value === metric)!.label}>
             {#snippet controls()}
               <Segmented
                 style="margin: 0.75rem 0"
                 ariaLabel={t('progress.metric')}
-                bind:value={metric}
+                value={metric}
+                onchange={(v) => (picked = v)}
                 options={metrics}
               />
             {/snippet}

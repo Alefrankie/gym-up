@@ -24,6 +24,8 @@ export interface RawEntry {
   repsRight?: number | null;
   /** Time in seconds of a set done by time; null/absent otherwise. */
   durationSeconds?: number | null;
+  /** Metres of a cardio set; null/absent when not noted. */
+  distanceM?: number | null;
   weight: number; // kg
 }
 
