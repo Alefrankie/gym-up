@@ -11,6 +11,9 @@ export const weightUnit = (): WeightUnit => session.user?.weightUnit ?? 'kg';
 /** Stored kilos in the unit shown. */
 export const toDisplay = (kg: number, unit: WeightUnit): number => (unit === 'lbs' ? Math.round(kg * KG_TO_LBS * 10) / 10 : kg);
 
+/** A load typed in the unit shown, as stored. Three decimals, so 135 lbs come back as 135 and not 134.9. */
+export const toKg = (value: number, unit: WeightUnit): number => (unit === 'lbs' ? Math.round((value / KG_TO_LBS) * 1000) / 1000 : value);
+
 /**
  * The same weight, only to be read. A set logged in pounds is stored as 41.957 kg: that reads as 42, the nearest
  * quarter, or with one decimal when no quarter is close. Never for a field or a comparison.
@@ -43,9 +46,12 @@ export const bigVolume = (kg: number, unit: WeightUnit = weightUnit()): { value:
  */
 export const weightText = (value: number): string => value.toLocaleString(dateLocale(), { maximumFractionDigits: 2, useGrouping: false });
 
-/** What was typed in a weight box, with a comma or a dot; null when it is empty, negative or not a number. */
-export function parseWeight(text: string): number | null {
+/** The heaviest load a set takes, in the unit shown: 500 kg. More is a slip, such as 825 for 82,5. */
+export const maxWeight = (unit: WeightUnit): number => (unit === 'lbs' ? 1102 : 500);
+
+/** What was typed in a weight box, with a comma or a dot; null when it is empty, negative, too heavy or not a number. */
+export function parseWeight(text: string, unit: WeightUnit = weightUnit()): number | null {
   const raw = text.trim().replace(',', '.');
   const value = Number(raw);
-  return raw !== '' && Number.isFinite(value) && value >= 0 ? value : null;
+  return raw !== '' && value >= 0 && value <= maxWeight(unit) ? value : null;
 }

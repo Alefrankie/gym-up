@@ -7,3 +7,6 @@ export function fixedNumber(value: number, locale: string, decimals: number): st
   if (!format) formats.set(key, (format = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })));
   return format.format(value);
 }
+
+/** A whole figure as people write it, thousands mark included: "2.200", "2,200" and "2 200" are 2200. */
+export const withoutThousands = (text: string): string => (/^\d{1,2}[.,\s]\d{3}$/.test(text.trim()) ? text.trim().replace(/\D/, '') : text.trim());

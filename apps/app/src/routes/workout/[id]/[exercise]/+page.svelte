@@ -13,7 +13,7 @@
   import { REST_SECONDS, restTimer } from '#lib/offline/rest.svelte';
   import { useWorkoutView } from '#lib/offline/workout-context';
   import { MAX_DROPS } from '#lib/offline/workout-view.svelte';
-  import type { SetType } from '@gym-up/contracts';
+  import { PROGRAM_LIMITS, type SetType } from '@gym-up/contracts';
   import { t, tn } from '#lib/i18n';
   import Icon from '#lib/components/Icon.svelte';
   import SetTypeBadge from '#lib/components/SetTypeBadge.svelte';
@@ -162,7 +162,7 @@
           onclick={() => (splitAsked = !splitAsked)}>{t('workout.splitSides')}</button>
       {/if}
       {#if !view.isCompleted}
-        <button bind:this={addButton} type="button" class="text-action" aria-haspopup="listbox" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
+        <button bind:this={addButton} type="button" class="text-action" disabled={(view.setNumbers(ex).at(-1) ?? 0) >= PROGRAM_LIMITS.maxSets} aria-haspopup="listbox" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /> {t('workout.addShort')}</button>
         {#if adding && addButton}
           <Dropdown anchor={addButton} options={addOptions} ariaLabel={t('workout.addShort')} onpick={(type) => void addSet(type)} onclose={() => (adding = false)}>
             {#snippet lead(o)}<SetTypeBadge type={o.value} n={view.setNumbers(ex!).length + 1} size="md" />{/snippet}
@@ -207,7 +207,7 @@
       if (!r) return;
       if (phase === 'input') r.awaitingHistory = false;
       if (phase !== 'change') return;
-      const weight = parseWeight(input.value);
+      const weight = parseWeight(input.value, view.unit);
       if (weight === null || r.weight === weight) {
         input.value = weightText(r.weight);
         return;
@@ -230,7 +230,7 @@
         const value = Number(input.value);
         if (Number.isInteger(value) && value >= 1 && value <= 100) d.reps = value;
       } else {
-        const value = parseWeight(input.value);
+        const value = parseWeight(input.value, view.unit);
         if (value !== null) d.weight = value;
       }
     }}

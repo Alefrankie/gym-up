@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema, isoDateSchema, setPlanSchema, setTypeSchema, weightUnitSchema } from './common';
+import { PROGRAM_LIMITS } from './programs';
 
 /**
  * Body weight of the profile when the set was logged, in kg. Only bodyweight sets carry it; it is a
@@ -60,7 +61,7 @@ export type WorkoutEntryDto = z.infer<typeof workoutEntrySchema>;
 export const upsertSetRequestSchema = z.object({
   id: idSchema,
   exerciseId: z.string().min(1),
-  setNumber: z.number().int().min(1).max(10),
+  setNumber: z.number().int().min(1).max(PROGRAM_LIMITS.maxSets),
   /** Reps; for a unilateral exercise, the left side (DR-0040). */
   reps: z.number().int().min(1).max(100),
   /**

@@ -90,6 +90,10 @@ const LBS_TO_KG = 0.453592;
 export class LogSetUseCase {
   constructor(private readonly workoutRepository: WorkoutRepository) {}
 
+  private kilos(input: LogSetInput): number {
+    return input.weightUnit === 'lbs' ? input.weight * LBS_TO_KG : input.weight;
+  }
+
   async execute(input: LogSetInput): Promise<LogSetResult> {
     // 1. Validate inputs.
     this.validate(input);
@@ -104,8 +108,7 @@ export class LogSetUseCase {
     }
 
     // 3. Convert weight to kg if user is on lbs.
-    const weightKg =
-      input.weightUnit === 'lbs' ? input.weight * LBS_TO_KG : input.weight;
+    const weightKg = this.kilos(input);
 
     // 4. Find existing entry for (workoutId, exerciseId, setNumber, dropIndex).
     const allEntries = await this.workoutRepository.findEntries(input.workoutId);
@@ -195,10 +198,10 @@ export class LogSetUseCase {
     }
     if (
       input.weight < WorkoutEntryRules.MinWeight ||
-      input.weight > WorkoutEntryRules.MaxWeight
+      this.kilos(input) > WorkoutEntryRules.MaxWeight
     ) {
       throw new LogSetValidationError(
-        `weight out of range: ${input.weight} (must be ${WorkoutEntryRules.MinWeight}..${WorkoutEntryRules.MaxWeight})`,
+        `weight out of range: ${input.weight} ${input.weightUnit} (must be ${WorkoutEntryRules.MinWeight}..${WorkoutEntryRules.MaxWeight} kg)`,
       );
     }
     const drop = input.dropIndex ?? 0;

@@ -24,6 +24,7 @@
   import { deleteRequest } from '#lib/api/binary';
   import { cachedGet, invalidateCache } from '#lib/offline/cache';
   import { blobToBase64, compressImage } from '#lib/image';
+  import { withoutThousands } from '#lib/number-format';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import FirstStep from '#lib/components/FirstStep.svelte';
@@ -169,7 +170,7 @@
     event.preventDefault();
     if (savingGoal) return;
     error = null;
-    const value = goalInput.trim() === '' ? null : Number(goalInput);
+    const value = goalInput.trim() === '' ? null : Number(withoutThousands(goalInput));
     const parsed = calorieGoalSchema.safeParse({ dailyCalorieGoal: value });
     if (!parsed.success) {
       error = t('nutrition.goalInvalid');

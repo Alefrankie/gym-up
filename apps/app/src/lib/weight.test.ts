@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '#lib/i18n';
-import { bigVolume, bodyToDisplay, bodyToKg, parseWeight, volumeText, weightText } from './weight';
+import { bigVolume, bodyToDisplay, bodyToKg, parseWeight, toDisplay, toKg, volumeText, weightText } from './weight';
 
 const inLanguage = (l: 'es' | 'en' | 'pt') => vi.spyOn(i18n, 'locale', 'get').mockReturnValue(l);
 afterEach(() => vi.restoreAllMocks());
@@ -19,7 +19,7 @@ describe('weights', () => {
   it('reads back what it shows, in every language', () => {
     for (const l of ['es', 'en', 'pt'] as const) {
       inLanguage(l);
-      for (const v of [0, 2.5, 41.25, 100, 1000, 12500.5]) expect(parseWeight(weightText(v))).toBe(v);
+      for (const v of [0, 2.5, 41.25, 100, 499.5]) expect(parseWeight(weightText(v))).toBe(v);
     }
   });
 
@@ -42,5 +42,16 @@ describe('weights', () => {
     expect(parseWeight('')).toBeNull();
     expect(parseWeight('-5')).toBeNull();
     expect(parseWeight('abc')).toBeNull();
+  });
+
+  it('refuses a load nobody lifts, in either unit', () => {
+    expect(parseWeight('825', 'kg')).toBeNull();
+    expect(parseWeight('825', 'lbs')).toBe(825);
+    expect(parseWeight('1500', 'lbs')).toBeNull();
+  });
+
+  it('gives back the pounds that were planned', () => {
+    for (let lb = 0; lb <= 1100; lb += 2.5) expect(toDisplay(toKg(lb, 'lbs'), 'lbs')).toBe(lb);
+    expect(toKg(42.5, 'kg')).toBe(42.5);
   });
 });

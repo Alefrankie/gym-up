@@ -17,6 +17,7 @@
   import { blobToBase64, compressImage } from '#lib/image';
   import { photoMime, RECIPE_TAGS, tagKey } from '#lib/recipes';
   import { askConfirm } from '#lib/confirm.svelte';
+  import { withoutThousands } from '#lib/number-format';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -199,7 +200,7 @@
       tags,
       macros: macrosOn
         ? {
-            calories: decOrNull(macros.calories)!,
+            calories: decOrNull(withoutThousands(macros.calories))!,
             protein: decOrNull(macros.protein)!,
             carbs: decOrNull(macros.carbs)!,
             fat: decOrNull(macros.fat)!,

@@ -268,9 +268,19 @@ describe('LogSetUseCase — validation', () => {
     );
   });
 
-  it('rejects setNumber > 10 (WorkoutEntryRules.MaxSetsPerExercise)', async () => {
+  it('measures the limit in kg, so 600 lbs fit and 1,200 lbs do not', async () => {
     const w = await newWorkout();
-    await expect(useCase.execute(input({ workoutId: w.id, setNumber: 11 }))).rejects.toBeInstanceOf(
+    const heavy = await useCase.execute(input({ workoutId: w.id, weight: 600, weightUnit: 'lbs' }));
+    expect(heavy.entry.weight).toBeCloseTo(272.155, 2);
+    await expect(
+      useCase.execute(input({ workoutId: w.id, weight: 1200, weightUnit: 'lbs' })),
+    ).rejects.toBeInstanceOf(LogSetValidationError);
+  });
+
+  it('takes the 20 sets a plan can hold and rejects the 21st (WorkoutEntryRules.MaxSetsPerExercise)', async () => {
+    const w = await newWorkout();
+    expect((await useCase.execute(input({ workoutId: w.id, setNumber: 20 }))).kind).toBe('created');
+    await expect(useCase.execute(input({ workoutId: w.id, setNumber: 21 }))).rejects.toBeInstanceOf(
       LogSetValidationError,
     );
   });

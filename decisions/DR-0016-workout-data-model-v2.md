@@ -162,3 +162,4 @@ The backfill runs once and is idempotent (`migrations 0005` SQLite / `004` Postg
 - 2026-11-04 validation.criteria derived from the Decision text at migration; no evidence recorded yet. review_by 2027-02-04 set at migration as a placeholder deadline.
 - 2026-11-04 note: Partially built on 2026-11-04: workout_entries has set_type and body_weight_kg_at_set, but there is no workout_exercises table and no RPE column. Kept as accepted until the rest lands.
 - 2026-11-04 note: Where it mentions Supabase/RLS/Astro, DR-0027 supersedes the implementation detail.
+- 2026-12-25 note: the raised limit of 20 sets per exercise is now in the code (contract and API); it had stayed at 10, so set 11 of a longer plan was refused. The 500 kg limit of a set is measured in kilos also when the weight was typed in pounds.

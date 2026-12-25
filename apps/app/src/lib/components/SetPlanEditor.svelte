@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
-  import { parseWeight, weightText } from '#lib/weight';
+  import { parseWeight, toDisplay, toKg, weightText } from '#lib/weight';
   import { PROGRAM_LIMITS, type SetPlan, type SetType } from '@gym-up/contracts';
   import SetRows, { type SetRowItem } from './SetRows.svelte';
   import SectionHeader from './SectionHeader.svelte';
@@ -16,20 +16,20 @@
     title,
   }: { title: string; sets: SetPlan; unit?: 'kg' | 'lbs'; last?: number[]; onchange: () => void } = $props();
 
-  const KG_PER_LB = 0.45359237;
   /** The plan stores kilos; the boxes show the user's unit. Empty means "no target weight". */
-  const shown = (kg: number | undefined) => (kg === undefined ? '' : unit === 'lbs' ? Math.round((kg / KG_PER_LB) * 10) / 10 : kg);
+  const shown = (kg: number | undefined) => (kg === undefined ? '' : toDisplay(kg, unit));
 
   function setWeight(i: number, raw: string) {
-    const v = parseWeight(raw);
-    const kg = v === null ? undefined : unit === 'lbs' ? Math.round(v * KG_PER_LB * 10) / 10 : v;
+    const v = parseWeight(raw, unit);
+    if (v === null && raw.trim() !== '') return; // a slip keeps the last good weight; an empty box clears it
+    const kg = v === null ? undefined : toKg(v, unit);
     const { weight: _old, ...rest } = sets[i]!;
     sets[i] = kg === undefined ? rest : { ...rest, weight: kg };
     onchange();
   }
 
   function setReps(i: number, reps: number) {
-    sets[i] = { ...sets[i]!, reps: Math.min(PROGRAM_LIMITS.maxReps, Math.max(1, reps)) };
+    sets[i] = { ...sets[i]!, reps };
     onchange();
   }
 
@@ -81,13 +81,18 @@
   onremove={(r) => remove(r.n - 1)}
   onretype={(r, type) => setType(r.n - 1, type)}
   onreps={(r, input, phase) => {
-    if (phase !== 'input') return;
+    const i = r.n - 1;
     const v = Number(input.value);
-    if (v >= 1) setReps(r.n - 1, v);
+    if (phase === 'input' && Number.isInteger(v) && v >= 1 && v <= PROGRAM_LIMITS.maxReps) setReps(i, v);
+    if (phase === 'blur') input.value = String(sets[i]!.reps);
   }}
   onweight={(r, input, phase) => {
     const i = r.n - 1;
     if (phase === 'input') return setWeight(i, input.value);
+    if (phase === 'blur') {
+      const kept = sets[i]?.weight;
+      input.value = kept === undefined ? '' : weightText(toDisplay(kept, unit));
+    }
     if (phase !== 'change') return;
     const kg = sets[i]?.weight;
     const before = sets[i]?.type === 'warmup' ? undefined : (last[number(i) - 1] ?? last.at(-1));

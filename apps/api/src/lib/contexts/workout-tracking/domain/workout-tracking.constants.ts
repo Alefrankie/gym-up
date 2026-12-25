@@ -35,7 +35,7 @@ export const WorkoutEntryRules = {
   DefaultRestSeconds: 90,
   MinRestSeconds: 30, // safety: avoid overtraining
   MaxRestSeconds: 600, // 10 min upper bound
-  MaxSetsPerExercise: 10,
+  MaxSetsPerExercise: 20, // the same as a plan (DR-0016)
   MaxDropsPerSet: 5, // weight drops after a drop set's first weight (DR-0033)
 } as const;
 
