@@ -36,6 +36,8 @@
   import { cachedGet } from '#lib/offline/cache';
   import { inSteps } from '#lib/in-steps.svelte';
   import { localDay } from '#lib/dates';
+  import { sharePicture } from '#lib/share';
+  import { yearRecap } from '#lib/year-recap';
   import { yearGrid } from '#lib/year-grid';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -93,6 +95,29 @@
   const workoutsIn = (prefix: string) => calendar.reduce((n, d) => (d.hasWorkout && d.date.startsWith(prefix) ? n + (d.workouts ?? 1) : n), 0);
   const thisMonth = $derived(workoutsIn(monthKey));
   const thisYear = $derived(workoutsIn(yearKey));
+
+  /** The year as a picture to share; its text says the same for a phone that cannot send one. */
+  async function shareYear() {
+    const recap = yearRecap(calendar, yearKey);
+    if (!recap.best) return;
+    const best = `${monthName(recap.best.month, 'long')} · ${recap.best.workouts}`;
+    const workouts = recap.workouts.toLocaleString(dateLocale());
+    await sharePicture(t('progress.shareYearText', { year: yearKey, n: workouts, unit: tn('progress.unitWorkouts', recap.workouts), days: recap.days.length, month: monthName(recap.best.month, 'long') }), async () => {
+      const { drawYearCard } = await import('#lib/share-card');
+      return drawYearCard({
+        label: t('progress.yearRecap'),
+        year: yearKey,
+        total: { value: workouts, unit: tn('progress.unitWorkouts', recap.workouts) },
+        stats: [
+          { label: t('progress.daysTrained'), value: String(recap.days.length) },
+          { label: t('progress.activeWeeks'), value: String(recap.weeks) },
+          { label: t('progress.bestMonth'), value: best },
+        ],
+        days: recap.days,
+        months: Array.from({ length: 12 }, (_, m) => monthName(m, 'short').replace('.', '')),
+      });
+    });
+  }
 
   const weeks = yearGrid(today);
   const thisWeek = $derived(weeks.at(-1)!.filter((d) => done.has(d.date)).length);
@@ -288,6 +313,9 @@
       <div class="year-head">
         <SectionHeader title={calendarReady ? tn('progress.workouts', thisYear) : `– ${tn('progress.unitWorkouts', 0)}`} />
         <span class="muted">{yearKey}</span>
+        {#if calendarReady && thisYear}
+          <button type="button" class="share-year" aria-label={t('progress.shareYear', { year: yearKey })} onclick={shareYear}><Icon name="share" size={20} /></button>
+        {/if}
       </div>
       <div class="heat-wrap">
         <div class="labels" aria-hidden="true">
@@ -400,8 +428,26 @@
   }
   .year-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .year-head > .muted {
+    margin-left: auto;
+  }
+  .share-year {
+    display: grid;
+    place-items: center;
+    flex: none;
+    align-self: center;
+    width: 44px;
+    height: 44px;
+    margin: -0.8rem -0.6rem -0.2rem -0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--accent-hi);
   }
   .heat-wrap {
     display: flex;

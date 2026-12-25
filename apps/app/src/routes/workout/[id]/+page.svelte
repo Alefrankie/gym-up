@@ -14,7 +14,6 @@
   import { page } from '$app/state';
   import { useWorkoutView } from '#lib/offline/workout-context';
   import { estimateKcal, formatDuration, restStats, sessionSummary } from '#lib/workout-math';
-  import { nudge } from '#lib/nudge.svelte';
   import SessionStats from '#lib/components/SessionStats.svelte';
   import { libraryExerciseListResponseSchema, type LibraryExerciseDto, type RoutineExerciseDto } from '@gym-up/contracts';
   import { cachedGet } from '#lib/offline/cache';
@@ -23,6 +22,7 @@
   import SwipeActions, { revealWidth } from '#lib/components/SwipeActions.svelte';
   import DropTrash, { overTrash } from '#lib/components/DropTrash.svelte';
   import FloatingNotice from '#lib/components/FloatingNotice.svelte';
+  import { sharePicture } from '#lib/share';
   import { muscleLoad } from '#lib/muscle-load';
   import { localDay, relativeDay } from '#lib/dates';
   import { dateLocale, t } from '#lib/i18n';
@@ -257,42 +257,33 @@
     });
   }
 
-  /** The summary as a picture, or null when this phone cannot share one. */
-  async function sharePicture(secs: number): Promise<File | null> {
-    if (!navigator.canShare?.({ files: [new File([], 'gym-up.png', { type: 'image/png' })] })) return null;
-    try {
-      const { drawShareCard } = await import('#lib/share-card');
-      const done = sharedExercises();
-      const timed = !view.volume && !view.totalReps && view.totalSeconds;
-      const lifted = view.volume > 0 || !view.totalReps;
-      const blob = await drawShareCard({
-        label: t('workout.completed'),
-        name: dayLabel(view.snap?.dayName ?? t('workout.title')),
-        date: day,
-        total: timed
-          ? { label: t('summary.setTime'), value: clock(view.totalSeconds), unit: '' }
-          : lifted
-            ? { label: t('summary.volume'), value: view.volume.toLocaleString(dateLocale()), unit: view.unit }
-            : { label: t('summary.reps'), value: view.totalReps.toLocaleString(dateLocale()), unit: '' },
-        stats: [
-          ...(secs ? [{ label: t('finish.duration'), value: formatDuration(secs) }] : []),
-          { label: t('finish.sets'), value: String(completedRows.length) },
-          ...(secs ? [{ label: t('summary.energy'), value: `${estimateKcal(secs)} kcal` }] : []),
-          ...(view.records ? [{ label: t('summary.records'), value: String(view.records) }] : []),
-        ],
-        muscles: muscleLoad(done, 20),
-        exercises: done,
-      });
-      return new File([blob], 'gym-up.png', { type: 'image/png' });
-    } catch {
-      return null; // The text still goes.
-    }
+  /** The summary as a picture. */
+  async function drawSummary(secs: number) {
+    const { drawShareCard } = await import('#lib/share-card');
+    const done = sharedExercises();
+    const timed = !view.volume && !view.totalReps && view.totalSeconds;
+    const lifted = view.volume > 0 || !view.totalReps;
+    return drawShareCard({
+      label: t('workout.completed'),
+      name: dayLabel(view.snap?.dayName ?? t('workout.title')),
+      date: day,
+      total: timed
+        ? { label: t('summary.setTime'), value: clock(view.totalSeconds), unit: '' }
+        : lifted
+          ? { label: t('summary.volume'), value: view.volume.toLocaleString(dateLocale()), unit: view.unit }
+          : { label: t('summary.reps'), value: view.totalReps.toLocaleString(dateLocale()), unit: '' },
+      stats: [
+        ...(secs ? [{ label: t('finish.duration'), value: formatDuration(secs) }] : []),
+        { label: t('finish.sets'), value: String(completedRows.length) },
+        ...(secs ? [{ label: t('summary.energy'), value: `${estimateKcal(secs)} kcal` }] : []),
+        ...(view.records ? [{ label: t('summary.records'), value: String(view.records) }] : []),
+      ],
+      muscles: muscleLoad(done, 20),
+      exercises: done,
+    });
   }
 
-  let sharing = false;
   async function share() {
-    if (sharing) return;
-    sharing = true;
     const secs = (view.finishedSeconds ?? 0) < 60 ? 0 : view.finishedSeconds!;
     // Logged for a past day, or closed at once: no time to boast about, so neither "0:00:00" nor "0 kcal".
     const text = t(secs ? 'summary.shareText' : 'summary.shareTextNoTime', {
@@ -302,19 +293,7 @@
       sets: completedRows.length,
       kcal: estimateKcal(secs),
     });
-    try {
-      const picture = await sharePicture(secs);
-      if (picture) await navigator.share({ files: [picture], text });
-      else if (navigator.share) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        nudge.show(t('summary.copied'), undefined, 'confirmation');
-      }
-    } catch {
-      /* closed the share sheet */
-    } finally {
-      sharing = false;
-    }
+    await sharePicture(text, () => drawSummary(secs));
   }
 
   // Celebrate once, right after finishing: not when an old workout is opened from History.

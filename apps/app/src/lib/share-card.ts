@@ -1,4 +1,5 @@
 import { HALF, REGIONS } from '#lib/components/MuscleFigure.svelte';
+import { halfYear } from '#lib/year-recap';
 
 /** A finished workout as a picture to share (1080 × 1350): only what its summary already shows, never whose it is. */
 export interface ShareCard {
@@ -45,7 +46,8 @@ export function fitExercises<T>(all: T[], max = LIST): { shown: T[]; more: numbe
   return all.length <= max ? { shown: all, more: 0 } : { shown: all.slice(0, max - 1), more: all.length - max + 1 };
 }
 
-export async function drawShareCard(card: ShareCard): Promise<Blob> {
+/** An empty card: its colours, the mark of the app and `corner` at the top right, and what is needed to write on it. */
+async function newCard(corner: string) {
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
   const c = {
@@ -95,7 +97,51 @@ export async function drawShareCard(card: ShareCard): Promise<Blob> {
   const gym = g.measureText('GYM ').width;
   text('UP', M + 98 + gym, 124, c.accent);
   font(400, 32);
-  text(card.date, W - M, 122, c.muted, 'right');
+  text(corner, W - M, 122, c.muted, 'right');
+
+  /** One large figure, as wide as it fits, and its unit. */
+  const total = (value: string, unit: string, y: number) => {
+    let size = 190;
+    while (size > 90 && (font(700, size), !fits(W - 2 * M - 150)(value))) size -= 10;
+    text(value, M - 6, y, c.ember);
+    const wide = g.measureText(value).width;
+    font(600, 60);
+    text(fitLines(unit, 1, fits(W - 2 * M - wide - 14))[0] ?? '', M + wide + 14, y, c.muted);
+  };
+
+  /** Figures in a row. Each figure takes the width it needs, so a long one never runs into the next. */
+  const stats = (list: { label: string; value: string }[], y: number) => {
+    let value = 52;
+    const widths = () =>
+      list.map((s) => {
+        font(400, 28);
+        const label = g.measureText(s.label).width;
+        font(600, value);
+        return Math.max(label, g.measureText(s.value).width);
+      });
+    let cols = widths();
+    const spare = () => W - 2 * M - cols.reduce((n, w) => n + w, 0);
+    while (value > 34 && spare() < 36 * (cols.length - 1)) {
+      value -= 2;
+      cols = widths();
+    }
+    const between = Math.min(72, spare() / Math.max(cols.length - 1, 1));
+    let left = M;
+    list.forEach((s, i) => {
+      font(400, 28);
+      text(s.label, left, y, c.muted);
+      font(600, value);
+      text(s.value, left, y + 58, c.text);
+      left += cols[i]! + between;
+    });
+  };
+
+  const png = () => new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('no picture'))), 'image/png'));
+  return { g, c, font, text, fits, total, stats, png };
+}
+
+export async function drawShareCard(card: ShareCard): Promise<Blob> {
+  const { g, c, font, text, fits, total, stats, png } = await newCard(card.date);
 
   // What was trained.
   font(700, 92);
@@ -113,37 +159,8 @@ export async function drawShareCard(card: ShareCard): Promise<Blob> {
   // What it added up to.
   font(400, 34);
   text(card.total.label, M, 512, c.muted);
-  let size = 190;
-  while (size > 90 && (font(700, size), !fits(W - 2 * M - 150)(card.total.value))) size -= 10;
-  text(card.total.value, M - 6, 672, c.ember);
-  const wide = g.measureText(card.total.value).width;
-  font(600, 60);
-  text(card.total.unit, M + wide + 14, 672, c.muted);
-
-  // Each figure takes the width it needs, so a long one never runs into the next.
-  let value = 52;
-  const widths = () =>
-    card.stats.map((s) => {
-      font(400, 28);
-      const label = g.measureText(s.label).width;
-      font(600, value);
-      return Math.max(label, g.measureText(s.value).width);
-    });
-  let cols = widths();
-  const spare = () => W - 2 * M - cols.reduce((n, w) => n + w, 0);
-  while (value > 34 && spare() < 36 * (cols.length - 1)) {
-    value -= 2;
-    cols = widths();
-  }
-  const between = Math.min(72, spare() / Math.max(cols.length - 1, 1));
-  let left = M;
-  card.stats.forEach((s, i) => {
-    font(400, 28);
-    text(s.label, left, 758, c.muted);
-    font(600, value);
-    text(s.value, left, 816, c.text);
-    left += cols[i]! + between;
-  });
+  total(card.total.value, card.total.unit, 672);
+  stats(card.stats, 758);
   g.fillStyle = c.surface;
   g.fillRect(M, 862, W - 2 * M, 2);
 
@@ -166,7 +183,55 @@ export async function drawShareCard(card: ShareCard): Promise<Blob> {
     text(`+${more}`, x, 938 + shown.length * 84, c.hi);
   }
 
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('no picture'))), 'image/png'));
+  return png();
+}
+
+/** A year of training as a picture: how much, when, and every day of it. */
+export interface YearCard {
+  label: string;
+  year: string;
+  total: { value: string; unit: string };
+  stats: { label: string; value: string }[];
+  /** Trained days, YYYY-MM-DD. */
+  days: string[];
+  /** Short names, January first. */
+  months: string[];
+}
+
+export async function drawYearCard(card: YearCard): Promise<Blob> {
+  const { g, c, font, text, total, stats, png } = await newCard('');
+  font(600, 30);
+  text(card.label.toLocaleUpperCase(), M, 246, c.hi);
+  font(700, 120);
+  text(card.year, M - 4, 362, c.text);
+  total(card.total.value, card.total.unit, 588);
+  stats(card.stats, 676);
+  g.fillStyle = c.surface;
+  g.fillRect(M, 780, W - 2 * M, 2);
+
+  // January to June above, July to December below.
+  const trained = new Set(card.days);
+  const halves = [halfYear(card.year, 0), halfYear(card.year, 1)];
+  const wide = (W - 2 * M + 6) / Math.max(...halves.map((h) => h.length));
+  halves.forEach((columns, half) => {
+    const top = 862 + half * 246;
+    font(400, 26);
+    let month = '';
+    columns.forEach((week, i) => {
+      const x = M + i * wide;
+      const first = week.find(Boolean)!.slice(5, 7);
+      if (first !== month) text(card.months[Number(first) - 1] ?? '', x, top - 16, c.muted);
+      month = first;
+      week.forEach((day, d) => {
+        if (!day) return;
+        g.fillStyle = trained.has(day) ? c.accent : c.surface;
+        g.beginPath();
+        g.roundRect(x, top + d * 27, wide - 6, 21, 6);
+        g.fill();
+      });
+    });
+  });
+  return png();
 }
 
 function drawFigures(g: CanvasRenderingContext2D, share: Map<string, number>, c: { accent: string; hi: string; deep: string }, x: number, y: number, scale: number) {
