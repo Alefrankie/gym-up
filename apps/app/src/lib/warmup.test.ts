@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { warmupSet } from './warmup';
+import { retypePlanned, warmupSet } from './warmup';
 
 const climb = (working: number, unit: 'kg' | 'lbs', bar?: number) => [0, 1, 2, 3].map((i) => warmupSet(working, i, unit, bar).weight);
 
@@ -17,4 +17,16 @@ it('never goes under the bar nor over the working weight', () => {
 
 it('asks for fewer reps as it gets heavier', () => {
   expect([0, 1, 2].map((i) => warmupSet(80, i, 'kg').reps)).toEqual([10, 6, 3]);
+});
+
+it('a planned set that becomes a warm-up drops the copied weight and goes first', () => {
+  const plan = [{ reps: 5, type: 'normal' as const, weight: 100 }, { reps: 5, type: 'normal' as const, weight: 100 }];
+  const warm = retypePlanned(plan, 1, 'warmup');
+  expect(warm).toEqual([{ reps: 5, type: 'warmup' }, plan[0]]);
+  expect(retypePlanned(warm, 0, 'drop')).toEqual([{ reps: 5, type: 'drop', weight: 100 }, plan[0]]);
+});
+
+it('a weight of its own stays when the kind changes', () => {
+  const plan = [{ reps: 8, type: 'normal' as const, weight: 40 }, { reps: 5, type: 'normal' as const, weight: 100 }];
+  expect(retypePlanned(plan, 0, 'warmup')[0]).toEqual({ reps: 8, type: 'warmup', weight: 40 });
 });

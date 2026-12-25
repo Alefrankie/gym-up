@@ -1,3 +1,4 @@
+import type { SetPlan, SetType } from '@gym-up/contracts';
 import type { WeightUnit } from '#lib/weight';
 
 /** The usual climb to the working weight: lighter and longer first, close to it and short last. */
@@ -18,4 +19,17 @@ export function warmupSet(working: number, index: number, unit: WeightUnit, bar 
   const { part, reps } = CLIMB[Math.min(index, CLIMB.length - 1)]!;
   const weight = Math.floor((working * part) / STEP[unit] + 1e-9) * STEP[unit];
   return { weight: Math.min(working, Math.max(bar, weight)), reps };
+}
+
+/**
+ * A planned set changes kind. The weight copied from a working set does not stay on a warm-up: left empty, the
+ * workout suggests its step. A warm-up that becomes a working set without a weight takes the one of the others.
+ * Warm-ups come first, in the order they were added; the rest keep their order.
+ */
+export function retypePlanned(sets: SetPlan, index: number, type: SetType): SetPlan {
+  const { weight, ...rest } = sets[index]!;
+  const working = sets.filter((s, i) => i !== index && s.type !== 'warmup').map((s) => s.weight);
+  const kept = type === 'warmup' ? (working.includes(weight) ? undefined : weight) : (weight ?? working[0]);
+  const next = sets.map((s, i) => (i === index ? { ...rest, type, ...(kept === undefined ? {} : { weight: kept }) } : s));
+  return [...next.filter((s) => s.type === 'warmup'), ...next.filter((s) => s.type !== 'warmup')];
 }

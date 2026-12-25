@@ -21,6 +21,8 @@
     /** Log, unilateral exercise split by side (DR-0040): the right side; `reps` is then the left. */
     repsRight?: number | string;
     weight: number | string;
+    /** Plan: what the workout will suggest while the weight is empty. */
+    weightHint?: string;
     done?: boolean;
     active?: boolean;
     /** Log: the drops of a drop set. */
@@ -202,7 +204,7 @@
               type="text"
               inputmode="decimal"
               value={typeof r.weight === 'number' ? weightText(r.weight) : r.weight}
-              placeholder={log && !distance ? undefined : '–'}
+              placeholder={log && !distance ? undefined : (r.weightHint ?? '–')}
               onfocus={select}
               oninput={field((el) => onweight(r, el, 'input'))}
               onblur={field((el) => onweight(r, el, 'blur'))}

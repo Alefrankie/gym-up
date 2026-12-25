@@ -27,6 +27,7 @@
   import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { equipment, muscle } from '#lib/labels';
+  import { barFor } from '#lib/plates';
   import { targetText } from '#lib/set-text';
   import { clock, isTimed } from '#lib/timed';
   import { REST_SECONDS } from '#lib/offline/rest.svelte';
@@ -414,7 +415,7 @@
     />
     {#if editable}
       <section class="exercise-settings">
-        <SetPlanEditor title={t('routine.setsTitle')} type={measure(d)} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} onchange={() => planChanged(d)} />
+        <SetPlanEditor title={t('routine.setsTitle')} type={measure(d)} bind:sets={d.sets} unit={session.user?.weightUnit ?? 'kg'} last={lastWeights[d.exerciseId] ?? []} bar={library.find((x) => x.id === d.exerciseId)?.equipment === 'barbell' ? barFor(d.exerciseId, session.user?.weightUnit ?? 'kg') : 0} onchange={() => planChanged(d)} />
         <label class="rest-field">
           <span>{t('routine.rest')}</span>
           <Select

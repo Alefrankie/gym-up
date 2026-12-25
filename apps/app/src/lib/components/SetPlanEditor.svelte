@@ -3,20 +3,25 @@
   import { parseWeight, toDisplay, toKg, weightText } from '#lib/weight';
   import { PROGRAM_LIMITS, type SetPlan, type SetType } from '@gym-up/contracts';
   import { clock, isTimed, parseClock, plannedSeconds } from '#lib/timed';
+  import { retypePlanned, warmupSet } from '#lib/warmup';
   import SetRows, { type SetRowItem } from './SetRows.svelte';
   import SectionHeader from './SectionHeader.svelte';
   import Icon from './Icon.svelte';
   import { coachSay } from '#lib/coach/coach.svelte';
 
-  /** `last`: weights (kg) of the last session's working sets, to tease when a planned weight goes below them. */
+  /**
+   * `last`: weights (kg) of the last session's working sets, to tease when a planned weight goes below them.
+   * `bar`: weight of the bar in `unit`, 0 without one; no warm-up is suggested under it.
+   */
   let {
     sets = $bindable(),
     unit = 'kg',
     last = [],
+    bar = 0,
     onchange,
     title,
     type: measure,
-  }: { title: string; /** How the exercise is measured: by time, its sets ask for one instead of reps. */ type?: string; sets: SetPlan; unit?: 'kg' | 'lbs'; last?: number[]; onchange: () => void } = $props();
+  }: { title: string; /** How the exercise is measured: by time, its sets ask for one instead of reps. */ type?: string; sets: SetPlan; unit?: 'kg' | 'lbs'; last?: number[]; bar?: number; onchange: () => void } = $props();
 
   /** The plan stores kilos; the boxes show the user's unit. Empty means "no target weight". */
   const shown = (kg: number | undefined) => (kg === undefined ? '' : toDisplay(kg, unit));
@@ -42,14 +47,8 @@
     onchange();
   }
 
-  /** Warm-ups always come first, in the order they were added; the rest keep their order. */
-  function grouped(list: SetPlan): SetPlan {
-    return [...list.filter((s) => s.type === 'warmup'), ...list.filter((s) => s.type !== 'warmup')];
-  }
-
   function setType(i: number, type: SetType) {
-    sets[i] = { ...sets[i]!, type };
-    sets = grouped(sets);
+    sets = retypePlanned(sets, i, type);
     onchange();
   }
 
@@ -68,8 +67,16 @@
     onchange();
   }
 
+  /** The weight an empty warm-up will start with in the workout; none where no load climbs or no working weight is known. */
+  function hint(i: number): string | undefined {
+    if (sets[i]!.type !== 'warmup' || timed || measure === 'bodyweight_reps') return undefined;
+    const working = sets.find((s) => s.type !== 'warmup')?.weight ?? last[0];
+    if (!working) return undefined;
+    return weightText(warmupSet(toDisplay(working, unit), sets.slice(0, i).filter((s) => s.type === 'warmup').length, unit, bar).weight);
+  }
+
   /** The plan as rows of the shared set table (the one the workout logs on). */
-  const rows = $derived(sets.map((s, i): SetRowItem => ({ id: `${i}`, n: i + 1, cellN: number(i), type: s.type, reps: timed ? clock(plannedSeconds(measure, s)) : s.reps, weight: shown(s.weight) })));
+  const rows = $derived(sets.map((s, i): SetRowItem => ({ id: `${i}`, n: i + 1, cellN: number(i), type: s.type, reps: timed ? clock(plannedSeconds(measure, s)) : s.reps, weight: shown(s.weight), weightHint: hint(i) })));
 
   function remove(i: number) {
     if (sets.length <= 1) return;
