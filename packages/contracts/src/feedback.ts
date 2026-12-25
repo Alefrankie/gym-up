@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './common';
 
 export const feedbackCategorySchema = z.enum(['idea', 'bug', 'other']);
 export const feedbackStatusSchema = z.enum(['open', 'planned', 'in_progress', 'resolved']);
@@ -15,6 +16,8 @@ export const feedbackItemSchema = z.object({
 });
 export const feedbackListSchema = z.object({ items: z.array(feedbackItemSchema), canManage: z.boolean().default(false) });
 export const createFeedbackRequestSchema = z.object({
+  /** Client-generated: sending it again never makes a second item (ADR-025). */
+  id: idSchema.optional(),
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().max(1000).default(''),
   category: feedbackCategorySchema.default('idea'),

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { createFeedbackRequestSchema, updateFeedbackStatusRequestSchema, type CreateFeedbackRequest, type FeedbackItemDto } from '@gym-up/contracts';
 import { desc, eq } from 'drizzle-orm';
 import { feedbackItems } from '@db/schema';
@@ -39,8 +39,17 @@ export class FeedbackController {
   @Post()
   async create(@CurrentUser() user: User, @Body(new ZodValidationPipe(createFeedbackRequestSchema)) body: CreateFeedbackRequest): Promise<FeedbackItemDto> {
     const now = Date.now();
-    const [row] = await this.db.insert(feedbackItems).values({ id: crypto.randomUUID(), ...body, authorId: user.id, authorName: user.displayName, createdAt: now, updatedAt: now }).returning();
-    return toDto(row!, user);
+    const id = body.id ?? crypto.randomUUID();
+    const [row] = await this.db
+      .insert(feedbackItems)
+      .values({ ...body, id, authorId: user.id, authorName: user.displayName, createdAt: now, updatedAt: now })
+      .onConflictDoNothing()
+      .returning();
+    if (row) return toDto(row, user);
+    // Sent twice: the first one is the answer, if it is theirs.
+    const [mine] = await this.db.select().from(feedbackItems).where(eq(feedbackItems.id, id)).limit(1);
+    if (mine?.authorId !== user.id) throw new ConflictException('That id is taken');
+    return toDto(mine, user);
   }
 
   /** The author can remove their own item (e.g. sent by mistake); the admin can remove any. */

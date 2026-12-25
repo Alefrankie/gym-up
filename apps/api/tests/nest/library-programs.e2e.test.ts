@@ -194,6 +194,19 @@ describe('programs', () => {
     expect(r.activeProgramId).toBeNull();
   });
 
+  it('makes one copy when the same adopt is sent twice', async () => {
+    const s = await register('adopt-twice@example.com');
+    const before = programListResponseSchema.parse((await http('GET', '/programs', { token: s.token })).json);
+    const id = crypto.randomUUID();
+    const send = () => http('POST', `/programs/${before.templates[0]!.id}/adopt`, { token: s.token, body: { id } });
+    const first = programDetailDtoSchema.parse((await send()).json);
+    const again = programDetailDtoSchema.parse((await send()).json);
+    expect([first.id, again.id]).toEqual([id, id]);
+    expect(again.routines.map((r) => r.id)).toEqual(first.routines.map((r) => r.id));
+    const after = programListResponseSchema.parse((await http('GET', '/programs', { token: s.token })).json);
+    expect(after.mine.length).toBe(before.mine.length + 1);
+  });
+
   it('adopts a template as a deep copy and activates it', async () => {
     const s = await register('prog2@example.com');
     const list = programListResponseSchema.parse((await http('GET', '/programs', { token: s.token })).json);

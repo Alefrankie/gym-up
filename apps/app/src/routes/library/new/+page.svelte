@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attemptIds } from '#lib/attempt-ids';
   import BackLink from '#lib/components/BackLink.svelte';
   import { t } from '#lib/i18n';
   import { goto } from '$app/navigation';
@@ -16,11 +17,13 @@
     void session.require();
   });
 
+  const ids = attemptIds();
+
   async function submit(value: ExerciseFormValue) {
     busy = true;
     error = null;
     try {
-      const body = { id: crypto.randomUUID(), ...value } as CreateExerciseRequest;
+      const body = { id: ids.for(value), ...value } as CreateExerciseRequest;
       const created = await api('/exercises', { method: 'POST', body, schema: libraryExerciseDtoSchema });
       await invalidateCache(['/exercises']);
       await goto(`/library/${created.id}`);

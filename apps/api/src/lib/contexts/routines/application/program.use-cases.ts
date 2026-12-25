@@ -98,15 +98,14 @@ export class AdoptProgramUseCase {
   constructor(private readonly repo: ProgramRepository) {}
 
   async execute(userId: string, sourceId: string, newId: string = crypto.randomUUID(), activate = true): Promise<ProgramTree> {
-    // Replaying the same adopt (same new id) returns the copy that already exists.
+    // Replaying the same adopt (same new id) returns the copy that already exists; one cut short before its days
+    // were written is filled in instead.
     const existing = await this.repo.findTree(newId);
-    if (existing) {
-      if (existing.program.ownerId !== userId) throw new ProgramOwnershipError();
-      return existing;
-    }
+    if (existing && existing.program.ownerId !== userId) throw new ProgramOwnershipError();
+    if (existing?.routines.length) return existing;
     const source = await loadVisible(this.repo, userId, sourceId);
-    await assertRoom(this.repo, userId);
-    await this.repo.createProgram({
+    if (!existing) await assertRoom(this.repo, userId);
+    if (!existing) await this.repo.createProgram({
       id: newId,
       ownerId: userId,
       name: source.program.name,

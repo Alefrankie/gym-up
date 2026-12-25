@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attemptIds } from '#lib/attempt-ids';
   import LoadError from '#lib/components/LoadError.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -87,10 +88,13 @@
   /** A day picked on the calendar, to fill in what was taken on days already gone. */
   let picked = $state<string | null>(null);
 
+  const ids = attemptIds();
+
   /** Saves from the add sheet; returns an error message for the sheet to show, or null once added. */
   async function add(value: string): Promise<string | null> {
     try {
-      await api('/supplements', { body: { id: crypto.randomUUID(), name: value } });
+      await api('/supplements', { body: { id: ids.for(value.trim()), name: value } });
+      ids.done(value.trim());
       await invalidateCache(['/supplements']);
       await load();
       adding = false;

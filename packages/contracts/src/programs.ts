@@ -91,6 +91,10 @@ export const programRoutineInputSchema = z.object({
 });
 export type ProgramRoutineInput = z.infer<typeof programRoutineInputSchema>;
 
+/** POST /programs/:id/adopt: `id` is the copy's, so sending it again never makes a second copy. */
+export const adoptProgramRequestSchema = z.object({ id: idSchema.optional() }).default({});
+export type AdoptProgramRequest = z.infer<typeof adoptProgramRequestSchema>;
+
 /** POST /programs: an empty program, idempotent by the client `id`. */
 export const createProgramRequestSchema = z.object({
   id: idSchema.optional(),

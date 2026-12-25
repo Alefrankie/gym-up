@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attemptIds } from '#lib/attempt-ids';
   import { programLabel } from '#lib/plan-names';
   import { t, tn } from '#lib/i18n';
   import { goto } from '$app/navigation';
@@ -31,6 +32,8 @@
     'programs.weekday.sun',
   ] as const;
 
+  const ids = attemptIds();
+
   async function create(event: SubmitEvent) {
     event.preventDefault();
     busy = true;
@@ -38,7 +41,7 @@
     try {
       let id: string;
       if (from === 'empty') {
-        id = crypto.randomUUID();
+        id = ids.for('empty');
         const created = await api<ProgramDetailDto>('/programs', {
           method: 'POST',
           body: { id, name: name.trim() || 'Mi programa' },
@@ -56,9 +59,9 @@
           notes: null,
           exercises: [],
         }));
-        await api(`/programs/${id}`, { method: 'PUT', body: saveBody(created, { routines }) });
+        await api(`/programs/${id}`, { method: 'PUT', body: saveBody(created, { name: name.trim() || created.name, routines }) });
       } else {
-        const copy = await api<ProgramDetailDto>(`/programs/${from}/adopt`, { method: 'POST', schema: programDetailDtoSchema });
+        const copy = await api<ProgramDetailDto>(`/programs/${from}/adopt`, { method: 'POST', body: { id: ids.for(from) }, schema: programDetailDtoSchema });
         id = copy.id;
         if (name.trim() && name.trim() !== copy.name) {
           await api(`/programs/${id}`, { method: 'PUT', body: saveBody(copy, { name: name.trim() }) });

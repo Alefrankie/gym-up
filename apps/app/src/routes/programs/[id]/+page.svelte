@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attemptIds } from '#lib/attempt-ids';
   import { facts } from '#lib/facts';
   import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
@@ -151,9 +152,11 @@
       activeId = id;
     }, t('programs.activateOffline'));
 
+  const ids = attemptIds();
   const adopt = () =>
     act(async () => {
-      const copy = await api<ProgramDetailDto>(`/programs/${id}/adopt`, { method: 'POST', schema: programDetailDtoSchema });
+      const copy = await api<ProgramDetailDto>(`/programs/${id}/adopt`, { method: 'POST', body: { id: ids.for(id) }, schema: programDetailDtoSchema });
+      ids.done(id);
       await invalidateCache(['/programs', '/workouts/today']);
       await goto(`/programs/${copy.id}`);
     }, t('programs.adoptOffline'));

@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, UseGuards } from '@nestjs/common';
 import {
+  adoptProgramRequestSchema,
   createProgramRequestSchema,
   saveProgramRequestSchema,
+  type AdoptProgramRequest,
   type CreateProgramRequest,
   type ProgramDetailDto,
   type ProgramListResponse,
@@ -116,8 +118,12 @@ export class ProgramsController {
   /** Deep copy of a template (or of one of your own programs); the copy becomes the active program. */
   @Post(':id/adopt')
   @HttpCode(200)
-  async adoptProgram(@CurrentUser() user: User, @Param('id') id: string): Promise<ProgramDetailDto> {
-    return toProgramDetailDto(await this.adopt.execute(user.id, id));
+  async adoptProgram(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(adoptProgramRequestSchema)) body: AdoptProgramRequest,
+  ): Promise<ProgramDetailDto> {
+    return toProgramDetailDto(await this.adopt.execute(user.id, id, body.id));
   }
 
   @Post(':id/activate')

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { attemptIds } from '#lib/attempt-ids';
   import { guardUnsaved } from '#lib/unsaved';
   import LoadError from '#lib/components/LoadError.svelte';
   import Select from '#lib/components/Select.svelte';
@@ -37,13 +38,16 @@
   }
   onMount(() => { void refresh(); });
 
+  const ids = attemptIds();
+
   async function submit(event: SubmitEvent) {
     event.preventDefault(); error = ''; notice = '';
     const body = createFeedbackRequestSchema.safeParse({ title, description, category });
     if (!body.success) { error = t('feedback.saveError'); return; }
     busy = true;
     try {
-      const created = await api('/feedback', { method: 'POST', body: body.data, schema: feedbackItemSchema });
+      const created = await api('/feedback', { method: 'POST', body: { ...body.data, id: ids.for(body.data) }, schema: feedbackItemSchema });
+      ids.done(body.data);
       items = [created, ...items]; title = ''; description = ''; category = 'idea'; notice = t('feedback.saved');
     } catch { error = t('feedback.saveError'); }
     finally { busy = false; }

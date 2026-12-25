@@ -221,6 +221,17 @@ describe('workouts', () => {
     expect((await http('DELETE', `/workouts/${done}`, { token: owner.token })).status).toBe(409);
   });
 
+  it('keeps one feedback item when it is sent twice, and never hands over someone else’s', async () => {
+    const author = await register('fb-twice@example.com');
+    const other = await register('fb-thief@example.com');
+    const body = { id: crypto.randomUUID(), title: 'Sent twice', description: '', category: 'idea' };
+    expect((await http('POST', '/feedback', { token: author.token, body })).json).toMatchObject({ id: body.id });
+    expect((await http('POST', '/feedback', { token: author.token, body })).json).toMatchObject({ id: body.id, canDelete: true });
+    expect((await http('POST', '/feedback', { token: other.token, body })).status).toBe(409);
+    const list = (await http('GET', '/feedback', { token: author.token })).json as { items: { title: string }[] };
+    expect(list.items.filter((i) => i.title === 'Sent twice')).toHaveLength(1);
+  });
+
   it('lets the author or the admin delete feedback, and only the admin change its status', async () => {
     const author = await register('fb-author@example.com');
     const other = await register('fb-other@example.com');
