@@ -1,6 +1,6 @@
 import { localDay } from '#lib/dates';
 import { goto } from '$app/navigation';
-import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema, type RoutineExerciseDto, type SetType } from '@gym-up/contracts';
+import { lastPerformanceSchema, todayWorkoutResponseSchema, workoutDetailSchema, type RoutineExerciseDto, type SetType, type WorkoutDetailDto } from '@gym-up/contracts';
 import { z } from 'zod';
 import { api, ApiRequestError } from '#lib/api/client';
 import { cachedGet } from './cache';
@@ -22,6 +22,19 @@ const UNNAMED = 'Entrenamiento';
 /** A server set's right side, kept locally only when it differs from the left (DR-0040). */
 const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
   e.repsRight != null && e.repsRight !== e.reps ? e.repsRight : null;
+
+/** An exercise known only by the sets the server has of it. */
+const outsidePlan = (e: WorkoutDetailDto['entries'][number], exerciseOrder: number): RoutineExerciseDto => ({
+  id: e.exerciseId,
+  exerciseId: e.exerciseId,
+  exerciseName: e.exerciseName,
+  muscleGroup: e.muscleGroup,
+  type: e.exerciseType,
+  isUnilateral: e.isUnilateral,
+  targetSets: 0,
+  targetReps: 10,
+  exerciseOrder,
+});
 
 /** Drops a drop set may have after its first weight; the API accepts the same (DR-0033). */
 export const MAX_DROPS = 5;
@@ -346,17 +359,7 @@ export class WorkoutView {
       for (const e of detail.entries) {
         if (seen.has(e.exerciseId)) continue;
         seen.add(e.exerciseId);
-        exercises.push({
-          id: e.exerciseId,
-          exerciseId: e.exerciseId,
-          exerciseName: e.exerciseName,
-          muscleGroup: e.muscleGroup,
-          type: e.exerciseType,
-          isUnilateral: e.isUnilateral,
-          targetSets: 0,
-          targetReps: 10,
-          exerciseOrder: exercises.length + 1,
-        });
+        exercises.push(outsidePlan(e, exercises.length + 1));
       }
       const built: WorkoutSnapshot = {
         workoutId: id,
@@ -416,6 +419,10 @@ export class WorkoutView {
           continue;
         }
         if (mine && pending.has(mine.id)) continue;
+        // Added on another device. One removed here is not brought back: its sets are still in this copy.
+        if (!mine && !snap.exercises.some((x) => x.exerciseId === e.exerciseId)) {
+          snap.exercises = [...snap.exercises, outsidePlan(e, snap.exercises.length + 1)];
+        }
         snap.rows[k] = {
           id: e.id,
           reps: e.reps,

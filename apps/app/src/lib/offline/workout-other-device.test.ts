@@ -17,6 +17,7 @@ const entry = (exerciseId: string, setNumber: number) => ({
   setNumber, dropIndex: 0, reps: 8, repsRight: null, weight: 40, completed: true, notes: null, setType: 'normal', bodyWeightKgAtSet: null,
 });
 let routineAnswers = true;
+let entries: ReturnType<typeof entry>[] = [];
 let id = '';
 let n = 0;
 let view: WorkoutView;
@@ -24,6 +25,7 @@ let view: WorkoutView;
 beforeEach(async () => {
   id = `w${++n}`;
   routineAnswers = true;
+  entries = [entry('press', 1), entry('curl', 1)];
   await idb.clear('outbox');
   await idb.clear('failed');
   await sync.refresh();
@@ -32,7 +34,7 @@ beforeEach(async () => {
       return {
         workout: { id, userId: 'u', routineDayId: `upper-${id}`, workoutDate: '2026-12-24T16:00:00.000Z', status: 'in_progress', startedAt: '2026-12-24T16:00:00.000Z', completedAt: null },
         routineDayName: 'Upper B',
-        entries: [entry('press', 1), entry('curl', 1)],
+        entries,
       };
     if (path === `/workouts/routine/upper-${id}` && routineAnswers)
       return { kind: 'workout_day', routineDay: { id: `upper-${id}`, dayNumber: 3, dayName: 'Upper B', focus: null }, exercises: [planned('press'), planned('row')], workoutStatus: 'not_started', existingWorkoutId: null, weightUnit: 'kg' };
@@ -77,4 +79,15 @@ it('a copy without its plan still opens with no signal', async () => {
   await view.init(() => {});
   expect(view.error).toBeNull();
   expect(listed()).toEqual([['press', 1], ['curl', 1]]);
+});
+
+it('an exercise added on the other device appears here; one removed here stays out', async () => {
+  await view.init(() => {});
+  await view.removeExercise('curl');
+  view.destroy();
+
+  entries = [...entries, entry('dips', 1), entry('dips', 2)];
+  view = new WorkoutView(id);
+  await view.init(() => {});
+  await vi.waitFor(() => expect(listed()).toEqual([['press', 3], ['row', 3], ['dips', 2]]));
 });
