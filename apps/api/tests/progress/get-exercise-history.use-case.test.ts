@@ -102,7 +102,7 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
     const wid = await seedWorkout(new Date('2026-08-01T12:00:00Z'));
     await seedEntry(wid, benchId, 10, 60);
     const result = await useCase.execute({ userId, exerciseId: benchId, range: 'all' });
-    expect(result).toEqual([{ date: '2026-08-01', weight: 60, volume: 600, reps: 10, totalReps: 10 }]);
+    expect(result).toEqual([{ date: '2026-08-01', weight: 60, volume: 600, reps: 10, totalReps: 10, e1rm: 80 }]);
   });
 
   it('takes max weight per day', async () => {
@@ -133,8 +133,8 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
 
     const result = await useCase.execute({ userId, exerciseId: benchId, range: 'all' });
     expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({ date: '2026-08-01', weight: 60, volume: 980, reps: 10, totalReps: 18 });
-    expect(result[1]).toEqual({ date: '2026-08-02', weight: 70, volume: 350, reps: 5, totalReps: 5 });
+    expect(result[0]).toEqual({ date: '2026-08-01', weight: 60, volume: 980, reps: 10, totalReps: 18, e1rm: 76 });
+    expect(result[1]).toEqual({ date: '2026-08-02', weight: 70, volume: 350, reps: 5, totalReps: 5, e1rm: expect.closeTo(81.67, 2) });
   });
 
   it('keeps the reps of an exercise done without weight: the best set and all of them', async () => {
@@ -161,6 +161,21 @@ describe('GetExerciseHistoryUseCase — aggregation', () => {
     const run = (distanceM: number | null) => ({ workoutDate: at, reps: 1, weight: 0, durationSeconds: 600, distanceM });
     expect(aggregateByDate([run(2000), run(null), run(1500)])[0]).toMatchObject({ totalSeconds: 1800, totalDistanceM: 3500 });
     expect(aggregateByDate([run(null)])[0]).not.toHaveProperty('totalDistanceM');
+  });
+
+  it('estimates the one-rep max from the best set of the day, not from long ones', () => {
+    const at = new Date('2026-08-01T12:00:00Z');
+    const set = (reps: number, weight: number) => ({ workoutDate: at, reps, weight });
+    expect(aggregateByDate([set(3, 60), set(12, 50), set(20, 50)])[0]!.e1rm).toBe(70);
+    expect(aggregateByDate([set(20, 50)])[0]).not.toHaveProperty('e1rm');
+  });
+
+  it('leaves warm-ups out', async () => {
+    const wid = await seedWorkout(new Date('2026-08-01T12:00:00Z'));
+    await seedEntry(wid, benchId, 10, 60);
+    await handle.db.insert(workoutEntries).values({ workoutId: wid, exerciseId: benchId, setNumber: 2, reps: 10, weight: 30, completed: true, setType: 'warmup' });
+    const [day] = await useCase.execute({ userId, exerciseId: benchId, range: 'all' });
+    expect(day).toMatchObject({ volume: 600, totalReps: 10 });
   });
 
   it('orders results by date ASC', async () => {

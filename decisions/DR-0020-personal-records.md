@@ -115,3 +115,4 @@ Records are derived from `workout_entries`. There is no `personal_records` table
 - 2026-11-04 T1: no validation.criteria required.
 - 2026-11-04 note: Rules give T0 (easy x local); kept as T1. Not built on 2026-11-04 (no PR/e1RM code found).
 - 2026-12-24 partly built: `heaviest_weight` and `best_1rm` per exercise (`GET /progress/records`, "Your records" on Progress). An exercise done without added weight lists its most reps instead. The other record types, the rep table and the shared `detectPrs` are not built, so the status stays accepted.
+- 2026-12-25 partly built: the exercise chart can show the best `best_1rm` of each day (`e1rm` in `GET /progress/exercises/:id/history`), and its warm-ups no longer count, as section 1 asks.

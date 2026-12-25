@@ -136,6 +136,8 @@ export const pt: Record<keyof typeof es, string> = {
   'progress.range': 'Intervalo',
   'progress.metric': 'Métrica',
   'progress.maxWeight': 'Peso máximo',
+  'progress.strength': '1RM est.',
+  'progress.strengthHint': 'O máximo que levantarias uma vez, calculado com a tua melhor série de até 12 repetições.',
   'progress.volume': 'Volume',
   'progress.bestSet': 'Melhor série',
   'progress.totalReps': 'Total de reps.',

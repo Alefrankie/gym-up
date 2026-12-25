@@ -26,6 +26,8 @@ export interface ChartDataPoint {
   reps: number;
   /** Every rep of the day, both sides counted. */
   totalReps: number;
+  /** Best estimated one-rep max of the day, kg (DR-0020); absent when no set allows an estimate. */
+  e1rm?: number;
   /** Longest set and total time of the day, in seconds; only on a day with sets done by time. */
   seconds?: number;
   totalSeconds?: number;

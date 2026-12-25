@@ -22,6 +22,8 @@ export const chartPointSchema = z.object({
   reps: z.number().optional(),
   /** Every rep of the day, both sides counted. */
   totalReps: z.number().optional(),
+  /** Best estimated one-rep max of the day, kg (Epley, sets of 12 reps or fewer); absent without such a set. */
+  e1rm: z.number().optional(),
   /** Longest set and total time of the day, in seconds; only when it had sets done by time. */
   seconds: z.number().optional(),
   totalSeconds: z.number().optional(),

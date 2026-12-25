@@ -38,8 +38,9 @@
     rest?: { avg: number; median: number } | null;
   } = $props();
 
-  // An odd number of small tiles would leave a hole at the end: the first one takes the row.
+  // An odd number of small tiles would leave a hole at the end: the first one takes the row, or shares the lead's when it is the only one.
   const smallTiles = $derived(1 + (distanceM ? 1 : 0) + (kcal ? 1 : 0) + (records ? 1 : 0) + (rest ? 2 : 0));
+  const pair = $derived(smallTiles === 1);
 </script>
 
 <section class="stats">
@@ -47,13 +48,13 @@
     <StatTile label={t('finish.duration')} value={formatDuration(seconds)} />
   {/if}
   {#if volume === 0 && !reps && timed}
-    <StatTile label={t('summary.setTime')} value={clock(timed)} tone="ember" size="lg" wide />
+    <StatTile label={t('summary.setTime')} value={clock(timed)} tone="ember" size="lg" wide={!pair} />
   {:else if volume > 0 || !reps}
-    <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide duration={900} />
+    <StatTile label={t('summary.volume')} value={volume} {unit} tone="ember" size="lg" wide={!pair} duration={900} />
   {:else}
-    <StatTile label={t('summary.reps')} value={reps} tone="ember" size="lg" wide duration={900} />
+    <StatTile label={t('summary.reps')} value={reps} tone="ember" size="lg" wide={!pair} duration={900} />
   {/if}
-  <StatTile label={t('finish.sets')} value={sets} wide={smallTiles % 2 === 1} />
+  <StatTile label={t('finish.sets')} value={sets} size={pair ? 'lg' : 'md'} wide={!pair && smallTiles % 2 === 1} />
   {#if distanceM}
     <StatTile label={t('workout.distance')} value={distanceValue(distanceM, unit)} unit={distanceUnit(unit)} />
   {/if}

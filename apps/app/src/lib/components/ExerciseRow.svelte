@@ -120,11 +120,13 @@
   }
   .line {
     display: inline-flex;
+    /* On a narrow screen the count drops under the set whole, instead of both breaking in two. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0 0.25rem;
     min-height: 28px;
-    padding: 0 0.6rem;
-    border-radius: 999px;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-card);
     background: var(--surface-hi);
   }
   .count {

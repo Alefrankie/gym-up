@@ -157,7 +157,7 @@
   let historyReady = $state(false);
   let exerciseId = $state('');
   let range = $state<DateRange>('30d');
-  type Metric = 'weight' | 'volume' | 'distance';
+  type Metric = 'weight' | 'strength' | 'volume' | 'distance';
   let picked = $state<Metric>('weight');
   let points = $state.raw<ChartPointDto[]>([]);
   const chartKnown = $derived(historyReady || points.length > 0);
@@ -172,21 +172,23 @@
   const byReps = $derived(!byTime && points.length > 0 && points.every((p) => p.weight === 0 && p.reps !== undefined));
   const metrics = $derived<{ value: Metric; label: string }[]>([
     { value: 'weight', label: t(byTime ? 'progress.longestSet' : byReps ? 'progress.bestSet' : 'progress.maxWeight') },
+    // More reps with the same weight is progress too, and the heaviest set does not show it.
+    ...(!byTime && !byReps && points.some((p) => p.e1rm) ? [{ value: 'strength' as const, label: t('progress.strength') }] : []),
     { value: 'volume', label: t(byTime ? 'progress.totalTime' : byReps ? 'progress.totalReps' : 'progress.volume') },
     ...(points.some((p) => p.totalDistanceM) ? [{ value: 'distance' as const, label: t('workout.distance') }] : []),
   ]);
-  /** The one picked, unless the exercise now chosen has no distance. */
+  /** The one picked, unless the exercise now chosen does not have it. */
   const metric = $derived<Metric>(metrics.some((m) => m.value === picked) ? picked : 'weight');
   const byClock = $derived(byTime && metric !== 'distance');
   /** Days noted in reps before times existed cannot stand next to a time, nor days without a distance next to one. */
-  const drawn = $derived(metric === 'distance' ? points.filter((p) => p.totalDistanceM) : byTime ? points.filter((p) => p.seconds) : points);
+  const drawn = $derived(metric === 'distance' ? points.filter((p) => p.totalDistanceM) : metric === 'strength' ? points.filter((p) => p.e1rm) : byTime ? points.filter((p) => p.seconds) : points);
   /** Weights keep the quarter kilo; a session's volume reads better whole. */
   const convert = (kg: number) => {
     if (metric === 'volume') return toDisplayVolume(kg, unit);
     return Math.round(toDisplay(kg, unit) * 100) / 100;
   };
   const values = $derived(
-    metric === 'distance' ? drawn.map((p) => toDistance(p.totalDistanceM!, unit)) : byTime ? drawn.map((p) => (metric === 'weight' ? p.seconds : p.totalSeconds) ?? 0) : byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
+    metric === 'strength' ? drawn.map((p) => Math.round(toDisplay(p.e1rm!, unit) * 2) / 2) : metric === 'distance' ? drawn.map((p) => toDistance(p.totalDistanceM!, unit)) : byTime ? drawn.map((p) => (metric === 'weight' ? p.seconds : p.totalSeconds) ?? 0) : byReps ? points.map((p) => (metric === 'weight' ? p.reps : p.totalReps) ?? 0) : points.map((p) => convert(metric === 'weight' ? p.weight : p.volume)),
   );
 
   const reason = (e: unknown, fallback: string) =>
@@ -396,6 +398,7 @@
               />
             {/snippet}
           </SessionBars>
+          {#if metric === 'strength'}<p class="muted chart-sub">{t('progress.strengthHint')}</p>{/if}
         {/if}
         <Segmented
           style="margin: 0.75rem 0"

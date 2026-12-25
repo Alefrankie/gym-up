@@ -12,6 +12,7 @@
 
 import { addDays, dayKey, instantOf } from '@/lib/shared/calendar-day';
 import { type DateRange } from '../domain/progress.constants';
+import { e1rm } from '../domain/personal-records';
 import type { RawEntry } from '../domain/ports/ProgressRepository';
 import { type ProgressRepository } from '../domain/ports/ProgressRepository';
 import type {
@@ -62,6 +63,7 @@ export function calculateCutoff(range: DateRange, now: Date, timeZone?: string):
  * - `volume` = sum of (reps × weight) for all completed sets that day
  * - `reps` = most reps in one set, the weaker side of a unilateral one (as `computeRecords`)
  * - `totalReps` = every rep of the day
+ * - `e1rm` = best estimated one-rep max of the day (DR-0020), when a set allows an estimate
  * - `seconds`, `totalSeconds` = longest set and total time, for sets done by time (they add no reps nor volume)
  * - `totalDistanceM` = metres of the day, when a set noted them
  *
@@ -88,7 +90,10 @@ export function aggregateByDate(entries: RawEntry[], timeZone?: string): ChartDa
     const done = entry.reps + (entry.repsRight ?? 0);
     existing.volume += done * entry.weight;
     existing.totalReps += done;
-    existing.reps = Math.max(existing.reps, Math.min(entry.reps, entry.repsRight ?? entry.reps));
+    const reps = Math.min(entry.reps, entry.repsRight ?? entry.reps);
+    existing.reps = Math.max(existing.reps, reps);
+    const estimate = e1rm(entry.weight, reps);
+    if (estimate !== null) existing.e1rm = Math.max(existing.e1rm ?? 0, estimate);
     byDate.set(dateKey, existing);
   }
   return Array.from(byDate.entries())

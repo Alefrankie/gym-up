@@ -46,6 +46,8 @@ export class SqliteProgressRepository implements ProgressRepository {
           eq(workouts.status, 'completed'),
           eq(workoutEntries.exerciseId, exerciseId),
           eq(workoutEntries.completed, true),
+          // Warm-ups add no volume and set no mark, as in the history and the records.
+          ne(workoutEntries.setType, 'warmup'),
           since ? gte(workouts.workoutDate, since) : undefined,
         ),
       )
