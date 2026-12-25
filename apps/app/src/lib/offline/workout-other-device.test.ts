@@ -130,3 +130,10 @@ it('a set ticked here that the server has not heard of stays done', async () => 
   await new Promise((r) => setTimeout(r, 50));
   expect(view.row('row', 1)?.completed).toBe(true);
 });
+
+it('catching up while the screen is open shows what the other device did', async () => {
+  await view.init(() => {});
+  entries = [entry('press', 1)];
+  view.catchUp();
+  await vi.waitFor(() => expect(view.row('press', 1)?.completed).toBe(true));
+});

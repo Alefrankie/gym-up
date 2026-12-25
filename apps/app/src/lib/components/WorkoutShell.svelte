@@ -7,6 +7,7 @@
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
   import { askConfirm } from '#lib/confirm.svelte';
   import { cancelWorkoutById } from '#lib/offline/start-workout';
+  import { isBusy } from '#lib/new-day';
   import { sync } from '#lib/offline/sync.svelte';
   import { restTimer } from '#lib/offline/rest.svelte';
   import { setClock } from '#lib/offline/set-clock.svelte';
@@ -32,9 +33,11 @@
 
     let scheduled = false;
     let away = false;
+    let leftAt = 0;
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         away = true;
+        leftAt = Date.now();
         // The rest timer already owns Android's one scheduled voice alarm.
         if (!coachVoice.enabled || !coachVoice.inApp || restTimer.seconds > 0 || setClock.row || !view.live) return;
         const line = coachLine('leftApp');
@@ -45,6 +48,8 @@
         return;
       }
 
+      // Back after a while: the tablet may have gone on with it. A number half typed is not touched.
+      if (away && Date.now() - leftAt > 5000 && !isBusy()) view.catchUp();
       away = false;
       if (scheduled) {
         scheduled = false;
@@ -68,7 +73,7 @@
   /** Kept once, but the server will not take it (its routine is gone, say): asking again would lead nowhere. */
   const refused = () => sync.failed.some((f) => f.command.type === 'start-workout' && f.command.id === id);
   $effect(() => {
-    if (sync.failed.some((f) => f.status === 404 && 'workoutId' in f.command && f.command.workoutId === id)) untrack(() => asking || refused() || view.checkGone());
+    if (sync.failed.some((f) => f.status === 404 && 'workoutId' in f.command && f.command.workoutId === id)) untrack(() => asking || refused() || view.catchUp());
   });
   $effect(() => {
     if (view.gone) untrack(() => asking || refused() || void decide());

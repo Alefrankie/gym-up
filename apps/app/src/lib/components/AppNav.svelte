@@ -9,7 +9,7 @@
     { href: '/programs', label: 'nav.train', icon: 'dumbbell', match: ['/programs', '/library'] },
     { href: '/progress', label: 'nav.progress', icon: 'chart', match: ['/progress'] },
     { href: '/community', label: 'nav.community', icon: 'users', match: ['/community', '/groups'] },
-    { href: '/more', label: 'nav.more', icon: 'more', match: ['/more', '/history', '/photos', '/settings', '/nutrition', '/feedback'] },
+    { href: '/more', label: 'nav.more', icon: 'more', match: ['/more', '/history', '/supplements', '/photos', '/settings', '/nutrition', '/feedback'] },
   ];
 </script>
 

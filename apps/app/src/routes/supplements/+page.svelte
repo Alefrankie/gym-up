@@ -1,6 +1,7 @@
 <script lang="ts">
   import { attemptIds } from '#lib/attempt-ids';
   import LoadError from '#lib/components/LoadError.svelte';
+  import AppNav from '#lib/components/AppNav.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
@@ -122,7 +123,7 @@
 </script>
 
 <main>
-  <BackLink href="/dashboard" label={t('nav.home')} />
+  <BackLink href="/more" label={t('common.back')} anywhere />
   <header class="head">
     <div>
       <h1>{t('supplements.title')}</h1>
@@ -190,6 +191,7 @@
     <Skeleton rows={5} tile={40} height={56} />
   {/if}
 </main>
+<AppNav />
 
 {#if adding && list}
   <AddSupplementSheet existing={list.items.map((s) => s.name)} onadd={add} onclose={() => (adding = false)} />

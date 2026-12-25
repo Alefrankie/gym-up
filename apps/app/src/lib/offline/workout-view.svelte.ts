@@ -481,8 +481,8 @@ export class WorkoutView {
     }
   }
 
-  /** The server refused a set because its workout is not there: finds out whether it was deleted on another device. */
-  checkGone(): void {
+  /** Brings in what another device did while this screen was open: sets, removals, or the whole workout deleted. */
+  catchUp(): void {
     if (!this.gone) void this.#mergeServer();
   }
 
