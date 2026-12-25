@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import StatTile from './StatTile.svelte';
   import { dateLocale, t } from '#lib/i18n';
+  import { labelStep } from '#lib/label-step';
 
   /**
    * An exercise's progress, one bar per session (DR-0037 variant 2): record, latest and session count as
@@ -26,6 +27,10 @@
   const low = $derived(Math.min(...shown));
   const latest = $derived(values.at(-1) ?? 0);
   const fmt = (v: number) => v.toLocaleString(dateLocale(), { maximumFractionDigits: 2 });
+  let width = $state(0);
+  /** Twelve figures do not fit side by side on a phone, nor six with large text: only every n-th is written, the latest always. */
+  const step = $derived(labelStep(width, shown.map(fmt), labels));
+  const written = (i: number) => (shown.length - 1 - i) % step === 0;
   /** Decimals a figure needs, up to two: plates of 1.25 kg are real. */
   const decimals = (v: number) => (Number.isInteger(v) ? 0 : Number.isInteger(Math.round(v * 100) / 10) ? 1 : 2);
 </script>
@@ -36,12 +41,12 @@
   <StatTile label={t('progress.sessions')} value={values.length} size="sm" inset />
 </div>
 {@render controls?.()}
-<div class="bars" role="img" aria-label={`${label}: ${shown.map(fmt).join(', ')} ${unit}`}>
+<div class="bars" bind:clientWidth={width} role="img" aria-label={`${label}: ${shown.map(fmt).join(', ')} ${unit}`}>
   {#each shown as v, i (i)}
     <span class="bar" class:rec={v === best} class:cur={i === shown.length - 1}>
-      <b>{fmt(v)}</b>
+      <b class:off={!written(i)}>{fmt(v)}</b>
       <i style:height={`${best === low ? 70 : 30 + ((v - low) / (best - low)) * 70}%`}></i>
-      <small>{labels[i]}</small>
+      <small class:off={!written(i)}>{labels[i]}</small>
     </span>
   {/each}
 </div>
@@ -57,17 +62,22 @@
   .bars {
     display: flex;
     align-items: stretch;
-    gap: 0.5rem;
+    gap: 8px;
     height: 200px;
     margin: 1rem 0 0.5rem;
   }
   .bar {
     flex: 1;
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    /* The bar keeps its share of the width; its label may be wider and stays centred over it. */
+    grid-template: auto 1fr auto / minmax(0, 1fr);
     justify-items: center;
     gap: 0.3rem;
     min-width: 0;
+  }
+  /* Kept in the layout, so every bar stands on the same line. */
+  .off {
+    visibility: hidden;
   }
   .bar b {
     font-size: var(--t-xs);
@@ -98,7 +108,8 @@
   }
   .legend {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
     margin-bottom: 0.75rem;
     color: var(--muted);
     font-size: var(--t-xs);

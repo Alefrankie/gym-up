@@ -2,6 +2,8 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import CountUp from '#lib/components/CountUp.svelte';
+  import { dateLocale } from '#lib/i18n';
+  import { fixedNumber } from '#lib/number-format';
 
   /**
    * The one Tablero stat tile (DR-0037): a muted caption over one big number, unit small and muted.
@@ -41,11 +43,16 @@
     /** Extra content under the number (a delta, a mini chart). */
     children?: Snippet;
   } & Omit<HTMLAttributes<HTMLElement>, 'children' | 'onclick'> = $props();
+
+  /** Length of the figure as written: a small tile sizes it to stay on one line. */
+  const chars = $derived(
+    (typeof value === 'number' ? fixedNumber(value, dateLocale(), decimals) : value).length,
+  );
 </script>
 
 {#snippet body()}
   <span class="k">{label}</span>
-  <span class="v" class:ember={tone === 'ember'}
+  <span class="v" class:ember={tone === 'ember'} style:--chars={chars || 1}
     >{#if typeof value === 'number' && count}<CountUp {value} {decimals} {duration} />{:else}{value}{/if}{#if unit}<small>{unit}</small>{/if}</span
   >
   {@render children?.()}
@@ -107,8 +114,12 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
+  /* Three to a row on a phone: "11.520" gets a little smaller instead of breaking in two. */
+  .stat.sm {
+    container-type: inline-size;
+  }
   .sm .v {
-    font-size: 1.625rem;
+    font-size: clamp(1rem, 100cqi / (var(--chars) * 0.6), 1.625rem);
   }
   .lg .v {
     font-size: 3rem;

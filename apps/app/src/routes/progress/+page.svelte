@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ExerciseHero from '#lib/components/ExerciseHero.svelte';
   import BackLink from '#lib/components/BackLink.svelte';
   import LoadError from '#lib/components/LoadError.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
@@ -8,6 +9,7 @@
   import SessionBars from '#lib/components/SessionBars.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { exerciseName } from '#lib/exercise-name';
+  import { muscle } from '#lib/labels';
   import { toDisplay, toDisplayVolume } from '#lib/weight';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -18,12 +20,14 @@
     calendarResponseSchema,
     exerciseHistoryResponseSchema,
     exerciseListResponseSchema,
+    libraryExerciseDtoSchema,
     personalRecordsResponseSchema,
     streakSchema,
     type CalendarDayDto,
     type ChartPointDto,
     type DateRange,
     type ExerciseDto,
+    type LibraryExerciseDto,
     type PersonalRecordDto,
     type StreakDto,
   } from '@gym-up/contracts';
@@ -112,6 +116,11 @@
   let exercises = $state.raw<ExerciseDto[]>([]);
   let records = $state.raw<PersonalRecordDto[]>([]);
   const requestedExercise = $derived(page.params.exercise);
+  /** The exercise this screen is about, when it was opened for one: it is the heading. */
+  let detail = $state.raw<LibraryExerciseDto | null>(null);
+  /** Its name and muscle from the trained exercises, when the library no longer gives the detail. */
+  const listed = $derived(exercises.find((x) => x.id === requestedExercise));
+  let headReady = $state(false);
   /** The exercises and the first chart were asked for and answered: only then can the card say there is nothing. */
   let historyReady = $state(false);
   let exerciseId = $state('');
@@ -177,14 +186,28 @@
     }
   }
 
+  async function loadHead(id: string) {
+    try {
+      detail = (await cachedGet(`/exercises/${id}`, libraryExerciseDtoSchema, { onCached: (c) => (detail = c.data) })).data;
+    } catch {
+      if (!detail) {
+        // The chart says on its own whether it could be loaded: a missing figure is not worth a second message.
+        await cachedGet('/progress/exercises', exerciseListResponseSchema, { onCached: (c) => (exercises = c.data) })
+          .then((r) => (exercises = r.data))
+          .catch(() => {});
+      }
+    }
+    headReady = true;
+  }
+
   async function loadChart() {
     const loaded = await part('/progress/exercises', exerciseListResponseSchema, (list) => {
       exercises = list;
-      if (!requestedExercise) exerciseId ||= list[0]?.id ?? '';
+      exerciseId ||= list[0]?.id ?? '';
     });
     if (!loaded) return;
     // The person may have picked another one from the saved list meanwhile.
-    if (!requestedExercise && !exercises.some((x) => x.id === exerciseId)) exerciseId = exercises[0]?.id ?? '';
+    if (!exercises.some((x) => x.id === exerciseId)) exerciseId = exercises[0]?.id ?? '';
     await loadHistory();
     historyReady = true;
   }
@@ -194,7 +217,10 @@
     if (requestedExercise) {
       exerciseId = requestedExercise;
       range = 'all';
-      return loadChart();
+      void loadHead(requestedExercise);
+      await loadHistory();
+      historyReady = true;
+      return;
     }
     // On its own: without its answer the rest of the screen is still useful.
     cachedGet('/progress/records', personalRecordsResponseSchema, { onCached: (r) => (records = r.data) })
@@ -211,7 +237,15 @@
     <!-- Reached from the records, the library or a workout under way: back means where the person was. -->
     <BackLink href="/progress" label={t('common.back')} anywhere />
   {/if}
-  <h1>{t('nav.progress')}</h1>
+  {#if detail}
+    <ExerciseHero inset exercise={detail} name={exerciseName(detail.name)} />
+  {:else if listed}
+    <ExerciseHero inset exerciseId={listed.id} catalogName={listed.name} name={exerciseName(listed.name)} primary={listed.muscleGroup} top={muscle(listed.muscleGroup)} />
+  {:else if requestedExercise && !headReady}
+    <Skeleton variant="card" rows={1} height={212} />
+  {:else}
+    <h1>{t('nav.progress')}</h1>
+  {/if}
   {#if stale}<p class="muted">{t('progress.stale')}</p>{/if}
   {#if error}<LoadError message={error} retry={incomplete} />{/if}
 
@@ -283,13 +317,11 @@
 
   {#if chartKnown && (requestedExercise || (streak && cards.shown >= 6 && !fresh))}
     <section class="card">
-      <SectionHeader title={t('progress.byExercise')} />
+      <SectionHeader title={requestedExercise ? t('nav.progress') : t('progress.byExercise')} />
       {#if !requestedExercise && exercises.length === 0}
         <p class="muted">{t('progress.noExercises')}</p>
       {:else}
-        {#if requestedExercise}
-          <strong class="ex-name">{exerciseName(exercises.find((ex) => ex.id === exerciseId)?.name ?? '')}</strong>
-        {:else}
+        {#if !requestedExercise}
         <label>
           {t('progress.exercise')}
           <Select bind:value={exerciseId} options={exercises.map((ex) => ({ value: ex.id, label: exerciseName(ex.name) }))} onchange={loadHistory} />
@@ -345,13 +377,6 @@
 <AppNav />
 
 <style>
-  .ex-name {
-    display: block;
-    margin-bottom: 0.5rem;
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
   .tiles {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));

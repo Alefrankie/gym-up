@@ -36,7 +36,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Selector segmentado | `Segmented` | Botones, pestañas o radios. |
 | Lista desplegable | `Dropdown` | La única lista flotante (desplegables A): anclada a su disparador, en la capa superior (`popover`), abre abajo si cabe y si no arriba, se ajusta al viewport (8px + safe area) con scroll interno; filas de 48px, la elegida en `--surface-hi` con texto de acento y check, `sub`/`badge` o `lead` opcionales; flechas/Home/End/Enter/Escape y vuelta del foco. La usan `Select`, `SetTypeCell` (tipo de serie) y "Añadir serie" del ejercicio en curso. Nunca un popover propio. |
 | Desplegable de formulario | `Select` | Campo con aspecto de input que abre `Dropdown`. Nunca `<select>` nativo. |
-| Cifra | `StatTile` | `size`, `tone="ember"`, `inset` dentro de tarjeta. |
+| Cifra | `StatTile` | `size`, `tone="ember"`, `inset` dentro de tarjeta. En `sm` la cifra larga encoge, no se parte. |
 | Resumen de sesión | `SessionStats` | Sobre `StatTile`. |
 | Progreso circular | `ProgressRing` | |
 | Barra de progreso | `ProgressBar` | `value` null = indeterminado. |
@@ -48,14 +48,14 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Figura muscular | `MuscleFigure` | Busto orgánico. Fallback cuando el ejercicio no tiene patrón de movimiento. |
 | Miniatura de ejercicio | `ExerciseThumb` | Pose fija de `MovementFigure` sobre `--figure-stage`, o busto si no hay patrón. Filas de biblioteca (48) y selector (44). Se dibuja al acercarse a la vista (`whenNear`); las listas largas se pintan por grupos (`inSteps`). |
 | Figura en movimiento | `MovementFigure` | Perfil orgánico que hace el ejercicio ([DR-0041](../../../decisions/DR-0041-animated-movement-figures-and-library-upgrade.md)). `animate` en cabecera y Técnica; pose fija (`thumb`) en listas. Patrones y mapeo en `src/lib/movement.ts`; colores `--figure-*`. |
-| Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. |
+| Cabecera de ejercicio | `ExerciseHero` | Figura de fondo + «Técnica ›». `inset` bajo una barra superior. También es el título del progreso de un ejercicio. |
 | Técnica | `TechniqueSheet` | Lo abre `ExerciseHero`. |
 | Ficha de ejercicio | `ExerciseInfo`, `ExerciseScreen` | |
 | Filas de series | `SetRows` | `mode="log"` (check) o `"plan"` (quitar); mismo aspecto. `SetPlanEditor` lo envuelve para rutinas. |
 | Discos por lado | `PlateLine` | Bajo las series con barra ([DR-0045](../../../decisions/DR-0045-plates-per-side.md)): dibujo del extremo, discos y barra; al tocar, `Dropdown` de barras. |
 | Últimas sesiones | `RecentSessions` | Única vista del historial reciente; enlaza al progreso. |
 | Récords | `RecordsList` | Mejor serie de cada ejercicio ([DR-0020](../../../decisions/DR-0020-personal-records.md)), en Progreso. Cinco y «Ver los N». «Nuevo» solo si supera una marca anterior en los últimos 7 días. |
-| Progreso por sesión | `SessionBars` | Solo en la pantalla de progreso. |
+| Progreso por sesión | `SessionBars` | Solo en la pantalla de progreso. Escribe solo las etiquetas que caben (`labelStep`). |
 | Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. En el resumen, las series iguales seguidas van en una ficha con su cuenta (`10 × 32,5 kg · 3 series`); un récord va solo. Series unilaterales: `I 10 / D 8 × 20 kg`, o `· por lado` si los lados coinciden. |
 | Fila de historial | `WorkoutHistoryRow` | |
 | Músculos objetivo | `MuscleCoverage` | |
