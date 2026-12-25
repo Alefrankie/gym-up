@@ -107,6 +107,9 @@ describe('groupHistoryByMonth', () => {
     ];
 
     const [nov] = groupHistoryByMonth(items, { locale: 'en', bodyWeightKg: 75 });
+    expect(nov!.items).toHaveLength(2);
+    expect(nov!.completed).toBe(1);
+    expect(nov!.trainedDays).toBe(1);
     expect(nov!.totalVolume).toBe(5000);
     expect(nov!.peakId).toBeNull();
     expect(nov!.pulse[29]).toMatchObject({ day: 30, kind: 'latest', pct: 32 });

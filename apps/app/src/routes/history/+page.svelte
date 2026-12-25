@@ -105,7 +105,7 @@
         <header class="m-hero">
           <div class="mh-top">
             <h2 class="lab">{g.label}</h2>
-            <span class="mh-pill">{tn('progress.workouts', g.items.length)}</span>
+            {#if g.completed}<span class="mh-pill">{tn('progress.workouts', g.completed)}</span>{/if}
           </div>
 
           {#if g.totalVolume > 0 || g.totalDurationSeconds > 0}
