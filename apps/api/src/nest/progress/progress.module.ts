@@ -10,6 +10,7 @@ import { ExerciseQueryRepository } from '@/lib/contexts/progress/domain/ports/Ex
 import { ProgressRepository } from '@/lib/contexts/progress/domain/ports/ProgressRepository';
 import { SqliteExerciseQueryRepository } from '@/lib/contexts/progress/infrastructure/sqlite/sqlite-exercise-query.repository';
 import { SqliteProgressRepository } from '@/lib/contexts/progress/infrastructure/sqlite/sqlite-progress.repository';
+import { KeepWeekGoalUseCase } from '@/lib/contexts/progress/application/keep-week-goal.use-case';
 import { DB } from '../tokens';
 import { ProgressController } from './progress.controller';
 
@@ -24,7 +25,8 @@ import { ProgressController } from './progress.controller';
     { provide: FreezeStreakUseCase, useFactory: (r: ProgressRepository) => new FreezeStreakUseCase(r), inject: [ProgressRepository] },
     { provide: GetPersonalRecordsUseCase, useFactory: (r: ProgressRepository) => new GetPersonalRecordsUseCase(r), inject: [ProgressRepository] },
     { provide: GetCalendarDataUseCase, useFactory: (r: ProgressRepository) => new GetCalendarDataUseCase(r), inject: [ProgressRepository] },
+    { provide: KeepWeekGoalUseCase, useFactory: (r: ProgressRepository) => new KeepWeekGoalUseCase(r), inject: [ProgressRepository] },
   ],
-  exports: [CalculateStreakUseCase],
+  exports: [CalculateStreakUseCase, KeepWeekGoalUseCase],
 })
 export class ProgressModule {}

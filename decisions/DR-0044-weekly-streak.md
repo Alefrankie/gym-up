@@ -50,3 +50,4 @@ have no weekday has no planned rest days, so every day off broke it: four workou
 ## Log
 
 - 2026-12-24: Proposed during the improvement loop and accepted by the owner in the conversation.
+- 2026-12-25: Past weeks are now measured with the goal they had, not today's ([DR-0047](./DR-0047-weekly-goal-history.md)).

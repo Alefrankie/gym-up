@@ -9,9 +9,9 @@
 // Per golden-rules (Cross-Context Isolation): reads from the same tables
 // as workout-tracking but does NOT import any workout-tracking repository.
 
-import { and, asc, eq, gte, min, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, min, ne } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
-import { exercises, profiles, routineDays, routineDayWeekdays, streakFreezes, workoutEntries, workouts } from '@db/schema';
+import { exercises, profiles, routineDays, routineDayWeekdays, streakFreezes, weekGoals, workoutEntries, workouts } from '@db/schema';
 import type { RecordCandidate } from '../../domain/personal-records';
 import type { CalendarDay, Streak } from '../../domain/progress.types';
 import {
@@ -20,6 +20,9 @@ import {
 } from '../../domain/ports/ProgressRepository';
 
 import { addDays, dayKey } from '@/lib/shared/calendar-day';
+
+/** Earlier than any workout: the goal of the weeks before the first change. */
+const FIRST_WEEK = '0001-01-01';
 
 export class SqliteProgressRepository implements ProgressRepository {
   constructor(private readonly db: Db) {}
@@ -109,7 +112,7 @@ export class SqliteProgressRepository implements ProgressRepository {
   }
 
   async getStreak(userId: string, timeZone?: string): Promise<Streak> {
-    const [dateRows, freezeRows, plan] = await Promise.all([
+    const [dateRows, freezeRows, plan, goalRows] = await Promise.all([
       this.db
         .selectDistinct({ workoutDate: workouts.workoutDate })
         .from(workouts)
@@ -117,6 +120,11 @@ export class SqliteProgressRepository implements ProgressRepository {
         .orderBy(asc(workouts.workoutDate)),
       this.db.select({ day: streakFreezes.day }).from(streakFreezes).where(eq(streakFreezes.userId, userId)),
       this.getWeekPlan(userId),
+      this.db
+        .select({ fromWeek: weekGoals.fromWeek, goal: weekGoals.goal })
+        .from(weekGoals)
+        .where(eq(weekGoals.userId, userId))
+        .orderBy(desc(weekGoals.fromWeek)),
     ]);
     const { restDays } = plan;
 
@@ -159,8 +167,14 @@ export class SqliteProgressRepository implements ProgressRepository {
       const week = mondayOf(new Date(key)).getTime();
       perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
     }
-    const reached = (week: Date) => (perWeek.get(week.getTime()) ?? 0) >= (plan.target ?? 1);
     const thisWeek = mondayOf(today);
+    // Each past week with the goal it had (DR-0047); this one with the plan as it is now.
+    const goalOf = (week: Date) => {
+      const key = toDateKey(week);
+      const stored = week < thisWeek ? goalRows.find((g) => g.fromWeek <= key)?.goal : undefined;
+      return stored ?? plan.target ?? 1;
+    };
+    const reached = (week: Date) => (perWeek.get(week.getTime()) ?? 0) >= goalOf(week);
     let weeks = reached(thisWeek) ? 1 : 0;
     for (let w = shiftDays(thisWeek, -7); reached(w); w = shiftDays(w, -7)) weeks++;
 
@@ -169,6 +183,20 @@ export class SqliteProgressRepository implements ProgressRepository {
 
   async addFreeze(userId: string, day: string): Promise<void> {
     await this.db.insert(streakFreezes).values({ userId, day, createdAt: Date.now() }).onConflictDoNothing();
+  }
+
+  async getWeekGoal(userId: string): Promise<number | null> {
+    return (await this.getWeekPlan(userId)).target;
+  }
+
+  async saveWeekGoal(userId: string, fromWeek: string, goal: number | null, before: number | null): Promise<void> {
+    const [stored] = await this.db.select({ fromWeek: weekGoals.fromWeek }).from(weekGoals).where(eq(weekGoals.userId, userId)).limit(1);
+    if (!stored) {
+      if (before === null) return;
+      await this.db.insert(weekGoals).values({ userId, fromWeek: FIRST_WEEK, goal: before }).onConflictDoNothing();
+    }
+    const days = goal ?? 1;
+    await this.db.insert(weekGoals).values({ userId, fromWeek, goal: days }).onConflictDoUpdate({ target: [weekGoals.userId, weekGoals.fromWeek], set: { goal: days } });
   }
 
   /**

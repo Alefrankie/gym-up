@@ -90,6 +90,87 @@ afterAll(async () => {
   await app.close();
 });
 
+describe('the goal of each week (DR-0047)', () => {
+  const DAY = 86_400_000;
+  /** A Monday at noon UTC, `weeksAgo` weeks before this one. */
+  const monday = (weeksAgo: number) => {
+    const today = Math.floor(Date.now() / DAY) * DAY;
+    return today - ((new Date(today).getUTCDay() + 6) % 7) * DAY - weeksAgo * 7 * DAY + DAY / 2;
+  };
+
+  /** Two days a week planned, and trained on two days in each of the last three weeks. */
+  async function person(email: string) {
+    const { token, user } = await register(email, 'Goal');
+    const { exerciseId } = (await db.select().from(schema.routineExercises).limit(1))[0]!;
+    const id = crypto.randomUUID();
+    const routine = crypto.randomUUID();
+    await http('POST', '/programs', { token, body: { id, name: 'Plan' } });
+    const plan = async (weekdays: number[]) => {
+      const r = await http('PUT', `/programs/${id}`, { token, body: { name: 'Plan', routines: [{ id: routine, name: 'Day', focus: '', weekdays, exercises: [{ exerciseId, targetSets: 3, targetReps: 10 }] }] } });
+      expect(r.status).toBe(200);
+    };
+    await plan([1, 3]);
+    for (const week of [1, 2, 3]) {
+      for (const day of [0, 2]) {
+        const at = new Date(monday(week) + day * DAY);
+        await db.insert(schema.workouts).values({ userId: user.id, routineDayId: routine, workoutDate: at, startedAt: at, completedAt: at, status: 'completed' });
+      }
+    }
+    const streak = async () => {
+      const { weeks, weekTarget } = streakSchema.parse((await http('GET', '/progress/streak', { token })).json);
+      return { weeks, weekTarget };
+    };
+    const stored = () => db.select({ from: schema.weekGoals.fromWeek, goal: schema.weekGoals.goal }).from(schema.weekGoals).where(eq(schema.weekGoals.userId, user.id)).orderBy(schema.weekGoals.fromWeek);
+    return { token, user, id, plan, streak, stored };
+  }
+  const thisWeek = () => new Date(monday(0)).toISOString().slice(0, 10);
+
+  it('asking more of yourself keeps the weeks done, and this week has the new goal', async () => {
+    const p = await person('goal-up@example.com');
+    expect(await p.streak()).toEqual({ weeks: 3, weekTarget: 2 });
+    await p.plan([1, 3, 5]);
+    expect(await p.streak()).toEqual({ weeks: 3, weekTarget: 3 });
+    // Changed again the same week: one goal for it, and the past still has the first.
+    await p.plan([1, 2, 3, 5]);
+    expect(await p.stored()).toEqual([{ from: '0001-01-01', goal: 2 }, { from: thisWeek(), goal: 4 }]);
+    expect(await p.streak()).toEqual({ weeks: 3, weekTarget: 4 });
+  });
+
+  it('asking less does not turn missed weeks into good ones', async () => {
+    const p = await person('goal-down@example.com');
+    const at = new Date(monday(4));
+    await db.insert(schema.workouts).values({ userId: p.user.id, routineDayId: (await db.select().from(schema.routineDays).where(eq(schema.routineDays.routineId, p.id)))[0]!.id, workoutDate: at, startedAt: at, completedAt: at, status: 'completed' });
+    await p.plan([1]);
+    expect(await p.streak()).toEqual({ weeks: 3, weekTarget: 1 });
+  });
+
+  it('a week already over is measured with the goal in force then', async () => {
+    const p = await person('goal-later@example.com');
+    await p.plan([1, 3, 5]);
+    // As if the change had been made two weeks ago: two days no longer reached it.
+    await db.update(schema.weekGoals).set({ fromWeek: new Date(monday(2)).toISOString().slice(0, 10) }).where(eq(schema.weekGoals.fromWeek, thisWeek()));
+    expect((await p.streak()).weeks).toBe(0);
+  });
+
+  it('stores nothing for a first plan, nor when a change leaves the goal as it was', async () => {
+    const p = await person('goal-same@example.com');
+    await p.plan([2, 4]);
+    expect(await p.stored()).toEqual([]);
+    expect(await p.streak()).toEqual({ weeks: 3, weekTarget: 2 });
+  });
+
+  it('leaving the plan and taking another one up counts as a change', async () => {
+    const p = await person('goal-archive@example.com');
+    expect((await http('DELETE', `/programs/${p.id}`, { token: p.token })).status).toBe(204);
+    expect(await p.stored()).toEqual([{ from: '0001-01-01', goal: 2 }, { from: thisWeek(), goal: 1 }]);
+    const template = (await db.select().from(schema.routines).where(eq(schema.routines.isTemplate, true)).limit(1))[0]!;
+    expect((await http('POST', `/programs/${template.id}/adopt`, { token: p.token, body: {} })).status).toBe(200);
+    const { weeks, weekTarget } = await p.streak();
+    expect(weeks).toBe(3);
+    expect((await p.stored()).at(-1)).toEqual({ from: thisWeek(), goal: weekTarget });
+  });
+});
+
 describe('progress', () => {
   it('requires authentication', async () => {
     for (const path of ['/progress/streak', '/progress/calendar', '/progress/exercises', '/progress/records']) {

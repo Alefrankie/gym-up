@@ -21,8 +21,10 @@ import {
   ListProgramsUseCase,
   SaveProgramUseCase,
 } from '@/lib/contexts/routines/application/program.use-cases';
+import { KeepWeekGoalUseCase } from '@/lib/contexts/progress/application/keep-week-goal.use-case';
 import type { ProgramStats, ProgramTree } from '@/lib/contexts/routines/domain/program.repository';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
+import { TimeZone } from '../common/time-zone';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 
 const parseMuscles = (json: string): string[] => {
@@ -89,6 +91,7 @@ export class ProgramsController {
     @Inject(SaveProgramUseCase) private readonly save: SaveProgramUseCase,
     @Inject(ArchiveProgramUseCase) private readonly archive: ArchiveProgramUseCase,
     @Inject(ActivateProgramUseCase) private readonly activate: ActivateProgramUseCase,
+    @Inject(KeepWeekGoalUseCase) private readonly weekGoal: KeepWeekGoalUseCase,
   ) {}
 
   @Get()
@@ -123,14 +126,15 @@ export class ProgramsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(adoptProgramRequestSchema)) body: AdoptProgramRequest,
+    @TimeZone() timeZone: string,
   ): Promise<ProgramDetailDto> {
-    return toProgramDetailDto(await this.adopt.execute(user.id, id, body.id));
+    return toProgramDetailDto(await this.weekGoal.around(user.id, timeZone, () => this.adopt.execute(user.id, id, body.id)));
   }
 
   @Post(':id/activate')
   @HttpCode(204)
-  async activateProgram(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
-    await this.activate.execute(user.id, id);
+  async activateProgram(@CurrentUser() user: User, @Param('id') id: string, @TimeZone() timeZone: string): Promise<void> {
+    await this.weekGoal.around(user.id, timeZone, () => this.activate.execute(user.id, id));
   }
 
   @Put(':id')
@@ -138,13 +142,14 @@ export class ProgramsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(saveProgramRequestSchema)) body: SaveProgramRequest,
+    @TimeZone() timeZone: string,
   ): Promise<ProgramDetailDto> {
-    return toProgramDetailDto(await this.save.execute(user.id, id, body));
+    return toProgramDetailDto(await this.weekGoal.around(user.id, timeZone, () => this.save.execute(user.id, id, body)));
   }
 
   @Delete(':id')
   @HttpCode(204)
-  async remove(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
-    await this.archive.execute(user.id, id);
+  async remove(@CurrentUser() user: User, @Param('id') id: string, @TimeZone() timeZone: string): Promise<void> {
+    await this.weekGoal.around(user.id, timeZone, () => this.archive.execute(user.id, id));
   }
 }

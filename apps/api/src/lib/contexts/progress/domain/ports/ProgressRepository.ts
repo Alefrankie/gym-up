@@ -68,4 +68,13 @@ export abstract class ProgressRepository {
 
   /** Record a frozen day (YYYY-MM-DD on the person's calendar). Idempotent. Per DR-0032. */
   abstract addFreeze(userId: string, day: string): Promise<void>;
+
+  /** Training days the active program asks of a week now; null without a plan. */
+  abstract getWeekGoal(userId: string): Promise<number | null>;
+
+  /**
+   * Stores the goal from that Monday on; without a plan one day is enough. The first time, `before` becomes the goal
+   * of every earlier week. A first plan (nothing stored, no goal before) changes no goal, so nothing is stored.
+   */
+  abstract saveWeekGoal(userId: string, fromWeek: string, goal: number | null, before: number | null): Promise<void>;
 }

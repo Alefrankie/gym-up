@@ -372,7 +372,7 @@
     {
       "id": "DR-0047",
       "title": "Each week is measured with the goal it had",
-      "status": "proposed",
+      "status": "implemented",
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"

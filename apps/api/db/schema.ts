@@ -614,6 +614,19 @@ export const streakFreezes = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
+/** Days a week asked for from `fromWeek` (a Monday, `YYYY-MM-DD`) on; a week uses the latest at or before it. Per DR-0047. */
+export const weekGoals = sqliteTable(
+  'week_goals',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    fromWeek: text('from_week').notNull(),
+    goal: integer('goal').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.fromWeek] })],
+);
+
 /** Shared feedback board visible to every authenticated Gym Up account. */
 export const feedbackItems = sqliteTable('feedback_items', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),

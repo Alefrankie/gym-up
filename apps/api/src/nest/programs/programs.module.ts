@@ -14,6 +14,7 @@ import { ProgramRepository } from '@/lib/contexts/routines/domain/program.reposi
 import { SqliteProgramRepository } from '@/lib/contexts/routines/infrastructure/sqlite/sqlite-program.repository';
 import { WorkoutRepository } from '@/lib/contexts/workout-tracking/domain/workout.repository';
 import { SqliteWorkoutRepository } from '@/lib/contexts/workout-tracking/infrastructure/sqlite/sqlite-workout.repository';
+import { ProgressModule } from '../progress/progress.module';
 import { DB } from '../tokens';
 import { ProgramsController } from './programs.controller';
 
@@ -24,6 +25,7 @@ const useCase = <T>(Ctor: new (r: ProgramRepository) => T) => ({
 });
 
 @Module({
+  imports: [ProgressModule],
   controllers: [ProgramsController],
   providers: [
     { provide: ProgramRepository, useFactory: (db: Db) => new SqliteProgramRepository(db), inject: [DB] },
