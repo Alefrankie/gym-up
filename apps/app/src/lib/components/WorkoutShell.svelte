@@ -63,19 +63,25 @@
     if (!view.live) void cancelWorkoutNotification(snap.startedAt);
     else void startWorkoutNotification(snap.startedAt);
   });
-  // Deleted on another device while it was open here: from then on no set could be saved. The person decides, once.
-  let asked = false;
+  // Deleted on another device while it was open here: from then on no set could be saved. The person decides.
+  let asking = false;
+  /** Kept once, but the server will not take it (its routine is gone, say): asking again would lead nowhere. */
+  const refused = () => sync.failed.some((f) => f.command.type === 'start-workout' && f.command.id === id);
   $effect(() => {
-    if (sync.failed.some((f) => f.status === 404 && 'workoutId' in f.command && f.command.workoutId === id)) untrack(() => asked || view.checkGone());
+    if (sync.failed.some((f) => f.status === 404 && 'workoutId' in f.command && f.command.workoutId === id)) untrack(() => asking || refused() || view.checkGone());
   });
   $effect(() => {
-    if (view.gone && !asked) untrack(() => void decide());
+    if (view.gone) untrack(() => asking || refused() || void decide());
   });
   async function decide() {
-    asked = true;
+    asking = true;
     // Closing the dialog keeps the workout: nothing is lost by accident.
     const remove = await askConfirm({ title: t('workout.goneTitle'), message: t('workout.goneAsk'), confirmLabel: t('workout.goneRemove'), cancelLabel: t('workout.goneKeep') });
-    if (!remove) return view.saveAgain();
+    if (!remove) {
+      await view.saveAgain();
+      asking = false;
+      return;
+    }
     await cancelWorkoutById(id);
     await goto('/dashboard', { replaceState: true });
   }

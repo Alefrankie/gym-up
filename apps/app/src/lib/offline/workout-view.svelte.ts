@@ -206,6 +206,11 @@ export class WorkoutView {
     return Object.values(this.snap?.rows ?? {}).reduce((n, r) => (r.completed && r.type !== 'warmup' ? n + (r.seconds ?? 0) : n), 0);
   }
 
+  /** Metres of the cardio sets that noted their distance. */
+  get totalDistanceM(): number {
+    return Object.values(this.snap?.rows ?? {}).reduce((n, r) => (r.completed && r.type !== 'warmup' ? n + (r.distanceM ?? 0) : n), 0);
+  }
+
   #addUp(of: (reps: number, weight: number) => number): number {
     const snap = this.snap;
     if (!snap) return 0;

@@ -70,6 +70,8 @@
   .stat {
     display: grid;
     align-content: start;
+    /* The number is sized to its tile: "11.520" or "25:00" gets smaller, with large text too, instead of breaking in two. */
+    container-type: inline-size;
     gap: 0.35rem;
     min-width: 0;
     padding: 0.875rem;
@@ -107,22 +109,18 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.25rem 0.3rem;
-    font-size: 2.25rem;
+    font-size: clamp(1rem, 100cqi / (var(--chars) * 0.6), 2.25rem);
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
-  /* Three to a row on a phone: "11.520" gets a little smaller instead of breaking in two. */
-  .stat.sm {
-    container-type: inline-size;
-  }
   .sm .v {
     font-size: clamp(1rem, 100cqi / (var(--chars) * 0.6), 1.625rem);
   }
   .lg .v {
-    font-size: 3rem;
+    font-size: clamp(1rem, 100cqi / (var(--chars) * 0.6), 3rem);
   }
   /* The unit moves to the next line whole, never letter by letter. */
   .v small {

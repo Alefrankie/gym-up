@@ -37,4 +37,6 @@ it('starts the next set from the same distance and lists it when done', async ()
   expect(view.row('run', 2)?.distanceM).toBe(5200);
   await view.commit('run', 1, true);
   expect(view.doneSets(run)).toMatchObject([{ seconds: 1800, distanceM: 5200 }]);
+  // The set still to do does not count.
+  expect(view.totalDistanceM).toBe(5200);
 });

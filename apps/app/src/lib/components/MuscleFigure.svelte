@@ -18,6 +18,8 @@
     { muscle: 'quadriceps', view: 'front', d: 'M37 100 C41 101 45 102 48 103 C48 116 47.5 129 46.5 141 C43 143 40 143 37.5 141 C37 127 36.8 113 37 100 Z', mirror: true },
     { muscle: 'adductors', view: 'front', d: 'M48.6 106 L49.6 106 L49.6 129 C47.5 130 46 131 45 131 C46.5 122 47.8 114 48.6 106 Z', mirror: true },
     { muscle: 'calves', view: 'front', d: 'M37 148 C40 147 43 147 46 148 C45.5 161 45 173 44 185 C42 186 39.5 186 37.5 185 C37 172 36.8 160 37 148 Z', mirror: true },
+    // Cardio works no single muscle: the heart lights up.
+    { muscle: 'cardio', view: 'front', d: 'M50 53 C43 48.5 42.5 43 46 41.8 C48 41.2 49.3 42.6 50 44 C50.7 42.6 52 41.2 54 41.8 C57.5 43 57 48.5 50 53 Z', mirror: false },
     // back
     { muscle: 'traps', view: 'back', d: 'M44 26 C46 26 49 26 50 26 L50 50 C45 46 39 41 34 37 C37 32 41 28 44 26 Z', mirror: true },
     { muscle: 'shoulders', view: 'back', d: SHOULDER, mirror: true },
@@ -53,6 +55,7 @@
     abdominals: [{ d: 'M52 80h16v34c-5 3-11 3-16 0z', mirror: false }],
     upper_back: [{ d: 'M40 50c6 4 13 6 20 6v16c-8 0-15-4-20-10z', mirror: true }],
     lats: [{ d: 'M34 64c4 8 8 16 18 22l-2 14c-8-6-14-14-16-24z', mirror: true }],
+    cardio: [{ d: 'M60 80C46 70 45 59 52.5 57C56.5 56 59 58.5 60 61.5C61 58.5 63.5 56 67.5 57C75 59 74 70 60 80Z', mirror: false }],
     lower_back: [{ d: 'M50 96h20v20c-6 3-14 3-20 0z', mirror: false }],
   };
 

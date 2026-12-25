@@ -1,6 +1,8 @@
 <script lang="ts">
   import StatTile from '#lib/components/StatTile.svelte';
   import { t } from '#lib/i18n';
+  import { distanceUnit, distanceValue } from '#lib/distance';
+  import type { WeightUnit } from '#lib/weight';
   import { clock } from '#lib/timed';
   import { formatDuration, formatRest } from '#lib/workout-math';
 
@@ -15,6 +17,7 @@
     volume,
     reps,
     timed = 0,
+    distanceM = 0,
     unit,
     kcal,
     records = null,
@@ -27,14 +30,16 @@
     reps: number;
     /** Seconds of the sets done by time: they lead when the session was only those. */
     timed?: number;
-    unit: string;
+    /** Metres covered in its cardio sets; no tile when none was noted. */
+    distanceM?: number;
+    unit: WeightUnit;
     kcal: number | null;
     records?: number | null;
     rest?: { avg: number; median: number } | null;
   } = $props();
 
   // An odd number of small tiles would leave a hole at the end: the first one takes the row.
-  const smallTiles = $derived(1 + (kcal ? 1 : 0) + (records ? 1 : 0) + (rest ? 2 : 0));
+  const smallTiles = $derived(1 + (distanceM ? 1 : 0) + (kcal ? 1 : 0) + (records ? 1 : 0) + (rest ? 2 : 0));
 </script>
 
 <section class="stats">
@@ -49,6 +54,9 @@
     <StatTile label={t('summary.reps')} value={reps} tone="ember" size="lg" wide duration={900} />
   {/if}
   <StatTile label={t('finish.sets')} value={sets} wide={smallTiles % 2 === 1} />
+  {#if distanceM}
+    <StatTile label={t('workout.distance')} value={distanceValue(distanceM, unit)} unit={distanceUnit(unit)} />
+  {/if}
   {#if kcal}
     <StatTile label={t('summary.energy')} value={kcal} unit="kcal" count={false} />
   {/if}

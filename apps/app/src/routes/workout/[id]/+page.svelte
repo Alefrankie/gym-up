@@ -8,6 +8,7 @@
   import { exerciseName } from '#lib/exercise-name';
   import Facts from '#lib/components/Facts.svelte';
   import { repsLabel, setText, targetText } from '#lib/set-text';
+  import { distanceText } from '#lib/distance';
   import { clock } from '#lib/timed';
   import { toDisplay } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
@@ -275,7 +276,9 @@
       stats: [
         ...(secs ? [{ label: t('finish.duration'), value: formatDuration(secs) }] : []),
         { label: t('finish.sets'), value: String(completedRows.length) },
-        ...(secs ? [{ label: t('summary.energy'), value: `${estimateKcal(secs)} kcal` }] : []),
+        ...(view.totalDistanceM ? [{ label: t('workout.distance'), value: distanceText(view.totalDistanceM, view.unit) }] : []),
+        // The picture has room for four figures: a real distance goes before an estimate.
+        ...(secs && !(view.totalDistanceM && view.records) ? [{ label: t('summary.energy'), value: `${estimateKcal(secs)} kcal` }] : []),
         ...(view.records ? [{ label: t('summary.records'), value: String(view.records) }] : []),
       ],
       muscles: muscleLoad(done, 20),
@@ -337,6 +340,7 @@
     volume={view.volume}
     reps={view.totalReps}
     timed={view.totalSeconds}
+    distanceM={view.totalDistanceM}
     unit={view.unit}
     kcal={view.finishedSeconds ? estimateKcal(view.finishedSeconds) : null}
     records={view.records}
