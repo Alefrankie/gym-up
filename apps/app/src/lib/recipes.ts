@@ -8,7 +8,7 @@ import { fetchBlob } from '#lib/api/binary';
 import { NetworkError } from '#lib/api/errors';
 import { dateLocale, type MessageKey } from '#lib/i18n';
 import { kv } from '#lib/offline/idb';
-import type { RecipeTag } from '@gym-up/contracts';
+import { MEAL_LIMITS, type LogMealRequest, type RecipeMacrosDto, type RecipeTag } from '@gym-up/contracts';
 
 const photoUrls = new Map<string, Promise<string>>();
 const photoKey = (photoId: string) => `recipe-photo:${photoId}`;
@@ -141,13 +141,23 @@ export function newLogAttempt(): RecipeLogAttempt {
 }
 
 /**
- * Sends the attempt to `POST /recipes/:id/log`. Retrying the same attempt is safe on purpose: that is what
- * turns a lost response into a no-op. Opening the sheet again mints a new id, which is how a member logs
- * the same recipe twice on purpose.
+ * The meal an attempt stands for, with the macros of the servings eaten. Null when it is more than one meal can
+ * hold. Retrying the same attempt gives the same id; opening the sheet again mints a new one, which is how a
+ * member logs the same recipe twice on purpose.
  */
-export async function sendLogAttempt(
-  attempt: RecipeLogAttempt,
-  send: (body: { id: string; servings: number }) => Promise<unknown>,
-): Promise<void> {
-  await send({ id: attempt.entryId, servings: attempt.servings });
+export function recipeMeal(title: string, macros: RecipeMacrosDto, attempt: RecipeLogAttempt, now = new Date()): LogMealRequest | null {
+  const eaten = (perServing: number) => Math.round(perServing * attempt.servings);
+  const total = { calories: eaten(macros.calories), protein: eaten(macros.protein), carbs: eaten(macros.carbs), fat: eaten(macros.fat) };
+  if (total.calories > MEAL_LIMITS.calories || Math.max(total.protein, total.carbs, total.fat) > MEAL_LIMITS.grams) return null;
+  return {
+    id: attempt.entryId,
+    totalCalories: total.calories,
+    totalProtein: total.protein,
+    totalCarbs: total.carbs,
+    totalFat: total.fat,
+    foodItems: [{ name: title, ...total }],
+    // Typed by a person, not estimated from a photo.
+    userEdited: true,
+    loggedAt: now.toISOString(),
+  };
 }

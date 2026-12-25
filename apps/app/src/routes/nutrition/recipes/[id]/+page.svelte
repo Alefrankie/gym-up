@@ -7,16 +7,16 @@
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import {
-    logRecipeResponseSchema,
     recipeDetailSchema,
     recipeLikeStateSchema,
     recipeRatingStatesSchema,
     type RecipeDetailDto,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
-  import { cachedGet, invalidateCache } from '#lib/offline/cache';
+  import { cachedGet } from '#lib/offline/cache';
+  import { saveMeal } from '#lib/meal-log';
   import { session } from '#lib/session';
-  import { amount, newLogAttempt, num, recipePhotoUrl, relativeWhen, scaled, sendLogAttempt, tagKey, type RecipeLogAttempt } from '#lib/recipes';
+  import { amount, newLogAttempt, num, recipePhotoUrl, relativeWhen, recipeMeal, scaled, tagKey, type RecipeLogAttempt } from '#lib/recipes';
   import AppNav from '#lib/components/AppNav.svelte';
   import ActionBar from '#lib/components/ActionBar.svelte';
   import Avatar from '#lib/components/Avatar.svelte';
@@ -37,7 +37,7 @@
   /** Ingredient amounts follow the servings the cook picks; macros stay per serving. */
   let servings = $state(1);
   let sheet = $state(false);
-  /** The attempt in the sheet: one id per opening, reused on every retry (see `sendLogAttempt`). */
+  /** The attempt in the sheet: one id per opening, reused on every retry (see `recipeMeal`). */
   let attempt = $state<RecipeLogAttempt>(newLogAttempt());
   let logBusy = $state(false);
   let logError = $state<string | null>(null);
@@ -167,36 +167,30 @@
   }
 
   async function addToToday() {
-    if (!recipe || logBusy) return;
-    if (!navigator.onLine) {
-      logError = t('recipes.addOffline');
+    if (!recipe?.macros || logBusy) return;
+    const meal = recipeMeal(recipe.title, recipe.macros, attempt);
+    if (!meal) {
+      logError = t('recipes.addTooMuch');
       return;
     }
     logBusy = true;
     logError = null;
-    const id = recipe.id;
     try {
-      await sendLogAttempt(attempt, (body) =>
-        api(`/recipes/${id}/log`, { method: 'POST', body, schema: logRecipeResponseSchema }),
-      );
-      // The day screen reads from the cache, so the new meal must not be served from a stale copy.
-      await invalidateCache(['/nutrition']);
+      await saveMeal(meal);
       sheet = false;
       logged = true;
-    } catch (e) {
-      logError =
-        e instanceof NetworkError
-          ? t('recipes.addOffline')
-          : e instanceof ApiRequestError && e.status === 409
-            ? t('recipes.addNoMacros')
-            : e instanceof ApiRequestError
-              ? e.message
-              : t('recipes.addError');
+    } catch {
+      logError = t('recipes.addError');
     } finally {
       logBusy = false;
     }
   }
 
+  /** Half a serving more is still one meal the log takes. */
+  const canAdd = $derived(
+    attempt.servings < 20 &&
+      (!recipe?.macros || !!recipeMeal(recipe.title, recipe.macros, { ...attempt, servings: attempt.servings + 0.5 })),
+  );
   const clampServings = (value: number) => Math.max(0.5, Math.min(20, Math.round(value * 2) / 2));
 </script>
 
@@ -261,18 +255,18 @@
     {#if recipe.macros}
       <section class="card macros">
         <div>
-          <span class="n">{Math.round(recipe.macros.calories)}</span><span class="l">{t('recipes.macro.kcal')}</span>
+          <span class="n">{num(recipe.macros.calories)}</span><span class="l">{t('recipes.macro.kcal')}</span>
         </div>
         <div>
-          <span class="n">{Math.round(recipe.macros.protein)}<span class="u"> g</span></span>
+          <span class="n">{num(recipe.macros.protein)}<span class="u"> g</span></span>
           <span class="l">{t('recipes.macro.protein')}</span>
         </div>
         <div>
-          <span class="n">{Math.round(recipe.macros.carbs)}<span class="u"> g</span></span>
+          <span class="n">{num(recipe.macros.carbs)}<span class="u"> g</span></span>
           <span class="l">{t('recipes.macro.carbs')}</span>
         </div>
         <div>
-          <span class="n">{Math.round(recipe.macros.fat)}<span class="u"> g</span></span>
+          <span class="n">{num(recipe.macros.fat)}<span class="u"> g</span></span>
           <span class="l">{t('recipes.macro.fat')}</span>
         </div>
       </section>
@@ -398,7 +392,7 @@
           type="button"
           class="icon ghost"
           aria-label={t('recipes.increase')}
-          disabled={attempt.servings >= 20}
+          disabled={!canAdd}
           onclick={() => (attempt.servings = clampServings(attempt.servings + 0.5))}><Icon name="up" size={18} /></button
         >
       </div>
@@ -406,10 +400,10 @@
 
     {#if recipe.macros}
       <div class="sheet-macros">
-        <div><b>{Math.round(recipe.macros.calories * attempt.servings)}</b><span>kcal</span></div>
-        <div><b>{Math.round(recipe.macros.protein * attempt.servings)}</b><span>g {t('recipes.macro.protein')}</span></div>
-        <div><b>{Math.round(recipe.macros.carbs * attempt.servings)}</b><span>g {t('recipes.macro.carbs')}</span></div>
-        <div><b>{Math.round(recipe.macros.fat * attempt.servings)}</b><span>g {t('recipes.macro.fat')}</span></div>
+        <div><b>{num(recipe.macros.calories * attempt.servings)}</b><span>kcal</span></div>
+        <div><b>{num(recipe.macros.protein * attempt.servings)}</b><span>g {t('recipes.macro.protein')}</span></div>
+        <div><b>{num(recipe.macros.carbs * attempt.servings)}</b><span>g {t('recipes.macro.carbs')}</span></div>
+        <div><b>{num(recipe.macros.fat * attempt.servings)}</b><span>g {t('recipes.macro.fat')}</span></div>
       </div>
     {/if}
 
@@ -564,9 +558,12 @@
     font-size: var(--t-sm);
     font-weight: 600;
   }
+  .stepper.big {
+    justify-content: space-between;
+  }
   .stepper.big button {
-    width: 40px;
-    min-height: 40px;
+    width: 44px;
+    min-height: 44px;
   }
   .stepper.big span {
     min-width: 4.5rem;

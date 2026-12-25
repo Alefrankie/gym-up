@@ -193,3 +193,6 @@ No screen and no deployment yet.
 - 2026-11-06 "Añadir a hoy" wired: `POST /recipes/:id/log` scales the per-serving macros by the servings
   eaten and reuses nutrition's `LogMealUseCase` through a port the `recipes` context owns, so the dependency
   stays one way. A recipe with no estimated macros is refused (409) instead of logging a meal of zeros.
+- 2026-12-25 The app now computes that meal itself and sends it through the meal queue
+  ([DR-0025](./DR-0025-offline-live-workout.md)), so "Añadir a hoy" works with no signal and keeps the time it was eaten.
+  `POST /recipes/:id/log` stays for installed versions that still call it.

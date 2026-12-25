@@ -1,20 +1,27 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logMealRequestSchema } from '@gym-up/contracts';
 import { i18n } from '#lib/i18n';
-import { amount, newLogAttempt, readAmount, scaled, sendLogAttempt } from './recipes';
+import { amount, newLogAttempt, readAmount, recipeMeal, scaled } from './recipes';
 
 describe('Añadir a hoy', () => {
-  it('retries the same entry when the response to the first send was lost', async () => {
-    const sent: Array<{ id: string; servings: number }> = [];
-    const attempt = newLogAttempt();
-    attempt.servings = 1.5;
+  const macros = { calories: 333, protein: 21, carbs: 40, fat: 9 };
 
-    await sendLogAttempt(attempt, async (body) => void sent.push(body));
-    // The write landed but the answer never arrived, so the member taps again.
-    await sendLogAttempt(attempt, async (body) => void sent.push(body));
+  it('makes a meal of the servings eaten that the server accepts, with the same id on a retry', () => {
+    const attempt = { ...newLogAttempt(), servings: 1.5 };
+    const meal = recipeMeal('Lentejas', macros, attempt)!;
+    expect(logMealRequestSchema.parse(meal)).toMatchObject({
+      id: attempt.entryId,
+      totalCalories: 500,
+      totalProtein: 32,
+      foodItems: [{ name: 'Lentejas', calories: 500, protein: 32, carbs: 60, fat: 14 }],
+    });
+    expect(recipeMeal('Lentejas', macros, attempt)!.id).toBe(meal.id);
+  });
 
-    expect(sent[0]).toEqual({ id: attempt.entryId, servings: 1.5 });
-    expect(sent[1]).toEqual(sent[0]);
+  it('refuses more than one meal can hold, which the server would drop later', () => {
+    expect(recipeMeal('Cocido', { ...macros, calories: 900 }, { ...newLogAttempt(), servings: 12 })).toBeNull();
+    expect(recipeMeal('Arroz', { ...macros, carbs: 101 }, { ...newLogAttempt(), servings: 10 })).toBeNull();
   });
 
   it('mints a new entry for a new attempt, so logging twice on purpose still logs twice', async () => {

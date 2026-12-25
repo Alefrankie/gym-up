@@ -28,7 +28,8 @@
   import { withoutThousands } from '#lib/number-format';
   import { localDay, relativeDay } from '#lib/dates';
   import { facts } from '#lib/facts';
-  import { eatenAt, fieldTime, mealDays, MEALS_SHOWN, oldestMeal, withChanges } from '#lib/meal-days';
+  import { eatenAt, fieldTime, mealDays, oldestMeal, withChanges } from '#lib/meal-days';
+  import { asEntry, ENTRIES, saveMeal } from '#lib/meal-log';
   import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
   import { session } from '#lib/session';
   import AppNav from '#lib/components/AppNav.svelte';
@@ -49,7 +50,6 @@
     image?: Blob;
   }
 
-  const ENTRIES = `/nutrition/entries?limit=${MEALS_SHOWN}`;
   let summary = $state<DailySummaryDto | null>(null);
   let listed = $state.raw<NutritionEntryDto[]>([]);
   /** Saved or deleted on this phone; kept while the screen is open, since a read may have left before they arrived. */
@@ -108,16 +108,6 @@
       if (command.type === 'delete-meal') deleted = new Set([...deleted, command.mealId]);
     }
     await load();
-  });
-
-  const asEntry = ({ imageBase64: _, mimeType: __, loggedAt, ...meal }: LogMealRequest): NutritionEntryDto => ({
-    ...meal,
-    totalCalories: Math.round(meal.totalCalories),
-    totalProtein: Math.round(meal.totalProtein),
-    totalCarbs: Math.round(meal.totalCarbs),
-    totalFat: Math.round(meal.totalFat),
-    loggedAt: loggedAt ?? new Date().toISOString(),
-    hasPhoto: false,
   });
 
   // Once everything has been sent, the server's copy brings the photo of a meal saved here.
@@ -226,11 +216,7 @@
           : [{ name: name?.trim() || t('nutrition.meal'), ...read }],
         ...(image ? { imageBase64: await blobToBase64(image), mimeType: 'image/jpeg' as const } : {}),
       };
-      // On the phone first, so it is never lost for lack of signal; the queue sends it.
-      await sync.enqueue({ type: 'log-meal', meal: body });
-      const entry = asEntry(body);
-      added = [entry, ...added];
-      await updateCached<NutritionEntryDto[]>(ENTRIES, (list) => withChanges(list, [entry], new Set()));
+      added = [await saveMeal(body), ...added];
       draft = null;
       notice = t('nutrition.saved');
     } catch (e) {
