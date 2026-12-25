@@ -526,7 +526,9 @@ export class WorkoutView {
         const k = rowKey(e.exerciseId, e.setNumber);
         const mine = snap.rows[k];
         if (e.dropIndex > 0) {
-          const drops = mine ? (mine.drops ??= []) : null;
+          if (mine) mine.drops ??= [];
+          // Read back after assigning: the plain array would not reach the screen.
+          const drops = mine?.drops;
           if (drops && !pending.has(drops[e.dropIndex - 1]?.id ?? '')) drops[e.dropIndex - 1] = { id: e.id, reps: e.reps, weight: toDisplay(e.weight, snap.unit), completed: e.completed };
           continue;
         }
@@ -605,7 +607,8 @@ export class WorkoutView {
     const r = this.row(ex.exerciseId, n);
     if (!snap || !r || r.type !== 'drop' || (r.drops?.length ?? 0) >= MAX_DROPS) return;
     const prev = r.drops?.at(-1) ?? r;
-    (r.drops ??= []).push({ id: crypto.randomUUID(), reps: prev.reps, weight: dropWeight(prev.weight, snap.unit), completed: false });
+    // Assigned, not pushed: `(r.drops ??= []).push()` writes to the plain array and the screen never hears of the first drop.
+    r.drops = [...(r.drops ?? []), { id: crypto.randomUUID(), reps: prev.reps, weight: dropWeight(prev.weight, snap.unit), completed: false }];
     // One more drop to do: the rest started by the last tick no longer applies.
     restTimer.skip();
     await saveSnapshot(snap);
