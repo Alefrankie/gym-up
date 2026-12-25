@@ -66,6 +66,7 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Progreso por sesión | `SessionBars` | Solo en la pantalla de progreso. Escribe solo las etiquetas que caben (`labelStep`). `format` escribe valores que no son un número (tiempo). |
 | Fila de ejercicio | `ExerciseRow` | `inset` dentro de una lista agrupada. En el resumen, las series iguales seguidas van en una ficha con su cuenta (`10 × 32,5 kg · 3 series`); un récord va solo. Series unilaterales: `I 10 / D 8 × 20 kg`, o `· por lado` si los lados coinciden. |
 | Fila de historial | `WorkoutHistoryRow` | |
+| Tipos de serie contados | `SetKinds` | Insignia y número de calentamientos, dropsets y series al fallo; historial y filas de la rutina. |
 | Músculos objetivo | `MuscleCoverage` | |
 | Lista ordenable | `SortableRows` | `grouped` para el aspecto `.list`. |
 | Descanso | `RestCountdown` | Inline o tarjeta, mismo aspecto. |

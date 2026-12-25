@@ -38,6 +38,7 @@
   import MuscleFigure from '#lib/components/MuscleFigure.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
   import KebabButton from '#lib/components/KebabButton.svelte';
+  import SetKinds from '#lib/components/SetKinds.svelte';
   import SetPlanEditor from '#lib/components/SetPlanEditor.svelte';
   import MuscleCoverage from '#lib/components/MuscleCoverage.svelte';
   import SaveBar from '#lib/components/SaveBar.svelte';
@@ -71,6 +72,7 @@
   }
 
   /** Rests to choose from, plus the one a routine already has. */
+  const countOf = (sets: SetPlan, type: SetPlan[number]['type']) => sets.filter((s) => s.type === type).length;
   const restOptions = (current: number | null) =>
     [...new Set([0, 30, 45, 60, REST_SECONDS, 120, 150, 180, 240, 300, ...(current === null ? [] : [current])])]
       .sort((a, b) => a - b)
@@ -361,7 +363,7 @@
               <span class="tile"><MuscleFigure primary={e.muscleGroup} secondary={e.secondaryMuscles} size={22} /></span>
               <span class="grow">
                 <strong>{exerciseName(e.exerciseName)}</strong>
-                <span class="muted">{#if library.find((x) => x.id === e.exerciseId)?.equipment}{equipment(library.find((x) => x.id === e.exerciseId)!.equipment)} ·{' '}{/if}{muscle(e.muscleGroup)} · {tn('routine.sets', e.targetSets)} · {targetText({ ...e, type: measure(e) })}{#if e.sets.some((s) => s.type !== 'normal')} · {e.sets.filter((s) => s.type !== 'normal').map((s) => ({ warmup: t('plan.short.warmup'), drop: t('plan.short.drop'), failure: t('plan.short.failure') })[s.type as 'warmup']).join(' ')}{/if}</span>
+                <span class="muted">{#if library.find((x) => x.id === e.exerciseId)?.equipment}{equipment(library.find((x) => x.id === e.exerciseId)!.equipment)} ·{' '}{/if}{muscle(e.muscleGroup)} · {tn('routine.sets', e.targetSets)} · {targetText({ ...e, type: measure(e) })}{' '}<SetKinds warmup={countOf(e.sets, 'warmup')} drop={countOf(e.sets, 'drop')} failure={countOf(e.sets, 'failure')} /></span>
               </span>
               {#if !menu}<span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>{/if}
             </button>

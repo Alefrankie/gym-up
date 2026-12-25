@@ -6,7 +6,7 @@
   import { sessionTotal } from '#lib/set-text';
   import { formatCompactDuration, isMeaningfulDuration } from '#lib/history-month';
   import Icon from './Icon.svelte';
-  import SetTypeBadge from './SetTypeBadge.svelte';
+  import SetKinds from './SetKinds.svelte';
 
   /** One past workout: when, which routine, how many exercises, its volume and any warm-up / drop / failure sets. */
   /** `compact`: Home's short list (name, day and exercises, volume); History uses the full date-stamp + volume bar layout. */
@@ -43,7 +43,6 @@
       ? Math.max(8, Math.min(100, Math.round((item.totalVolume / maxVolume) * 100)))
       : 0,
   );
-  const hasKinds = $derived(Boolean(item.warmupSets || item.dropSets || item.failureSets));
 </script>
 
 {#if compact}
@@ -78,13 +77,7 @@
         {:else if isPeak}
           <span class="peak-tag">★ {t('history.peak')}</span>
         {/if}
-        {#if hasKinds}
-          <span class="kinds">
-            {#if item.warmupSets}<span class="kind"><SetTypeBadge type="warmup" />{item.warmupSets}</span>{/if}
-            {#if item.dropSets}<span class="kind"><SetTypeBadge type="drop" />{item.dropSets}</span>{/if}
-            {#if item.failureSets}<span class="kind"><SetTypeBadge type="failure" />{item.failureSets}</span>{/if}
-          </span>
-        {/if}
+        <SetKinds warmup={item.warmupSets} drop={item.dropSets} failure={item.failureSets} />
       </span>
 
       <span class="muted wmeta">
@@ -292,19 +285,5 @@
   }
   .peak .vol b {
     color: var(--ember);
-  }
-  .kinds {
-    display: inline-flex;
-    gap: 0.2rem;
-  }
-  .kind {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.04rem 0.35rem 0.04rem 0.12rem;
-    border-radius: 6px;
-    background: var(--surface-hi);
-    font-size: 0.6875rem;
-    font-weight: 500;
   }
 </style>
