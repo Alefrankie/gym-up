@@ -26,6 +26,8 @@ const exerciseHistorySchema = z.object({ last: lastPerformanceSchema });
 const UNNAMED = 'Entrenamiento';
 /** After a break this long the old weight is enough to start with. */
 const STEP_UP_DAYS = 28;
+const MAX_HOLD_SECONDS = 120;
+const MAX_REPS = 30;
 
 /** A server set's right side, kept locally only when it differs from the left (DR-0040). */
 const splitRight = (e: { reps: number; repsRight?: number | null }): number | null =>
@@ -739,7 +741,7 @@ export class WorkoutView {
    * Null once a working set is done, when the boxes hold another weight, or when the last time is too long ago to push.
    */
   stepUp(ex: RoutineExerciseDto): { from: number; to: number; mastered: boolean } | null {
-    if (!this.live || !ex.last?.sets || this.isTimed(ex) || this.isBodyweight(ex) || ex.equipment === 'band' || daysSince(ex.last.date) > STEP_UP_DAYS) return null;
+    if (!this.live || !ex.last?.sets || !this.#loaded(ex) || daysSince(ex.last.date) > STEP_UP_DAYS) return null;
     const working = this.setNumbers(ex).map((n) => ({ n, r: this.row(ex.exerciseId, n) })).filter((s) => s.r && s.r.type !== 'warmup');
     if (working.some((s) => s.r!.completed)) return null;
     const sets = ex.last.sets.map((s) => ({ weight: toDisplay(s.weight, this.unit), reps: s.reps }));
@@ -756,6 +758,46 @@ export class WorkoutView {
     const stated = working.map((s) => ex.sets?.[s.n - 1]?.weight);
     const [first] = stated;
     return first !== undefined && first > 0 && toDisplay(first, this.unit) < last && working.every((s, i) => stated[i] === first && s.r!.weight === toDisplay(first, this.unit));
+  }
+
+  /** Whether progress on it is measured in weight: not on a hold, a run, a push-up or a band. */
+  #loaded(ex: RoutineExerciseDto): boolean {
+    return !this.isTimed(ex) && !this.isBodyweight(ex) && ex.equipment !== 'band';
+  }
+
+  /**
+   * Same rule where there is no weight to raise (DR-0021): one more rep on a push-up, five more seconds on a hold.
+   * The boxes must still hold what was done last time. Past two minutes or 30 reps, more of the same adds little.
+   */
+  goFurther(ex: RoutineExerciseDto): { by: 'reps' | 'seconds'; add: number } | null {
+    const last = ex.last?.sets;
+    if (!this.live || !last || this.#loaded(ex) || ex.type === 'distance_duration' || daysSince(ex.last!.date) > STEP_UP_DAYS) return null;
+    const timed = this.isTimed(ex);
+    const working = this.setNumbers(ex).map((n) => ({ n, r: this.row(ex.exerciseId, n) })).filter((s) => s.r && s.r.type !== 'warmup');
+    if (!working.length || last.length < working.length) return null;
+    const due = working.every(({ n, r }, i) => {
+      const before = timed ? last[i]!.seconds : last[i]!.reps;
+      const now = timed ? r!.seconds : r!.reps;
+      const target = timed ? plannedSeconds(ex.type, ex.sets?.[n - 1], ex.targetReps) : this.#targetReps(ex, n);
+      return !r!.completed && before !== undefined && now === before && before >= target && before < (timed ? MAX_HOLD_SECONDS : MAX_REPS);
+    });
+    return due ? (timed ? { by: 'seconds', add: 5 } : { by: 'reps', add: 1 }) : null;
+  }
+
+  async takeFurther(ex: RoutineExerciseDto) {
+    const more = this.goFurther(ex);
+    if (!this.snap || !more) return;
+    for (const n of this.setNumbers(ex)) {
+      const r = this.row(ex.exerciseId, n);
+      if (!r || r.type === 'warmup') continue;
+      if (more.by === 'seconds') r.seconds = (r.seconds ?? 0) + more.add;
+      else {
+        r.reps += more.add;
+        if (r.repsRight != null) r.repsRight += more.add;
+      }
+      r.awaitingHistory = false;
+    }
+    await saveSnapshot(this.snap);
   }
 
   /** Puts the heavier weight on the sets that had the old one; after mastering it, back at the reps the plan asks for. */

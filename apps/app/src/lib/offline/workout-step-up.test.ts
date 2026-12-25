@@ -47,6 +47,28 @@ it('a routine that states less than was lifted last time is offered that weight,
   expect(view.stepUp(ex())).toBeNull();
 });
 
+it('without weight to raise, offers one more rep, or five more seconds on a hold', async () => {
+  ex().type = 'bodyweight_reps';
+  ex().last!.sets = [{ weight: 0, reps: 12 }, { weight: 0, reps: 8 }];
+  row(2).weight = row(3).weight = 0;
+  expect(view.stepUp(ex())).toBeNull();
+  expect(view.goFurther(ex())).toEqual({ by: 'reps', add: 1 });
+  await view.takeFurther(ex());
+  expect([2, 3].map((n) => row(n).reps)).toEqual([13, 9]);
+  expect(row(1).reps).toBe(10);
+  expect(view.goFurther(ex())).toBeNull();
+
+  ex().type = 'duration';
+  ex().sets = null;
+  ex().last!.sets = [{ weight: 0, reps: 1, seconds: 60 }, { weight: 0, reps: 1, seconds: 45 }];
+  ex().targetReps = 45;
+  row(2).seconds = 60;
+  row(3).seconds = 45;
+  expect(view.goFurther(ex())).toEqual({ by: 'seconds', add: 5 });
+  await view.takeFurther(ex());
+  expect([2, 3].map((n) => row(n).seconds)).toEqual([65, 50]);
+});
+
 it('says nothing once a set is done, with another weight in the boxes or after a long break', () => {
   row(1).completed = true;
   expect(view.stepUp(ex())).not.toBeNull();

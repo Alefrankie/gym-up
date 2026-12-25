@@ -59,14 +59,24 @@
     if (finalDone && restTimer.seconds > 0) restTimer.skip();
   });
   const active = $derived(ex ? view.activeSet(ex) : null);
-  const stepUp = $derived(ex ? view.stepUp(ex) : null);
+  /** What is due to go up today, said and done in one tap: the weight, or the reps or time where there is none. */
+  const offer = $derived.by(() => {
+    if (!ex) return null;
+    const kg = (n: number) => ({ weight: `${weightText(n)} ${view.unit}` });
+    const up = view.stepUp(ex);
+    if (up) return { why: t(up.mastered ? 'workout.stepUp' : 'workout.stepUpLast', kg(up.from)), go: t('workout.stepUpGo', kg(up.to)), done: t('workout.stepUpDone', kg(up.to)), take: () => view.takeStepUp(ex) };
+    const more = view.goFurther(ex);
+    if (!more) return null;
+    const go = more.by === 'reps' ? t('workout.oneMoreRep') : t('workout.moreSeconds', { n: more.add });
+    return { why: t('workout.stepUpAll'), go, done: t('workout.furtherDone', { more: go }), take: () => view.takeFurther(ex) };
+  });
   let table = $state<HTMLElement>();
   /** Told to screen readers: the button leaves with the offer. */
-  let stepped = $state<{ exerciseId: string; weight: string } | null>(null);
-  async function takeStepUp(to: number) {
-    if (!ex) return;
-    stepped = { exerciseId: ex.exerciseId, weight: `${weightText(to)} ${view.unit}` };
-    await view.takeStepUp(ex);
+  let stepped = $state<{ exerciseId: string; text: string } | null>(null);
+  async function takeOffer() {
+    if (!ex || !offer) return;
+    stepped = { exerciseId: ex.exerciseId, text: offer.done };
+    await offer.take();
     await tick();
     // The keyboard goes on from the next set, not from the top of the page.
     table?.querySelector<HTMLElement>('button[aria-pressed="false"]')?.focus({ preventScroll: true });
@@ -206,13 +216,13 @@
       {/if}
     {/snippet}
   </SectionHeader>
-  {#if stepUp}
+  {#if offer}
     <div class="stepup">
-      <p>{t(stepUp.mastered ? 'workout.stepUp' : 'workout.stepUpLast', { weight: `${weightText(stepUp.from)} ${view.unit}` })}</p>
-      <button type="button" onclick={() => void takeStepUp(stepUp.to)}><Icon name="up" size={16} /> {t('workout.stepUpGo', { weight: `${weightText(stepUp.to)} ${view.unit}` })}</button>
+      <p>{offer.why}</p>
+      <button type="button" onclick={() => void takeOffer()}><Icon name="up" size={16} /> {offer.go}</button>
     </div>
   {/if}
-  <p class="sr-only" role="status">{#if stepped?.exerciseId === ex.exerciseId}{t('workout.stepUpDone', { weight: stepped.weight })}{/if}</p>
+  <p class="sr-only" role="status">{#if stepped?.exerciseId === ex.exerciseId}{stepped.text}{/if}</p>
   <div bind:this={table}>
   <SetRows
     mode="log"
