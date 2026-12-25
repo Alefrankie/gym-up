@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { screenAttempt } from '#lib/reload-screen';
+  import { reloadScreen, screenAttempt } from '#lib/reload-screen';
+  import { localDay } from '#lib/dates';
+  import { isBusy, isStale } from '#lib/new-day';
   import '../app.css';
   import { onMount } from 'svelte';
   import { navigating, page } from '$app/state';
@@ -55,6 +57,21 @@
   beforeNavigate(rememberPlace);
   afterNavigate(returnToPlace);
 
+  // The phone keeps the app open overnight: on the next day, the screen that says what today is starts over.
+  let builtOn = localDay();
+  afterNavigate((nav) => {
+    if (nav.from?.route.id !== nav.to?.route.id) builtOn = localDay();
+  });
+  function startNewDay() {
+    if (!isStale({ route: page.route.id, builtOn, visible: document.visibilityState === 'visible', busy: isBusy() })) return;
+    builtOn = localDay();
+    reloadScreen();
+  }
+  $effect(() => {
+    const timer = setInterval(startNewDay, 60_000);
+    return () => clearInterval(timer);
+  });
+
   // Every screen's tab title follows its main heading ("Bench Press · Gym Up"), including headings that arrive
   // with the data. Screens that set their own <title> (login, register, download) keep it.
   const OWN_TITLE = new Set(['/login', '/register', '/descarga', '/voice-benchmark']);
@@ -94,6 +111,8 @@
   });
 
 </script>
+
+<svelte:document onvisibilitychange={startNewDay} />
 
 <!-- Immediate feedback for any screen change: a thin accent bar while the next screen loads. -->
 {#if navigating.to}<div class="nav-progress" role="progressbar" aria-label={t('common.loading')} aria-busy="true"></div>{/if}
