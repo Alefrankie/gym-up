@@ -22,12 +22,7 @@ import {
   type ProgramStats,
   type ProgramTree,
 } from '../../domain/program.repository';
-
-/** Drizzle may wrap the database error: the reason is then in `cause`. */
-function isForeignKeyError(err: unknown): boolean {
-  for (let e = err; e instanceof Error; e = e.cause) if (/FOREIGN KEY/i.test(e.message)) return true;
-  return false;
-}
+import { isForeignKeyError } from '@/lib/shared/sqlite-errors';
 
 export class SqliteProgramRepository implements ProgramRepository {
   constructor(private readonly db: Db) {}

@@ -6,6 +6,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { profiles } from '@db/schema';
 import type { Db } from '@/lib/db/client';
+import { isUniqueError } from '@/lib/shared/sqlite-errors';
 
 function normalizeEmail(email: string): string {
   // The request schema uses Zod's ASCII email format, and SQLite/D1 lower() is
@@ -105,15 +106,22 @@ export class LocalAuthService implements AuthService {
 
     // Create profiles row
     const userId = crypto.randomUUID();
-    await this.db.insert(profiles).values({
-      id: userId,
-      email,
-      username,
-      passwordHash,
-      displayName: input.displayName,
-      routineType: input.routineType,
-      weightUnit: input.weightUnit,
-    });
+    try {
+      await this.db.insert(profiles).values({
+        id: userId,
+        email,
+        username,
+        passwordHash,
+        displayName: input.displayName,
+        routineType: input.routineType,
+        weightUnit: input.weightUnit,
+      });
+    } catch (err) {
+      // Hashing takes a while: a second tap may have registered the same person since the checks above.
+      if (isUniqueError(err, 'profiles.email')) throw new EmailAlreadyRegisteredError();
+      if (isUniqueError(err, 'profiles.username')) throw new UsernameAlreadyRegisteredError();
+      throw err;
+    }
 
     // Create session
     const sessionId = crypto.randomUUID();

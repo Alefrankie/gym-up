@@ -1,4 +1,5 @@
 import type { Exercise } from '@db/schema';
+import { isUniqueError } from '@/lib/shared/sqlite-errors';
 import {
   ExerciseNameTakenError,
   ExerciseNotFoundError,
@@ -72,7 +73,7 @@ export class CreateCustomExerciseUseCase {
       return existing;
     }
     await assertNameFree(this.repo, input.name);
-    return this.repo.create({
+    const created = this.repo.create({
       id,
       ownerId: userId,
       name: input.name,
@@ -85,6 +86,13 @@ export class CreateCustomExerciseUseCase {
       instructions: input.instructions ?? null,
       videoUrl: input.videoUrl ?? null,
     });
+    return created.catch(async (err: unknown) => {
+      if (!isUniqueError(err)) throw err;
+      // The same create arrived twice at once, or someone took the name since the check above.
+      const winner = await this.repo.findById(id);
+      if (winner?.ownerId === userId) return winner;
+      throw new ExerciseNameTakenError(input.name);
+    });
   }
 }
 
@@ -95,7 +103,9 @@ export class UpdateCustomExerciseUseCase {
     if (!row) throw new ExerciseNotFoundError(id);
     if (row.ownerId !== userId) throw new ExerciseOwnershipError();
     if (patch.name !== undefined) await assertNameFree(this.repo, patch.name, id);
-    return this.repo.update(id, patch);
+    return this.repo.update(id, patch).catch((err: unknown) => {
+      throw patch.name !== undefined && isUniqueError(err, 'exercises.name') ? new ExerciseNameTakenError(patch.name) : err;
+    });
   }
 }
 

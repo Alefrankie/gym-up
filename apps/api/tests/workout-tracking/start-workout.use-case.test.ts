@@ -10,15 +10,12 @@
 //   - resumed via idempotency (existing workout today, no existingWorkoutId)
 //   - started with invalid routineDayId (throws InvalidRoutineDayError)
 //   - started with `now` injection (workoutDate matches)
-//   - helpers: isUniqueConstraintError, isForeignKeyConstraintError
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import {
   StartWorkoutUseCase,
   WorkoutNotFoundError,
   InvalidRoutineDayError,
-  isUniqueConstraintError,
-  isForeignKeyConstraintError,
 } from '@/lib/contexts/workout-tracking/application/start-workout.use-case';
 import { WorkoutOwnershipError } from '@/lib/contexts/workout-tracking/domain/workout.repository';
 import { SqliteRoutineRepository } from '@/lib/contexts/workout-tracking/infrastructure/sqlite/sqlite-routine.repository';
@@ -201,21 +198,5 @@ describe('StartWorkoutUseCase — idempotency (AC-2.2-04)', () => {
     // Verify the DB still has exactly one workout for this user on this date.
     const found = await workoutRepo.findByUserAndDate(userId, MONDAY);
     expect(found?.id).toBe(preInserted.id);
-  });
-});
-
-describe('Constraint error helpers', () => {
-  it('isUniqueConstraintError matches SQLite UNIQUE messages', () => {
-    expect(isUniqueConstraintError(new Error('UNIQUE constraint failed: workouts.user_id'))).toBe(true);
-    expect(isUniqueConstraintError(new Error('Some other error'))).toBe(false);
-    expect(isUniqueConstraintError('not an error')).toBe(false);
-    expect(isUniqueConstraintError(null)).toBe(false);
-  });
-
-  it('isForeignKeyConstraintError matches SQLite FK messages', () => {
-    expect(isForeignKeyConstraintError(new Error('FOREIGN KEY constraint failed'))).toBe(true);
-    expect(isForeignKeyConstraintError(new Error('UNIQUE constraint failed'))).toBe(false);
-    expect(isForeignKeyConstraintError(new Error('Some other error'))).toBe(false);
-    expect(isForeignKeyConstraintError(undefined)).toBe(false);
   });
 });

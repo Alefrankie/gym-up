@@ -112,6 +112,17 @@ describe('LocalAuthService', () => {
       // Second registration with same email should fail
       await expect(authService.register(input)).rejects.toThrow('Email already registered');
     });
+
+    it('answers the same when both registrations arrive at once', async () => {
+      const input = { email: 'twice@example.com', password: 'password123', displayName: 'Test User', routineType: 'hombre' as const, weightUnit: 'kg' as const };
+      const [first, second] = await Promise.allSettled([authService.register(input), authService.register(input)]);
+      expect(first.status).toBe('fulfilled');
+      expect(second).toMatchObject({ status: 'rejected', reason: { name: 'EmailAlreadyRegisteredError' } });
+
+      const named = (email: string) => authService.register({ ...input, email, username: 'sameuser' });
+      const [, taken] = await Promise.allSettled([named('one@example.com'), named('two@example.com')]);
+      expect(taken).toMatchObject({ status: 'rejected', reason: { name: 'UsernameAlreadyRegisteredError' } });
+    });
   });
 
   describe('login', () => {

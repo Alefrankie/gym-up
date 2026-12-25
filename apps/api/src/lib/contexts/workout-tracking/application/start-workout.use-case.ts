@@ -14,6 +14,7 @@
 // a second insert. The race condition (two concurrent inserts) is handled
 // by catching the SQLite UNIQUE constraint error and re-querying.
 
+import { isForeignKeyError, isUniqueError } from '@/lib/shared/sqlite-errors';
 import type { Workout } from '@db/schema';
 import {
   WorkoutOwnershipError,
@@ -69,23 +70,6 @@ export class InvalidRoutineDayError extends Error {
     super(`Invalid routine_day_id: ${routineDayId}`);
     this.name = 'InvalidRoutineDayError';
   }
-}
-
-/**
- * Detect SQLite UNIQUE constraint error. Message format:
- *   "UNIQUE constraint failed: workouts.user_id, workouts.workout_date, workouts.routine_day_id"
- * We match the prefix for portability across SQLite driver versions.
- */
-export function isUniqueConstraintError(err: unknown): boolean {
-  return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
-}
-
-/**
- * Detect SQLite FOREIGN KEY constraint error. Message format:
- *   "FOREIGN KEY constraint failed"
- */
-export function isForeignKeyConstraintError(err: unknown): boolean {
-  return err instanceof Error && /FOREIGN KEY constraint failed/i.test(err.message);
 }
 
 export class StartWorkoutUseCase {
@@ -147,7 +131,7 @@ export class StartWorkoutUseCase {
       // Race condition: another request inserted between our
       // findByUserAndDate and our create. Catch the UNIQUE violation and
       // re-query for the winning workout.
-      if (isUniqueConstraintError(err)) {
+      if (isUniqueError(err)) {
         const winner = (await this.workoutRepository.findAllByUserAndDate(input.userId, now, input.timeZone)).find(
           (w) => w.routineDayId === input.routineDayId,
         );
@@ -156,7 +140,7 @@ export class StartWorkoutUseCase {
         }
       }
       // FK violation: routineDayId does not exist. Map to a typed error.
-      if (isForeignKeyConstraintError(err)) {
+      if (isForeignKeyError(err)) {
         throw new InvalidRoutineDayError(input.routineDayId);
       }
       throw err;
