@@ -65,7 +65,7 @@ export class ProgressController {
     try {
       return await this.freeze.execute({ userId: user.id, timeZone });
     } catch (e) {
-      if (e instanceof StreakFreezeNotAllowedError) throw new ConflictException(e.message);
+      if (e instanceof StreakFreezeNotAllowedError) throw new ConflictException({ message: e.message, code: e.name });
       throw e;
     }
   }

@@ -129,7 +129,7 @@ export class NutritionController {
   @HttpCode(204)
   async remove(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
     const entry = await this.entries.findById(id, user.id).catch(() => undefined);
-    if (!entry) throw new NotFoundException('Entry not found');
+    if (!entry) throw new NotFoundException({ message: 'Entry not found', code: 'NutritionEntryNotFoundError' });
     await this.entries.delete(id, user.id);
     if (entry.storagePath && this.storage) await this.storage.delete(entry.storagePath);
   }

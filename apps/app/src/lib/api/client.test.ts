@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deleteRequest } from './binary';
 import { api, ApiRequestError } from './client';
 import { t } from '#lib/i18n';
 import { onSessionExpired, tokenStore } from './token';
@@ -99,5 +100,21 @@ describe('api() when the server stumbles', () => {
     vi.stubGlobal('fetch', refused);
     await expect(api('/workouts/x')).rejects.toMatchObject({ status: 404 });
     expect(refused).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deleting what is already gone', () => {
+  const gone = (body: object) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 404 })));
+
+  it('counts as done when the API names the missing thing, whichever way it is sent', async () => {
+    gone({ statusCode: 404, message: 'Supplement not found', code: 'SupplementNotFoundError' });
+    await expect(api('/supplements/x', { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(deleteRequest('/photos/x')).resolves.toBeUndefined();
+    await expect(api('/supplements/x')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('still fails for an address that does not exist', async () => {
+    gone({ statusCode: 404, message: 'Cannot DELETE /suplements/x' });
+    await expect(api('/suplements/x', { method: 'DELETE' })).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -15,6 +15,13 @@ export class ApiRequestError extends Error {
   }
 }
 
+/**
+ * A delete refused because the thing is already gone (deleted on another device, or sent twice): what was asked is
+ * done. Only when the API names it, so an address that does not exist still fails.
+ */
+export const alreadyGone = (method: string | undefined, error: ApiRequestError): boolean =>
+  method === 'DELETE' && error.status === 404 && error.code !== undefined;
+
 /** The request never completed: no signal, timeout, DNS or TLS failure. Safe to retry later. */
 export class NetworkError extends Error {
   constructor(message = t('errors.network')) {

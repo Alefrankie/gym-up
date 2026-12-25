@@ -1,5 +1,5 @@
 import { API_URL } from './config';
-import { NetworkError } from './errors';
+import { alreadyGone, NetworkError } from './errors';
 import { failure } from './failure';
 import { tokenStore } from './token';
 
@@ -15,7 +15,10 @@ async function send(path: string, init: RequestInit & { timeoutMs?: number }): P
   } catch {
     throw new NetworkError();
   }
-  if (!res.ok) throw await failure(res, token);
+  if (!res.ok) {
+    const error = await failure(res, token);
+    if (!alreadyGone(init.method, error)) throw error;
+  }
   return res;
 }
 

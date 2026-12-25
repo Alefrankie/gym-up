@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { timeZone } from '#lib/dates';
 import { API_URL } from './config';
-import { NetworkError } from './errors';
+import { alreadyGone, NetworkError } from './errors';
 import { failure } from './failure';
 import { tokenStore } from './token';
 
@@ -54,7 +54,11 @@ export async function api<T = void>(path: string, options: RequestOptions<T> = {
     throw new NetworkError();
   }
 
-  if (!res.ok) throw await failure(res, token);
+  if (!res.ok) {
+    const error = await failure(res, token);
+    if (alreadyGone(method, error)) return undefined as T;
+    throw error;
+  }
 
   if (res.status === 204 || !options.schema) return undefined as T;
   return options.schema.parse(await res.json());

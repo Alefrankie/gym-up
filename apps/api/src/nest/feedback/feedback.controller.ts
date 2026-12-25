@@ -48,7 +48,7 @@ export class FeedbackController {
   @HttpCode(204)
   async remove(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
     const [existing] = await this.db.select().from(feedbackItems).where(eq(feedbackItems.id, id)).limit(1);
-    if (!existing) throw new NotFoundException('Feedback not found');
+    if (!existing) throw new NotFoundException({ message: 'Feedback not found', code: 'FeedbackNotFoundError' });
     if (!canDelete(existing, user)) throw new ForbiddenException('Only the author or an admin can delete feedback');
     await this.db.delete(feedbackItems).where(eq(feedbackItems.id, id));
   }
@@ -57,7 +57,7 @@ export class FeedbackController {
   async setStatus(@CurrentUser() user: User, @Param('id') id: string, @Body(new ZodValidationPipe(updateFeedbackStatusRequestSchema)) body: { status: 'open' | 'planned' | 'in_progress' | 'resolved' }): Promise<FeedbackItemDto> {
     if (!isFeedbackAdmin(user)) throw new ForbiddenException('Only admins can change feedback status');
     const existing = await this.db.select().from(feedbackItems).where(eq(feedbackItems.id, id)).limit(1);
-    if (!existing[0]) throw new NotFoundException('Feedback not found');
+    if (!existing[0]) throw new NotFoundException({ message: 'Feedback not found', code: 'FeedbackNotFoundError' });
     const [row] = await this.db.update(feedbackItems).set({ status: body.status, updatedAt: Date.now() }).where(eq(feedbackItems.id, id)).returning();
     return toDto(row!, user);
   }
