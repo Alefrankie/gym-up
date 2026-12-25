@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { facts } from '#lib/facts';
+  import Facts from './Facts.svelte';
   import LoadError from '#lib/components/LoadError.svelte';
   import { dayLabel, focusLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -71,7 +71,7 @@
             <ProgramThumb muscles={[...new Set(r.exercises.map((e) => e.muscleGroup))]} size={44} />
             <span class="grow">
               <strong>{dayLabel(r.name)}</strong>
-              <span class="muted">{facts(r.focus && focusLabel(r.focus), tn('workout.exerciseCount', r.exercises.length), t('programs.minutes', { n: estimateMinutes(r.exercises) }))}</span>
+              <span class="muted"><Facts of={[r.focus && focusLabel(r.focus), tn('workout.exerciseCount', r.exercises.length), t('programs.minutes', { n: estimateMinutes(r.exercises) })]} /></span>
             </span>
             {#if busy === r.id}<span class="spinner" aria-hidden="true"></span>{/if}
           </button>

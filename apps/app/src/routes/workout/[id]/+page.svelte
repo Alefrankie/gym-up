@@ -6,7 +6,7 @@
   import CountUp from '#lib/components/CountUp.svelte';
   import Confetti from '#lib/components/Confetti.svelte';
   import { exerciseName } from '#lib/exercise-name';
-  import { facts } from '#lib/facts';
+  import Facts from '#lib/components/Facts.svelte';
   import { repsLabel, setText, targetText } from '#lib/set-text';
   import { clock } from '#lib/timed';
   import { toDisplay } from '#lib/weight';
@@ -366,7 +366,7 @@
     <span class="upnext-text">
       <span id="upnext-label" class="label">{t('workout.upNext')}</span>
       <strong>{exerciseName(upNext.exerciseName)}</strong>
-      <span class="muted">{facts(tn('sets.count', upNext.targetSets), targetText(upNext), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total }))}</span>
+      <span class="muted"><Facts of={[tn('sets.count', upNext.targetSets), targetText(upNext), p.done > 0 && t('workout.setsDone', { done: p.done, total: p.total })]} /></span>
       {#if upNext.last}<span class="muted">{t('workout.lastTime', { set: setText(toDisplay(upNext.last.weight, view.unit), view.unit, upNext.last.reps, upNext.last.seconds) })}</span>{/if}
     </span>
     {#if restTimer.seconds > 0}
@@ -658,11 +658,11 @@
   .finish-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: min(0.75rem, 3vw);
     width: 100%;
     min-height: 56px;
     margin: 1.25rem 0 1rem;
-    padding: 0 1rem;
+    padding: 0 min(1rem, 5vw);
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
@@ -673,6 +673,9 @@
   /* Only the label grows; the check and the chevron keep their size at the edges. */
   .finish-label {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
   .finish-row:disabled {
     opacity: 0.5;

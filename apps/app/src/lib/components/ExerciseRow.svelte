@@ -1,6 +1,6 @@
 <script lang="ts">
   import { exerciseName } from '#lib/exercise-name';
-  import { facts } from '#lib/facts';
+  import Facts from './Facts.svelte';
   import type { RoutineExerciseDto, SetType } from '@gym-up/contracts';
   import { dateLocale, t, tn } from '#lib/i18n';
   import { toDisplay, weightText } from '#lib/weight';
@@ -79,7 +79,7 @@
         <span class="setbars" aria-hidden="true">
           {#each Array.from({ length: Math.min(ex.targetSets, 5) }, (_, i) => i) as i (i)}<i></i>{/each}
         </span>
-        {facts(ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), targetText(ex), !!ex.last?.weight && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`)}
+        <Facts of={[ex.equipment && equipment(ex.equipment), tn('sets.count', ex.targetSets), targetText(ex), !!ex.last?.weight && `${weightText(toDisplay(ex.last.weight, unit))} ${unit}`]} />
       </span>
     {/if}
   </span>
@@ -161,8 +161,7 @@
     gap: 2px;
     align-items: center;
     height: 12px;
-    margin-right: 0.1rem;
-    vertical-align: middle;
+    flex: none;
   }
   .setbars i {
     width: 3px;
@@ -256,9 +255,23 @@
     overflow-wrap: anywhere;
   }
   .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.35rem;
     overflow-wrap: anywhere;
     color: var(--muted);
     font-size: var(--t-sm);
+  }
+  .meta > :global(.facts) {
+    flex: 1 1 5em;
+  }
+  /* With very large text the count goes under the name, which keeps the width its words need. */
+  .row:has(.prog) {
+    flex-wrap: wrap;
+  }
+  .row:has(.prog) .body {
+    flex-basis: 4.75rem;
   }
   .row > :global(svg:last-child) {
     flex: none;
@@ -269,6 +282,7 @@
     display: grid;
     place-items: center;
     min-width: 2.25rem;
+    margin-left: auto;
     color: var(--muted);
     font-size: 1.125rem;
     font-weight: 600;

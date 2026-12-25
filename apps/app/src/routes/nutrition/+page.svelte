@@ -28,6 +28,7 @@
   import { withoutThousands } from '#lib/number-format';
   import { localDay, relativeDay } from '#lib/dates';
   import { facts } from '#lib/facts';
+  import Facts from '#lib/components/Facts.svelte';
   import { eatenAt, fieldTime, mealDays, oldestMeal, withChanges } from '#lib/meal-days';
   import { asEntry, editMeal, ENTRIES, saveMeal } from '#lib/meal-log';
   import { mealName, usualMeals, type UsualMeal } from '#lib/usual-meals';
@@ -456,7 +457,7 @@
               {#if e.hasPhoto}<MealPhoto id={e.id} {name} onopen={(url) => (photo = { url, name })} />{/if}
               <span class="grow">
                 <strong class="name-line">{name}</strong>
-                <span class="muted">{facts(`${Math.round(e.totalCalories)} kcal`, time(e.loggedAt))}</span>
+                <span class="muted"><Facts of={[`${Math.round(e.totalCalories)} kcal`, time(e.loggedAt)]} /></span>
                 {#if e.totalProtein || e.totalCarbs || e.totalFat}<span class="muted">{t('nutrition.macrosShort', { p: Math.round(e.totalProtein), c: Math.round(e.totalCarbs), f: Math.round(e.totalFat) })}</span>{/if}
               </span>
             </div>

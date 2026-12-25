@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { facts } from '#lib/facts';
+  import Facts from '#lib/components/Facts.svelte';
   import LoadError from '#lib/components/LoadError.svelte';
   import { programLabel } from '#lib/plan-names';
   import Skeleton from '#lib/components/Skeleton.svelte';
@@ -44,13 +44,12 @@
   const goal = (g: string): string => ({ hypertrophy: t('programs.goal.hypertrophy'), strength: t('programs.goal.strength'), general: t('programs.goal.general') })[g] ?? g;
   const level = (l: string): string =>
     ({ beginner: t('programs.level.beginner'), intermediate: t('programs.level.intermediate'), advanced: t('programs.level.advanced') })[l] ?? l;
-  const meta = (p: ProgramSummaryDto) =>
-    facts(
-      tn('programs.days', p.routineCount),
-      p.exerciseCount ? tn('programs.exercises', p.exerciseCount) : null,
-      p.level && level(p.level),
-      p.goal && goal(p.goal),
-    );
+  const meta = (p: ProgramSummaryDto) => [
+    tn('programs.days', p.routineCount),
+    p.exerciseCount ? tn('programs.exercises', p.exerciseCount) : null,
+    p.level && level(p.level),
+    p.goal && goal(p.goal),
+  ];
 
   const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const match = (p: ProgramSummaryDto) => !q || norm(`${programLabel(p.name)} ${p.name}`).includes(norm(q));
@@ -90,7 +89,7 @@
           <ProgramThumb muscles={p.muscles} />
           <span class="grow">
             <strong>{programLabel(p.name)}</strong>
-            <span class="muted">{meta(p)}</span>
+            <span class="muted"><Facts of={meta(p)} /></span>
             {#if p.id === data?.activeProgramId}<span class="active"><span class="dot"></span>{t('programs.active')}</span>{/if}
           </span>
           <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
@@ -104,7 +103,7 @@
       <a class="hero" href={`/programs/${active.id}`}>
         <span class="lab"><span class="dot"></span>{t('programs.active')}</span>
         <strong class="hero-name">{programLabel(active.name)}</strong>
-        <span class="muted">{meta(active)}</span>
+        <span class="muted"><Facts of={meta(active)} /></span>
         <span class="hero-thumb"><ProgramThumb muscles={active.muscles} /></span>
         <span class="hero-go">{t('programs.open')}</span>
       </a>
