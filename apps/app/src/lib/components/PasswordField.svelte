@@ -22,8 +22,10 @@
   let shown = $state(false);
 
   async function toggle() {
+    const keepInputFocus = document.activeElement === input;
     const { selectionStart, selectionEnd, selectionDirection } = input;
     shown = !shown;
+    if (!keepInputFocus) return;
     await tick();
     input.focus({ preventScroll: true });
     input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
