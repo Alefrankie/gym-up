@@ -1,8 +1,7 @@
 import { localDay } from '#lib/dates';
 import { dayLabel } from '#lib/plan-names';
 import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHistoryResponse } from '@gym-up/contracts';
-import { api } from '../api/client';
-import { invalidateCache, updateCached } from './cache';
+import { cachedGet, invalidateCache, updateCached } from './cache';
 import { closeWorkout, leftOn, sessionDuration, setsDone } from './close-workout';
 import { restTimer } from './rest.svelte';
 import { setClock } from './set-clock.svelte';
@@ -18,8 +17,8 @@ type WorkoutDay = Extract<TodayWorkoutResponse, { kind: 'workout_day' }>;
  */
 export async function beginWorkout(t: WorkoutDay, day?: string): Promise<string> {
   const active = await getActiveWorkoutId();
-  // The routine's existing workout is today's; logging an earlier day is always a new one.
-  const existing = day ? null : t.existingWorkoutId;
+  // The routine's existing workout is today's; logging an earlier day or reusing a discarded id is always a new one.
+  const existing = day || (t.existingWorkoutId && isDiscarded(t.existingWorkoutId)) ? null : t.existingWorkoutId;
   const id = existing ?? active ?? crypto.randomUUID();
   if (!existing && !active) {
     await saveSnapshot({
@@ -56,6 +55,7 @@ function readDiscarded(): string[] {
 export const isDiscarded = (id: string) => discarded.has(id);
 
 export async function cancelWorkoutById(id: string): Promise<void> {
+  const snap = await loadSnapshot(id);
   discarded.add(id);
   try {
     localStorage.setItem(DISCARDED_KEY, JSON.stringify([...discarded].slice(-20)));
@@ -65,10 +65,13 @@ export async function cancelWorkoutById(id: string): Promise<void> {
   if ((await getActiveWorkoutId()) === id) await setActiveWorkoutId(null);
   restTimer.skip();
   setClock.cancel();
-  // The cached copy of today's routine may still say "in progress": fix it so Inicio offers to start again.
-  await updateCached<TodayWorkoutResponse>('/workouts/today', (d) =>
-    d.kind === 'workout_day' && d.existingWorkoutId === id ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d,
-  );
+  // The cached copies of today's routine (and its weekday routine) may still say "in progress": fix them so Inicio offers to start again.
+  const reset = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
+    d.kind === 'workout_day' && d.existingWorkoutId === id ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d;
+  await updateCached<TodayWorkoutResponse>('/workouts/today', reset);
+  if (snap?.routineDayId) {
+    await updateCached<TodayWorkoutResponse>(`/workouts/routine/${snap.routineDayId}`, reset);
+  }
 }
 
 export type StartOutcome = { kind: 'started'; workoutId: string } | { kind: 'declined' } | { kind: 'missing' };
@@ -98,7 +101,7 @@ export async function startRoutine(
       leaving = snap;
     }
   }
-  const routine = await api(`/workouts/routine/${routineDayId}`, { schema: todayWorkoutResponseSchema });
+  const routine = (await cachedGet(`/workouts/routine/${routineDayId}`, todayWorkoutResponseSchema)).data;
   if (routine.kind !== 'workout_day') return { kind: 'missing' };
   // Only once the new one can start: with no signal, the one under way stays as it was.
   if (leaving && setsDone(leaving)) {

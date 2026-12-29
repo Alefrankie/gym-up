@@ -101,6 +101,10 @@
     if (on) speakSample(quote);
   }
 
+  // A workout cancelled here but not yet discarded on the server is not "in progress" any more.
+  const clean = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
+    d.kind === 'workout_day' && d.existingWorkoutId && isDiscarded(d.existingWorkoutId) ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d;
+
   onMount(async () => {
     if (!(await session.require())) return;
     // The line of the day is text only: the Coach does not talk when the app opens.
@@ -122,9 +126,6 @@
     void cachedGet('/workouts?page=1', workoutHistoryResponseSchema, { onCached: (c) => ((historyItems = c.data.items), (recent = c.data.items.slice(0, 3)), (historyReady = true)) })
       .then((r) => ((historyItems = r.data.items), (recent = r.data.items.slice(0, 3)), (historyReady = true)))
       .catch(() => {});
-    // A workout cancelled here but not yet discarded on the server is not "in progress" any more.
-    const clean = (d: TodayWorkoutResponse): TodayWorkoutResponse =>
-      d.kind === 'workout_day' && d.existingWorkoutId && isDiscarded(d.existingWorkoutId) ? { ...d, workoutStatus: 'not_started', existingWorkoutId: null } : d;
     const suggestion = cachedGet('/workouts/today', todayWorkoutResponseSchema, { onCached: (c) => (today = clean(c.data)) });
     // In parallel with today's suggestion, so a weekday program never flashes the rotation's pick first.
     void followWeekday(suggestion);
@@ -195,11 +196,13 @@
       const fetchRoutine = async (routineId: string) => {
         const response = await cachedGet(`/workouts/routine/${routineId}`, todayWorkoutResponseSchema, {
           onCached: (c) => {
-            if (c.data.kind !== 'workout_day') return;
-            planned = [...planned.filter((item) => item.routineDay.id !== routineId), c.data];
+            const item = clean(c.data);
+            if (item.kind !== 'workout_day') return;
+            planned = [...planned.filter((p) => p.routineDay.id !== routineId), item];
           },
         });
-        return response.data.kind === 'workout_day' ? response.data : null;
+        const item = clean(response.data);
+        return item.kind === 'workout_day' ? item : null;
       };
       planned = (await Promise.all(pick.matches.map((routine) => fetchRoutine(routine.id)))).filter(
         (routine): routine is Extract<TodayWorkoutResponse, { kind: 'workout_day' }> => routine !== null,

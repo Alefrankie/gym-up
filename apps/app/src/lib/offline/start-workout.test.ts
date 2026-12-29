@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { startRoutine } from './start-workout';
+import { NetworkError } from '../api/errors';
+import { clearCache } from './cache';
+import { kv } from './idb';
+import { beginWorkout, cancelWorkoutById, startRoutine } from './start-workout';
 import { sync } from './sync.svelte';
 import { getActiveWorkoutId, loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId } from './workout-session';
 
@@ -19,8 +22,10 @@ async function leave(startedAt: number, completed: boolean, routineDayId = 'push
   await setActiveWorkoutId('old');
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   sent.length = 0;
+  await clearCache();
+  await setActiveWorkoutId(null);
   vi.spyOn(sync, 'enqueue').mockImplementation(async (c) => void sent.push(c));
   vi.spyOn(sync, 'cancelWorkout').mockImplementation(async () => void sent.push({ type: 'cancel' }));
   api.mockReset().mockImplementation(async (path: string) => ({
@@ -67,4 +72,42 @@ it('the same routine goes on today, and is a new workout days later', async () =
   const out = await startRoutine('push', ask);
   expect(ask).toHaveBeenCalledOnce();
   expect(out).not.toMatchObject({ workoutId: 'old' });
+});
+
+it('starts a cached routine with no signal', async () => {
+  const routine = {
+    kind: 'workout_day' as const,
+    routineDay: { id: 'legs', dayNumber: 2, dayName: 'Legs', focus: 'Legs' },
+    exercises: [],
+    existingWorkoutId: null,
+    workoutStatus: 'not_started' as const,
+    weightUnit: 'kg' as const,
+    dayNumber: 2,
+  };
+  await kv.set('cache:/workouts/routine/legs', { data: routine, at: Date.now() });
+  api.mockRejectedValue(new NetworkError());
+  const out = await startRoutine('legs', async () => true);
+  expect(out.kind).toBe('started');
+  expect(sent.map((c) => c.type)).toEqual(['start-workout']);
+});
+
+it('cancelling a workout clears its routine cache and never reopens the discarded id', async () => {
+  await leave(Date.now() - 60_000, false, 'push');
+  const staleRoutine = {
+    kind: 'workout_day' as const,
+    routineDay: { id: 'push', dayNumber: 1, dayName: 'Push', focus: 'Push' },
+    exercises: [],
+    existingWorkoutId: 'old',
+    workoutStatus: 'in_progress' as const,
+    weightUnit: 'kg' as const,
+    dayNumber: 1,
+  };
+  await kv.set('cache:/workouts/routine/push', { data: staleRoutine, at: Date.now() });
+  await cancelWorkoutById('old');
+  const cached = await kv.get<{ data: { existingWorkoutId: string | null; workoutStatus: string } }>('cache:/workouts/routine/push');
+  expect(cached?.data.existingWorkoutId).toBeNull();
+  expect(cached?.data.workoutStatus).toBe('not_started');
+  const freshId = await beginWorkout(staleRoutine);
+  expect(freshId).not.toBe('old');
+  expect(sent.map((c) => c.type)).toEqual(['cancel', 'start-workout']);
 });
