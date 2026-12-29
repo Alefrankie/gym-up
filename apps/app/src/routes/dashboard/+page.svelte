@@ -84,13 +84,18 @@
   /** First visit: asks once whether the Coach should talk; the answer is remembered and editable in Settings. */
   /** Users who never picked how the Coach addresses them get asked once (as a man or as a woman). */
   let addressError = $state(false);
+  let addressBusy = $state<'m' | 'f' | null>(null);
   async function answerAddress(form: 'm' | 'f') {
+    if (addressBusy) return;
+    addressBusy = form;
     addressError = false;
     try {
       await session.set(await api('/auth/me', { method: 'PATCH', body: { addressForm: form }, schema: userSchema }));
       quote = coachLine('home');
     } catch {
       addressError = true;
+    } finally {
+      addressBusy = null;
     }
   }
 
@@ -413,8 +418,8 @@
             <p><strong>{t('coach.askAddress')}</strong><span class="muted">{t('coach.askAddressHint')}</span></p>
             {#if addressError}<p class="error" role="alert">{t('settings.offline')}</p>{/if}
             <div class="ask-actions">
-              <button type="button" class="seg" onclick={() => answerAddress('m')}>{t('coach.address.m')}</button>
-              <button type="button" class="seg" onclick={() => answerAddress('f')}>{t('coach.address.f')}</button>
+              <button type="button" class="seg" disabled={addressBusy !== null} aria-busy={addressBusy === 'm'} onclick={() => answerAddress('m')}>{t('coach.address.m')}</button>
+              <button type="button" class="seg" disabled={addressBusy !== null} aria-busy={addressBusy === 'f'} onclick={() => answerAddress('f')}>{t('coach.address.f')}</button>
             </div>
           </div>
         {/if}
@@ -526,13 +531,13 @@
             <MuscleCoverage muscles={muscleLoad(w.exercises)} compact />
           </a>
           <div class="actions">
-            <button type="button" class="ghost toggle" aria-expanded={showExercises} onclick={() => (showExercises = !showExercises)}>
+            <button type="button" class="ghost toggle" aria-expanded={showExercises} aria-controls="today-exercises" onclick={() => (showExercises = !showExercises)}>
               {showExercises ? t('home.hideExercises') : t('home.showExercises')} <Icon name={showExercises ? 'up' : 'down'} size={16} />
             </button>
             <button class="primary go" disabled={busy} onclick={() => start(w)}><Icon name="bolt" size={16} /> {t('home.start')}</button>
           </div>
           {#if showExercises}
-            <ul class="rows" transition:slide={{ duration: 240, easing: cubicOut }}>
+            <ul id="today-exercises" class="rows" transition:slide={{ duration: 240, easing: cubicOut }}>
               {#each w.exercises as ex (ex.id)}
                 <li><ExerciseRow {ex} unit={w.weightUnit} onclick={() => {
                   const href = editHref(w.routineDay.id, ex.exerciseId);

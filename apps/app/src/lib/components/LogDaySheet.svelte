@@ -42,6 +42,7 @@
   onMount(load);
 
   async function pick(routineId: string, name: string) {
+    if (busy !== null) return;
     busy = routineId;
     error = null;
     try {
