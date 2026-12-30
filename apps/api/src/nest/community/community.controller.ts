@@ -8,6 +8,7 @@ import type {
 } from '@gym-up/contracts';
 import type { User } from '@/lib/contexts/auth/auth.types';
 import { CommunityUseCases } from '@/lib/contexts/community/application/community.use-cases';
+import { isRealCalendarDay } from '@/lib/shared/calendar-day';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
 import { TimeZone } from '../common/time-zone';
 
@@ -15,8 +16,6 @@ interface ResponseLike {
   setHeader(name: string, value: string): void;
   send(body: unknown): void;
 }
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Community (DR-0028): every signed-in member can read every other member's completed workouts and safe
@@ -39,7 +38,7 @@ export class CommunityController {
 
   @Get('members/:id')
   profile(@CurrentUser() user: User, @Param('id') id: string, @TimeZone() timeZone: string, @Query('today') today?: string): Promise<CommunityProfileDto> {
-    return this.community.profile(user.id, id, today && DAY.test(today) ? today : undefined, timeZone);
+    return this.community.profile(user.id, id, today && isRealCalendarDay(today) ? today : undefined, timeZone);
   }
 
   @Get('members/:id/workouts')

@@ -5,6 +5,14 @@
 
 export const UTC = 'UTC';
 const DAY_MS = 86_400_000;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True only for real YYYY-MM-DD calendar days (rejects rollovers like "2026-02-31" and "2026-99-99"). */
+export function isRealCalendarDay(day: string): boolean {
+  if (!DAY_RE.test(day)) return false;
+  const d = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === day;
+}
 
 const formats = new Map<string, Intl.DateTimeFormat>();
 

@@ -40,7 +40,7 @@ import { LogSetUseCase } from '@/lib/contexts/workout-tracking/application/log-s
 import { StartWorkoutUseCase } from '@/lib/contexts/workout-tracking/application/start-workout.use-case';
 import { AuthGuard, CurrentUser } from '../common/auth.guard';
 import { TimeZone } from '../common/time-zone';
-import { instantOf } from '@/lib/shared/calendar-day';
+import { instantOf, isRealCalendarDay } from '@/lib/shared/calendar-day';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { toWorkoutDto, toWorkoutEntryDto } from '../mappers';
 
@@ -58,7 +58,7 @@ const parseMuscles = (json: string): string[] => {
  */
 function pastDay(day: string | undefined, timeZone: string): Date | undefined {
   if (!day) return undefined;
-  if (Number.isNaN(Date.parse(day))) throw new BadRequestException('date must be a real day');
+  if (!isRealCalendarDay(day)) throw new BadRequestException('date must be a real day');
   const at = instantOf(day, timeZone, 12);
   const ageDays = (Date.now() - at.getTime()) / 86_400_000;
   if (ageDays < -1 || ageDays > 60) {
@@ -100,11 +100,10 @@ export class WorkoutsController {
     @Param('exerciseId') exerciseId: string,
     @Query('day') day: string | undefined,
   ) {
-    const at = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00Z`) : null;
-    if (!at || !Number.isFinite(at.getTime()) || at.toISOString().slice(0, 10) !== day) {
+    if (!day || !isRealCalendarDay(day)) {
       throw new BadRequestException('day must be a valid YYYY-MM-DD date');
     }
-    const last = await this.getToday.exerciseHistory(user.id, [exerciseId], instantOf(day!, timeZone), timeZone);
+    const last = await this.getToday.exerciseHistory(user.id, [exerciseId], instantOf(day, timeZone), timeZone);
     return { last: last.get(exerciseId) ?? null };
   }
 

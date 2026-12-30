@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayBounds, dayKey, instantOf, mondayOf, safeTimeZone } from '@/lib/shared/calendar-day';
+import { addDays, dayBounds, dayKey, instantOf, isRealCalendarDay, mondayOf, safeTimeZone } from '@/lib/shared/calendar-day';
 
 const at = (iso: string) => new Date(iso);
 
@@ -41,5 +41,14 @@ describe('calendar days', () => {
   it('a missing or invented zone is UTC', () => {
     expect([undefined, '', 'Mars/Olympus', 'x'.repeat(200)].map(safeTimeZone)).toEqual(['UTC', 'UTC', 'UTC', 'UTC']);
     expect(safeTimeZone('Europe/Lisbon')).toBe('Europe/Lisbon');
+  });
+
+  it('rejects non-existent calendar dates like Feb 31 or month 99', () => {
+    expect(isRealCalendarDay('2026-02-28')).toBe(true);
+    expect(isRealCalendarDay('2024-02-29')).toBe(true);
+    expect(isRealCalendarDay('2026-02-29')).toBe(false);
+    expect(isRealCalendarDay('2026-02-31')).toBe(false);
+    expect(isRealCalendarDay('2026-99-99')).toBe(false);
+    expect(isRealCalendarDay('not-a-date')).toBe(false);
   });
 });
