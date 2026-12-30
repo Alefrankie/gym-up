@@ -15,6 +15,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { guardUnsaved } from '#lib/unsaved';
   import { t } from '#lib/i18n';
   import { EQUIPMENT, EXERCISE_STYLES, EXERCISE_TYPES, isWebUrl, MAX_SECONDARY_MUSCLES, MUSCLE_GROUPS, type LibraryExerciseDto } from '@gym-up/contracts';
@@ -34,15 +35,16 @@
     onsubmit: (value: ExerciseFormValue) => void;
   } = $props();
 
-  let name = $state(initial?.name ?? '');
-  let primaryMuscle = $state<string>(initial?.primaryMuscle ?? 'chest');
-  let secondary = $state<string[]>(initial?.secondaryMuscles ?? []);
-  let equipment = $state<string>(initial?.equipment ?? 'dumbbell');
-  let exerciseType = $state<string>(initial?.exerciseType ?? 'weight_reps');
-  let styles = $state<string[]>(initial?.styles ?? []);
-  let isUnilateral = $state(initial?.isUnilateral ?? false);
-  let instructions = $state(initial?.instructions ?? '');
-  let videoUrl = $state(initial?.videoUrl ?? '');
+  const seed = untrack(() => initial);
+  let name = $state(seed?.name ?? '');
+  let primaryMuscle = $state<string>(seed?.primaryMuscle ?? 'chest');
+  let secondary = $state<string[]>(seed?.secondaryMuscles ?? []);
+  let equipment = $state<string>(seed?.equipment ?? 'dumbbell');
+  let exerciseType = $state<string>(seed?.exerciseType ?? 'weight_reps');
+  let styles = $state<string[]>(seed?.styles ?? []);
+  let isUnilateral = $state(seed?.isUnilateral ?? false);
+  let instructions = $state(seed?.instructions ?? '');
+  let videoUrl = $state(seed?.videoUrl ?? '');
 
   function toggleSecondary(m: string) {
     secondary = secondary.includes(m) ? secondary.filter((x) => x !== m) : [...secondary, m];
@@ -86,6 +88,7 @@
 
   function submit(ev: SubmitEvent) {
     ev.preventDefault();
+    if (busy) return;
     completeUrl();
     if (validate(ev.currentTarget as HTMLFormElement)) onsubmit(value());
   }
@@ -137,7 +140,7 @@
   <label>{t('exercise.instructions')} <textarea rows="4" maxlength="2000" bind:value={instructions}></textarea></label>
   <label>{t('exercise.videoUrl')} <input name="video" type="text" inputmode="url" autocapitalize="none" maxlength="300" bind:value={videoUrl} onchange={completeUrl} oninput={(e) => e.currentTarget.setCustomValidity('')} /></label>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button class="primary" disabled={busy}>{submitLabel}</button>
+  <button class="primary" type="submit" disabled={busy} aria-busy={busy}>{submitLabel}</button>
 </form>
 
 <style>

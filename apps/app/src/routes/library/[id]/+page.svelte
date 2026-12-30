@@ -47,6 +47,7 @@
     await setFavorite(exercise.id, exercise.isFavorite);
   }
   async function archive() {
+    if (busy) return;
     if (!await askConfirm(t('exercise.archiveConfirm'))) return;
     busy = true;
     error = null;
@@ -83,7 +84,7 @@
     {#if mine && !exercise.isArchived}
       <div class="actions">
         <a class="edit" href={`/library/${id}/edit`}><Icon name="edit" size={16} /> {t('common.edit')}</a>
-        <button class="danger" disabled={busy} onclick={archive}><Icon name="trash" size={16} /> {t('exercise.archive')}</button>
+        <button type="button" class="danger" disabled={busy} aria-busy={busy} onclick={archive}><Icon name="trash" size={16} /> {t('exercise.archive')}</button>
       </div>
     {/if}
   {:else if !error}
