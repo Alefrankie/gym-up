@@ -15,6 +15,7 @@
     onreorder,
     onremove,
     removeConfirm,
+    onduplicate,
     onreplace,
     onlast,
     canRemove,
@@ -36,6 +37,8 @@
     onremove?: (item: T) => void;
     /** Rows whose removal must be confirmed: asked inside the ⋯ sheet, or in a dialog after a swipe. */
     removeConfirm?: (item: T) => { message: string; confirmLabel: string } | undefined;
+    /** Clones the row inside the ⋯ sheet. */
+    onduplicate?: (item: T) => void;
     /** The round swap button left behind a row swiped slowly and let go. */
     onreplace?: (item: T) => void;
     /** The round "to the end" button: the row goes behind all the others. */
@@ -64,6 +67,7 @@
   // The ⋯ sheet lives outside the rows: a row's transform would trap a fixed-position sheet inside it.
   let menuFor = $state<T | null>(null);
   const menuItems = (item: T): ActionItem[] => [
+    ...(onduplicate ? [{ label: t('programs.duplicateDay'), icon: 'plus' as const, onselect: () => onduplicate(item) }] : []),
     ...(onreplace ? [{ label: t('plan.replace'), icon: 'swap' as const, onselect: () => onreplace(item) }] : []),
     ...(onlast ? [{ label: t('workout.moveLast'), icon: 'down' as const, onselect: () => onlast(item) }] : []),
     ...(removable(item)

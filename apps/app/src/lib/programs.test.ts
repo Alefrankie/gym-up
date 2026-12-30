@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ProgramDetailDto } from '@gym-up/contracts';
-import { mergeProgram } from './programs';
+import { PROGRAM_LIMITS, type ProgramDetailDto } from '@gym-up/contracts';
+import { duplicateRoutineDay, mergeProgram } from './programs';
 
 type Day = ProgramDetailDto['routines'][number];
 const day = (id: string, focus = ''): Day => ({ id, dayNumber: 1, name: id, focus, notes: null, weekday: null, weekdays: [], exercises: [] }) as unknown as Day;
@@ -35,5 +35,40 @@ describe('mergeProgram', () => {
     expect(mergeProgram(base, { name: 'Plan', routines: base.routines }, server).name).toBe('Renamed there');
     expect(mergeProgram(base, { name: 'Mine', routines: base.routines }, server).name).toBe('Mine');
     expect(mergeProgram(base, { routines: base.routines }, server).name).toBe('Renamed there');
+  });
+});
+
+describe('duplicateRoutineDay', () => {
+  it('clones exercises and sets with fresh ids right after the source and clears weekdays', () => {
+    const push: Day = {
+      ...day('push', 'Pecho'),
+      name: 'Empuje A',
+      weekday: 1,
+      weekdays: [1, 4],
+      exercises: [
+        { id: 'ex-slot-1', exerciseId: 'bench', exerciseName: 'Bench Press', muscleGroup: 'chest', targetSets: 3, targetReps: 8, warmupSets: 1, restSeconds: 120, notes: null, sets: [{ reps: 8, type: 'normal', weight: 60 }] } as never,
+      ],
+    };
+    const pull = day('pull', 'Espalda');
+    const next = duplicateRoutineDay([push, pull], push, 'Empuje A (copia)')!;
+    expect(next).toHaveLength(3);
+    expect(next.map((r) => r.dayNumber)).toEqual([1, 2, 3]);
+    expect(next[0]!.id).toBe('push');
+    expect(next[2]!.id).toBe('pull');
+    const copy = next[1]!;
+    expect(copy.id).not.toBe('push');
+    expect(copy.name).toBe('Empuje A (copia)');
+    expect(copy.weekday).toBeNull();
+    expect(copy.weekdays).toEqual([]);
+    expect(copy.exercises).toHaveLength(1);
+    expect(copy.exercises[0]!.id).not.toBe('ex-slot-1');
+    expect(copy.exercises[0]!.exerciseId).toBe('bench');
+    expect(copy.exercises[0]!.sets).toEqual([{ reps: 8, type: 'normal', weight: 60 }]);
+    expect(copy.exercises[0]!.sets).not.toBe(push.exercises[0]!.sets);
+  });
+
+  it('refuses to duplicate when the program is already at the routine limit', () => {
+    const full = Array.from({ length: PROGRAM_LIMITS.routines }, (_, i) => day(`d${i}`));
+    expect(duplicateRoutineDay(full, full[0]!, 'Copy')).toBeNull();
   });
 });

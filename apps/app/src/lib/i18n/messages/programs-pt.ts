@@ -77,6 +77,8 @@ export const pt: Record<keyof typeof es, string> = {
   'programs.stat.setsPerWeek': 'Séries / semana',
   'programs.daysTitle': 'Dias',
   'programs.addDay': 'Adicionar dia',
+  'programs.duplicateDay': 'Duplicar dia',
+  'programs.copyOf': '{name} (cópia)',
   'programs.addFirstDay': 'Adiciona o primeiro dia',
   'programs.minutes': '≈ {n} min',
   'programs.noExercisesYet': 'Ainda sem exercícios',

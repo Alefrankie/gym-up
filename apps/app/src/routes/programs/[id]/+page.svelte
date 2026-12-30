@@ -18,11 +18,12 @@
   import { openProgram } from '#lib/open-program';
   import { muscleLoad } from '#lib/muscle-load';
   import { muscle } from '#lib/labels';
-  import { saveProgram } from '#lib/programs';
+  import { duplicateRoutineDay, saveProgram } from '#lib/programs';
   import { estimateMinutes, totalSets } from '#lib/workout-math';
   import { session } from '#lib/session';
   import BarList from '#lib/components/BarList.svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import KebabButton from '#lib/components/KebabButton.svelte';
   import ProgramThumb from '#lib/components/ProgramThumb.svelte';
   import SaveBar from '#lib/components/SaveBar.svelte';
   import ActionBar from '#lib/components/ActionBar.svelte';
@@ -102,6 +103,13 @@
     if (!removed) return;
     routines.splice(removed.index, 0, removed.item);
     removed = null;
+    saved = false;
+  }
+
+  function duplicate(item: RoutineDto) {
+    const next = duplicateRoutineDay($state.snapshot(routines) as RoutineDto[], $state.snapshot(item) as RoutineDto, t('programs.copyOf', { name: dayLabel(item.name) }));
+    if (!next) return;
+    routines = next;
     saved = false;
   }
 
@@ -219,22 +227,35 @@
     {#if routines.length === 0}
       <button type="button" class="add-row" disabled={!editable || busy} onclick={addRoutine}><Icon name="plus" size={18} /> {t('programs.addFirstDay')}</button>
     {:else}
-      <SortableRows grouped items={routines} key={(r) => r.id} disabled={!editable} description={editable ? t('programs.daysHint') : undefined} onreorder={(next) => ((routines = next), (saved = false))} onremove={editable ? remove : undefined}>
-        {#snippet row(r, i)}
-          <a class="day fit" href={`/programs/${id}/${r.id}`}>
-            <span class="num">{i + 1}</span>
-            <span class="grow">
-              <strong>{dayLabel(r.name)}</strong>
-              <span class="muted">
-                {#if r.exercises.length}
-                  <Facts of={[r.focus && focusLabel(r.focus), tn('programs.exercises', r.exercises.length), t('programs.minutes', { n: estimateMinutes(r.exercises) })]} />
-                {:else}
-                  {t('programs.noExercisesYet')}
-                {/if}
+      <SortableRows
+        grouped
+        items={routines}
+        key={(r) => r.id}
+        disabled={!editable}
+        label={(r) => dayLabel(r.name)}
+        description={editable ? t('programs.daysHint') : undefined}
+        onreorder={(next) => ((routines = next), (saved = false))}
+        onduplicate={editable && routines.length < PROGRAM_LIMITS.routines ? duplicate : undefined}
+        onremove={editable ? remove : undefined}
+      >
+        {#snippet row(r, i, menu)}
+          <div class="day-wrap">
+            <a class="day fit" href={`/programs/${id}/${r.id}`}>
+              <span class="num">{i + 1}</span>
+              <span class="grow">
+                <strong>{dayLabel(r.name)}</strong>
+                <span class="muted">
+                  {#if r.exercises.length}
+                    <Facts of={[r.focus && focusLabel(r.focus), tn('programs.exercises', r.exercises.length), t('programs.minutes', { n: estimateMinutes(r.exercises) })]} />
+                  {:else}
+                    {t('programs.noExercisesYet')}
+                  {/if}
+                </span>
               </span>
-            </span>
-            <ProgramThumb muscles={routineMuscles(r)} size={44} />
-          </a>
+              <ProgramThumb muscles={routineMuscles(r)} size={44} />
+            </a>
+            {#if menu}<KebabButton onclick={menu} />{/if}
+          </div>
         {/snippet}
       </SortableRows>
     {/if}
@@ -316,6 +337,16 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
     gap: 0.5rem;
     margin-bottom: 0.5rem;
+  }
+  .day-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  .day-wrap > .day {
+    flex: 1;
+    min-width: 0;
   }
   .day {
     display: flex;

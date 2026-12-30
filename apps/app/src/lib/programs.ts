@@ -1,7 +1,29 @@
-import { programDetailDtoSchema, type ProgramDetailDto, type SaveProgramRequest } from '@gym-up/contracts';
+import { PROGRAM_LIMITS, programDetailDtoSchema, type ProgramDetailDto, type SaveProgramRequest } from '@gym-up/contracts';
 import { api } from '#lib/api/client';
 
 type Routines = ProgramDetailDto['routines'];
+
+/** Clones a routine day right after the original with fresh ids and cleared weekdays; returns null if at the limit. */
+export function duplicateRoutineDay(routines: Routines, source: Routines[number], copyName: string): Routines | null {
+  if (routines.length >= PROGRAM_LIMITS.routines) return null;
+  const idx = routines.findIndex((r) => r.id === source.id);
+  if (idx < 0) return null;
+  const clone: Routines[number] = {
+    ...source,
+    id: crypto.randomUUID(),
+    name: copyName.trim().slice(0, 60),
+    weekday: null,
+    weekdays: [],
+    exercises: source.exercises.map((e) => ({
+      ...e,
+      id: crypto.randomUUID(),
+      secondaryMuscles: e.secondaryMuscles ? [...e.secondaryMuscles] : e.secondaryMuscles,
+      sets: e.sets ? e.sets.map((s) => ({ ...s })) : e.sets,
+    })),
+  };
+  const next = [...routines.slice(0, idx + 1), clone, ...routines.slice(idx + 1)];
+  return next.map((r, i) => ({ ...r, dayNumber: i + 1 }));
+}
 
 /** Rebuilds the full `PUT /programs/:id` body from a loaded program, with some parts replaced. */
 export function saveBody(
