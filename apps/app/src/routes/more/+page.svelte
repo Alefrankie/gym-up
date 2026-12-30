@@ -77,6 +77,7 @@
   }
 
   async function toggleQr() {
+    if (qrLoading) return;
     if (qrDataUrl) {
       qrVisible = !qrVisible;
       return;
@@ -141,14 +142,14 @@
       <button type="button" class="primary" onclick={shareApp}>
         <Icon name="share" size={18} />{t('more.sendLink')}
       </button>
-      <button type="button" class="qr-button" onclick={toggleQr} disabled={qrLoading} aria-busy={qrLoading} aria-label={qrLoading ? t('more.loadingQr') : undefined}>
+      <button type="button" class="qr-button" onclick={toggleQr} disabled={qrLoading} aria-busy={qrLoading} aria-expanded={qrVisible} aria-controls="more-qr" aria-label={qrLoading ? t('more.loadingQr') : undefined}>
         <span class="busy-label"><Icon name="qr" size={18} />{qrVisible ? t('more.hideQr') : t('more.showQr')}</span>{#if qrLoading}<span class="busy-spin" aria-hidden="true"></span>{/if}
       </button>
     </div>
     {#if shareMessage}<p class="muted share-message" role="status">{shareMessage}</p>{/if}
     {#if shareMessage === t('more.copyLinkManually')}<a class="landing-link" href={landingUrl} target="_blank" rel="noreferrer">{landingUrl}</a>{/if}
     {#if qrVisible && qrDataUrl}
-      <div class="qr-preview">
+      <div id="more-qr" class="qr-preview">
         <img src={qrDataUrl} alt={t('more.qrAlt')} width="240" height="240" />
         <span class="muted hint">{t('more.qrCaption')}</span>
       </div>
