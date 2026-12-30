@@ -25,6 +25,21 @@
   let fileInput = $state<HTMLInputElement | null>(null);
   let version = $state(0);
 
+  // When the feed refreshes after painting cached data, reflect fresh likes and photo state unless a local edit is in flight.
+  $effect(() => {
+    const fresh = workout;
+    if (busy) return;
+    if (w.likeCount !== fresh.likeCount) w.likeCount = fresh.likeCount;
+    if (w.viewerHasLiked !== fresh.viewerHasLiked) w.viewerHasLiked = fresh.viewerHasLiked;
+    if (w.hasPhoto !== fresh.hasPhoto) {
+      w.hasPhoto = fresh.hasPhoto;
+      if (fresh.hasPhoto) {
+        photoFailed = false;
+        version += 1;
+      }
+    }
+  });
+
   $effect(() => {
     void version;
     if (!w.hasPhoto) {
@@ -68,7 +83,7 @@
   async function pickPhoto(e: Event) {
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
     (e.currentTarget as HTMLInputElement).value = '';
-    if (!file) return;
+    if (!file || busy) return;
     busy = true;
     note = null;
     try {
@@ -87,6 +102,7 @@
   }
 
   async function removePhoto() {
+    if (busy) return;
     busy = true;
     note = null;
     try {
@@ -147,6 +163,7 @@
       {#if w.likeCount}<span class="count"><Icon name="heart" size={18} />{w.likeCount}</span>{/if}
     {:else}
       <button
+        type="button"
         class="like"
         class:on={w.viewerHasLiked}
         aria-pressed={w.viewerHasLiked}
@@ -162,12 +179,12 @@
   {#if w.isMine}
     <div class="own">
       <input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={pickPhoto} />
-      <button class="ghost" disabled={busy} onclick={() => fileInput?.click()}>
+      <button type="button" class="ghost" disabled={busy} aria-busy={busy} onclick={() => fileInput?.click()}>
         <Icon name="camera" size={18} />
         {w.hasPhoto ? t('community.photoChange') : t('community.photoAdd')}
       </button>
       {#if w.hasPhoto}
-        <button class="ghost" disabled={busy} onclick={removePhoto}>{t('community.photoRemove')}</button>
+        <button type="button" class="ghost" disabled={busy} onclick={removePhoto}>{t('community.photoRemove')}</button>
       {:else}
         <p class="meta">{t('community.photoAudience')}</p>
       {/if}
