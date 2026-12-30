@@ -29,7 +29,7 @@
   async function refresh() {
     loadError = '';
     try {
-      await session.require();
+      if (!(await session.require())) return;
       const result = await api('/feedback', { schema: feedbackListSchema });
       items = result.items; canManage = result.canManage;
     } catch (e) {
@@ -41,7 +41,9 @@
   const ids = attemptIds();
 
   async function submit(event: SubmitEvent) {
-    event.preventDefault(); error = ''; notice = '';
+    event.preventDefault();
+    if (busy) return;
+    error = ''; notice = '';
     const body = createFeedbackRequestSchema.safeParse({ title, description, category });
     if (!body.success) { error = t('feedback.saveError'); return; }
     busy = true;

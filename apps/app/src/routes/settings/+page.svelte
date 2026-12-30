@@ -99,27 +99,32 @@
     if (on) coachVoice.prewarm(i18n.locale);
   }
 
+  let coachSeq = 0;
   async function saveCoach(patch: Pick<UpdateProfileRequest, 'coachTone' | 'addressForm'>) {
+    const mine = ++coachSeq;
     coachMessage = null;
     coachError = null;
     const before = { coachTone: session.user?.coachTone ?? 'normal', addressForm: session.user?.addressForm ?? 'm' };
     if (patch.coachTone === 'gymrat' && before.coachTone !== 'gymrat' && !await askConfirm(t('coach.gymratConfirm'))) {
-      coachTone = before.coachTone;
+      if (mine === coachSeq) coachTone = before.coachTone;
       return;
     }
     try {
       await session.set(await api('/auth/me', { method: 'PATCH', body: patch, schema: userSchema }));
-      coachMessage = t('coach.saved');
+      if (mine === coachSeq) coachMessage = t('coach.saved');
       if (patch.coachTone && coachVoice.enabled) void coachRecordings.prefetch(patch.coachTone);
     } catch (e) {
-      coachTone = before.coachTone;
-      addressForm = before.addressForm;
-      coachError = e instanceof NetworkError ? t('settings.offline') : e instanceof ApiRequestError ? e.message : t('settings.saveError');
+      if (mine === coachSeq) {
+        if (patch.coachTone !== undefined) coachTone = before.coachTone;
+        if (patch.addressForm !== undefined) addressForm = before.addressForm;
+        coachError = e instanceof NetworkError ? t('settings.offline') : e instanceof ApiRequestError ? e.message : t('settings.saveError');
+      }
     }
   }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    if (busy) return;
     message = null;
     error = null;
     const { min, max } = bodyLimits(weightUnit);
