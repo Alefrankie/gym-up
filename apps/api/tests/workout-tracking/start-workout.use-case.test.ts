@@ -11,7 +11,10 @@
 //   - started with invalid routineDayId (throws InvalidRoutineDayError)
 //   - started with `now` injection (workoutDate matches)
 
+import { FREE_SESSION_DAY_ID, FREE_SESSION_ROUTINE_ID } from '@gym-up/contracts';
+import { eq } from 'drizzle-orm';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { SqliteProgramRepository } from '@/lib/contexts/routines/infrastructure/sqlite/sqlite-program.repository';
 import {
   StartWorkoutUseCase,
   WorkoutNotFoundError,
@@ -198,5 +201,32 @@ describe('StartWorkoutUseCase — idempotency (AC-2.2-04)', () => {
     // Verify the DB still has exactly one workout for this user on this date.
     const found = await workoutRepo.findByUserAndDate(userId, MONDAY);
     expect(found?.id).toBe(preInserted.id);
+  });
+});
+
+describe('StartWorkoutUseCase — free session', () => {
+  it('starts a free session on demand, resumes while in progress, and allows a second one after completion', async () => {
+    const first = await useCase.execute({ userId, routineDayId: FREE_SESSION_DAY_ID, now: MONDAY });
+    expect(first.kind).toBe('started');
+    expect(first.workout.routineDayId).toBe(FREE_SESSION_DAY_ID);
+
+    const resumed = await useCase.execute({ userId, routineDayId: FREE_SESSION_DAY_ID, now: MONDAY });
+    expect(resumed.kind).toBe('resumed');
+    expect(resumed.workout.id).toBe(first.workout.id);
+
+    await handle.db
+      .update(workouts)
+      .set({ status: 'completed', completedAt: new Date(MONDAY.getTime() + 1800_000) })
+      .where(eq(workouts.id, first.workout.id));
+
+    const second = await useCase.execute({ userId, routineDayId: FREE_SESSION_DAY_ID, now: MONDAY });
+    expect(second.kind).toBe('started');
+    expect(second.workout.id).not.toBe(first.workout.id);
+
+    const programs = new SqliteProgramRepository(handle.db);
+    const templates = await programs.listTemplates();
+    const owned = await programs.listByOwner(userId);
+    expect(templates.some((r) => r.id === FREE_SESSION_ROUTINE_ID)).toBe(false);
+    expect(owned.some((r) => r.id === FREE_SESSION_ROUTINE_ID)).toBe(false);
   });
 });

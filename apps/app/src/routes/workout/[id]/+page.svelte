@@ -28,6 +28,7 @@
   import { dateLocale, t } from '#lib/i18n';
   import ExerciseRow from '#lib/components/ExerciseRow.svelte';
   import ActionBar from '#lib/components/ActionBar.svelte';
+  import FirstStep from '#lib/components/FirstStep.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import LiveDot from '#lib/components/LiveDot.svelte';
@@ -410,6 +411,15 @@
 {/if}
 {/if}
 
+{#if !view.isCompleted && exercises.length === 0}
+  <FirstStep
+    icon="dumbbell"
+    title={t('workout.freeEmptyTitle')}
+    text={t('workout.freeEmptyHint')}
+    action={t('workout.addExercise')}
+    onclick={() => (picker = {})}
+  />
+{:else}
 <SectionHeader title={view.isCompleted || !listed.length ? t('workout.exercises') : t('workout.pending', { n: listed.length })}>
   {#snippet action()}
     {#if !view.isCompleted}
@@ -449,6 +459,7 @@
     <span class="finish-label">{view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}</span>
     <span class="chev" aria-hidden="true"><Icon name="right" size={18} /></span>
   </button>
+{/if}
 {/if}
 
 {#if picker}

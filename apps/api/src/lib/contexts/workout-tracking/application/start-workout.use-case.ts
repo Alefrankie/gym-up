@@ -14,6 +14,7 @@
 // a second insert. The race condition (two concurrent inserts) is handled
 // by catching the SQLite UNIQUE constraint error and re-querying.
 
+import { FREE_SESSION_DAY_ID } from '@gym-up/contracts';
 import { isForeignKeyError, isUniqueError } from '@/lib/shared/sqlite-errors';
 import type { Workout } from '@db/schema';
 import {
@@ -105,8 +106,9 @@ export class StartWorkoutUseCase {
     // Start path with idempotency (AC-2.2-04).
     const now = input.now ?? new Date();
     // One workout per routine per day: starting another routine the same day is a new workout.
+    // Free sessions resume only while still in progress so a second ad-hoc session the same day is allowed.
     const sameRoutineToday = (await this.workoutRepository.findAllByUserAndDate(input.userId, now, input.timeZone)).find(
-      (w) => w.routineDayId === input.routineDayId,
+      (w) => w.routineDayId === input.routineDayId && (input.routineDayId !== FREE_SESSION_DAY_ID || w.status === 'in_progress'),
     );
     const existingToday = sameRoutineToday;
     if (existingToday) {

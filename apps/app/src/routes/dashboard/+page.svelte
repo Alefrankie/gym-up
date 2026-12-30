@@ -33,7 +33,8 @@
   import type { ZodType } from 'zod';
   import { cachedGet } from '#lib/offline/cache';
   import { getActiveWorkoutId, loadSnapshot } from '#lib/offline/workout-session';
-  import { beginWorkout, isDiscarded } from '#lib/offline/start-workout';
+  import { beginWorkout, isDiscarded, startFreeSession } from '#lib/offline/start-workout';
+  import { askReplace } from '#lib/replace-workout';
   import { session } from '#lib/session';
   import { sessionSummary } from '#lib/workout-math';
   import ActiveWorkoutCard from '#lib/components/ActiveWorkoutCard.svelte';
@@ -233,6 +234,24 @@
       const id = await beginWorkout(w);
       const first = exerciseId ?? w.exercises[0]?.exerciseId;
       await goto(first ? `/workout/${id}/${first}` : `/workout/${id}`);
+    } catch {
+      error = t('home.startError');
+      busy = false;
+    }
+  }
+
+  /** Starts an ad-hoc free workout with no routine (works offline from the first tap). */
+  async function startFree() {
+    if (busy) return;
+    busy = true;
+    error = null;
+    try {
+      const out = await startFreeSession(askReplace(t('workout.freeSessionName')), session.user?.weightUnit ?? 'kg');
+      if (out.kind === 'started') {
+        await goto(`/workout/${out.workoutId}`);
+        return;
+      }
+      busy = false;
     } catch {
       error = t('home.startError');
       busy = false;
@@ -559,6 +578,18 @@
   {/if}
 
   </section>
+
+  {#if !live && !serverLive}
+    <section class="free-strip" aria-label={t('home.freeSession')}>
+      <div class="free-copy">
+        <strong>{t('home.freeSession')}</strong>
+        <span class="muted">{t('home.freeSessionHint')}</span>
+      </div>
+      <button type="button" class="free-go" disabled={busy} onclick={startFree}>
+        <Icon name="plus" size={16} /> {t('home.freeSessionAction')}
+      </button>
+    </section>
+  {/if}
 
   <div class="bento">
     <StatTile
@@ -943,6 +974,49 @@
     padding: 0.5rem 1rem;
     text-align: center;
     line-height: 1.2;
+  }
+  .free-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0 0 0.75rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .free-copy {
+    display: grid;
+    gap: 0.15rem;
+    flex: 1 1 11rem;
+    min-width: 0;
+  }
+  .free-copy strong {
+    font-size: var(--t-base);
+    font-weight: 600;
+  }
+  .free-copy .muted {
+    font-size: var(--t-xs);
+  }
+  .free-go {
+    width: auto;
+    margin: 0;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-hi);
+    color: var(--text);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .free-go:active:not(:disabled) {
+    background: var(--raised);
   }
   .bento {
     display: grid;

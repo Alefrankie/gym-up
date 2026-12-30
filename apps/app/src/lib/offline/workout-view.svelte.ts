@@ -417,7 +417,7 @@ export class WorkoutView {
 
   /** A copy built without its routine (older versions did it with a workout of another day): only what was done is in it. */
   async #lostPlan(s: WorkoutSnapshot): Promise<boolean> {
-    if (s.status !== 'in_progress' || !s.exercises.every((e) => e.targetSets === 0)) return false;
+    if (s.status !== 'in_progress' || s.exercises.length === 0 || !s.exercises.every((e) => e.targetSets === 0)) return false;
     return (await sync.outbox.pendingSetIds(this.#id)).size === 0 && !(await sync.outbox.hasPendingRemoval(this.#id));
   }
 

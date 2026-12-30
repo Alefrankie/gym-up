@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { FREE_SESSION_DAY_ID } from '@gym-up/contracts';
 import { NetworkError } from '../api/errors';
 import { clearCache } from './cache';
 import { kv } from './idb';
-import { beginWorkout, cancelWorkoutById, startRoutine } from './start-workout';
+import { beginWorkout, cancelWorkoutById, startFreeSession, startRoutine } from './start-workout';
 import { sync } from './sync.svelte';
 import { getActiveWorkoutId, loadSnapshot, rowKey, saveSnapshot, setActiveWorkoutId } from './workout-session';
 
@@ -110,4 +111,20 @@ it('cancelling a workout clears its routine cache and never reopens the discarde
   const freshId = await beginWorkout(staleRoutine);
   expect(freshId).not.toBe('old');
   expect(sent.map((c) => c.type)).toEqual(['cancel', 'start-workout']);
+});
+
+it('starts a free session offline without calling the server and resumes it the same day', async () => {
+  api.mockRejectedValue(new NetworkError());
+  const ask = vi.fn(async () => true);
+  const first = await startFreeSession(ask, 'lbs');
+  expect(first.kind).toBe('started');
+  if (first.kind !== 'started') throw new Error('expected started');
+  const snap = await loadSnapshot(first.workoutId);
+  expect(snap).toMatchObject({ routineDayId: FREE_SESSION_DAY_ID, dayName: 'Sesión libre', exercises: [], unit: 'lbs', status: 'in_progress' });
+  expect(sent.map((c) => c.type)).toEqual(['start-workout']);
+  expect(api).not.toHaveBeenCalled();
+
+  const again = await startFreeSession(ask, 'lbs');
+  expect(again).toEqual({ kind: 'started', workoutId: first.workoutId });
+  expect(ask).not.toHaveBeenCalled();
 });

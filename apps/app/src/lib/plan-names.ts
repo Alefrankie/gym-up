@@ -38,6 +38,7 @@ const SPLITS: Record<string, MessageKey> = {
   Push: 'programs.split.push',
   Pull: 'programs.split.pull',
   Legs: 'labels.group.legs',
+  'Sesión libre': 'workout.freeSessionName',
 };
 
 /** A routine's name; a weekday, or a day of a template, reads in the current language. */

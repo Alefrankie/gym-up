@@ -23,6 +23,10 @@ export const workoutSchema = z.object({
 });
 export type WorkoutDto = z.infer<typeof workoutSchema>;
 
+/** System routine & day backing a quick free-form workout with no predefined plan (offline-first, no schema migration). */
+export const FREE_SESSION_ROUTINE_ID = 'free-session';
+export const FREE_SESSION_DAY_ID = 'free-session-day';
+
 /** Start (or continue) a workout. Idempotent by `id` (ADR-025). */
 export const startWorkoutRequestSchema = z.object({
   /** Client-generated id; replaying the same command never creates a second workout. */

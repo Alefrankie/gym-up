@@ -1,6 +1,6 @@
 import { localDay } from '#lib/dates';
 import { dayLabel } from '#lib/plan-names';
-import { todayWorkoutResponseSchema, type TodayWorkoutResponse, type WorkoutHistoryResponse } from '@gym-up/contracts';
+import { FREE_SESSION_DAY_ID, todayWorkoutResponseSchema, type TodayWorkoutResponse, type WeightUnit } from '@gym-up/contracts';
 import { cachedGet, invalidateCache, updateCached } from './cache';
 import { closeWorkout, leftOn, sessionDuration, setsDone } from './close-workout';
 import { restTimer } from './rest.svelte';
@@ -111,4 +111,44 @@ export async function startRoutine(
   const workoutId = await beginWorkout(routine, day);
   await invalidateCache(['/workouts/today']);
   return { kind: 'started', workoutId };
+}
+
+/**
+ * Starts an ad-hoc free workout with no predefined routine. Works completely offline from the first tap:
+ * the local snapshot starts with no exercises and syncs against the hidden system free-session day.
+ */
+export async function startFreeSession(
+  confirmReplace: (inProgressName: string, setsDone: number) => boolean | Promise<boolean>,
+  unit: WeightUnit = 'kg',
+): Promise<StartOutcome> {
+  const active = await getActiveWorkoutId();
+  let leaving: WorkoutSnapshot | null = null;
+  if (active) {
+    const snap = await loadSnapshot(active);
+    if (snap && snap.status === 'in_progress') {
+      const same = snap.routineDayId === FREE_SESSION_DAY_ID && !snap.day && (leftOn(snap) ?? localDay()) === localDay();
+      if (same) return { kind: 'started', workoutId: active };
+      if (!(await confirmReplace(dayLabel(snap.dayName), setsDone(snap)))) return { kind: 'declined' };
+      leaving = snap;
+    }
+  }
+  if (leaving && setsDone(leaving)) {
+    const d = sessionDuration(leaving);
+    await closeWorkout(leaving, d.doubtful ? d.suggestedSeconds : undefined);
+  } else if (leaving) await cancelWorkoutById(leaving.workoutId);
+  const id = crypto.randomUUID();
+  await saveSnapshot({
+    workoutId: id,
+    routineDayId: FREE_SESSION_DAY_ID,
+    dayName: 'Sesión libre',
+    exercises: [],
+    rows: {},
+    status: 'in_progress',
+    unit,
+    startedAt: Date.now(),
+  });
+  await sync.enqueue({ type: 'start-workout', id, routineDayId: FREE_SESSION_DAY_ID, startedOn: localDay() });
+  await setActiveWorkoutId(id);
+  await invalidateCache(['/workouts/today']);
+  return { kind: 'started', workoutId: id };
 }

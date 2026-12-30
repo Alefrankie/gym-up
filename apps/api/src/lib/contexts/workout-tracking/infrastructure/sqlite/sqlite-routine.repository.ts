@@ -6,6 +6,7 @@
 // Per ADR-011: `implements`, not `extends`.
 // Routines are seed data (ADR-003) — read-only at runtime in Round 1.
 
+import { FREE_SESSION_DAY_ID, FREE_SESSION_ROUTINE_ID } from '@gym-up/contracts';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '@/lib/db/client';
 import {
@@ -47,6 +48,10 @@ export class SqliteRoutineRepository implements RoutineRepository {
   }
 
   async canUseDay(dayId: string, userId: string): Promise<boolean> {
+    if (dayId === FREE_SESSION_DAY_ID) {
+      await this.#ensureFreeSessionDay();
+      return true;
+    }
     const rows = await this.db
       .select({ id: routineDays.id })
       .from(routineDays)
@@ -59,6 +64,31 @@ export class SqliteRoutineRepository implements RoutineRepository {
       )
       .limit(1);
     return rows.length > 0;
+  }
+
+  /** Creates the hidden system routine & day backing ad-hoc free sessions once, idempotently. */
+  async #ensureFreeSessionDay(): Promise<void> {
+    await this.db
+      .insert(routines)
+      .values({
+        id: FREE_SESSION_ROUTINE_ID,
+        name: 'Sesión libre',
+        type: 'neutral',
+        ownerId: null,
+        isTemplate: false,
+        isArchived: true,
+      })
+      .onConflictDoNothing();
+    await this.db
+      .insert(routineDays)
+      .values({
+        id: FREE_SESSION_DAY_ID,
+        routineId: FREE_SESSION_ROUTINE_ID,
+        dayNumber: 0,
+        dayName: 'Sesión libre',
+        focus: '',
+      })
+      .onConflictDoNothing();
   }
 
   async findDayWithExercises(
