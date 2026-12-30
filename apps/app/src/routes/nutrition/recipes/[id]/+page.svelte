@@ -36,6 +36,7 @@
 
   /** Ingredient amounts follow the servings the cook picks; macros stay per serving. */
   let servings = $state(1);
+  let servingsPicked = false;
   let sheet = $state(false);
   /** The attempt in the sheet: one id per opening, reused on every retry (see `recipeMeal`). */
   let attempt = $state<RecipeLogAttempt>(newLogAttempt());
@@ -53,9 +54,14 @@
     if (!(await session.require())) return;
     try {
       // Cached, so a recipe opened once still reads in a kitchen with no signal.
-      const res = await cachedGet(`/recipes/${id}`, recipeDetailSchema, { onCached: (c) => (recipe = c.data) });
+      const res = await cachedGet(`/recipes/${id}`, recipeDetailSchema, {
+        onCached: (c) => {
+          recipe = c.data;
+          if (!servingsPicked) servings = c.data.servings;
+        },
+      });
       recipe = res.data;
-      servings = res.data.servings;
+      if (!servingsPicked) servings = res.data.servings;
     } catch (e) {
       error =
         e instanceof NetworkError
@@ -283,7 +289,7 @@
           class="icon ghost"
           aria-label={t('recipes.decrease')}
           disabled={servings <= 1}
-          onclick={() => (servings = Math.max(1, servings - 1))}><Icon name="down" size={16} /></button
+          onclick={() => { servingsPicked = true; servings = Math.max(1, servings - 1); }}><Icon name="down" size={16} /></button
         >
         <span>{t('recipes.servingsShort', { n: servings })}</span>
         <button
@@ -291,7 +297,7 @@
           class="icon ghost"
           aria-label={t('recipes.increase')}
           disabled={servings >= 20}
-          onclick={() => (servings = Math.min(20, servings + 1))}><Icon name="up" size={16} /></button
+          onclick={() => { servingsPicked = true; servings = Math.min(20, servings + 1); }}><Icon name="up" size={16} /></button
         >
       </div>
       {/snippet}
