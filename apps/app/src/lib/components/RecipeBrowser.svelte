@@ -89,14 +89,17 @@
 
   async function more() {
     if (!next || loadingMore) return;
+    const mine = seq;
     loadingMore = true;
     error = null;
     try {
       const res = await api(path(next), { schema: recipePageSchema });
+      if (mine !== seq) return;
       const seen = new Set(items?.map((r) => r.id));
       items = [...(items ?? []), ...res.items.filter((r) => !seen.has(r.id))];
       next = res.nextCursor;
     } catch (e) {
+      if (mine !== seq) return;
       error = e instanceof NetworkError ? t('common.needsConnection') : t('recipes.loadError');
     } finally {
       loadingMore = false;
@@ -115,7 +118,7 @@
   <input type="search" maxlength="80" bind:value={q} placeholder={t('recipes.searchPlaceholder')} aria-label={t('recipes.searchPlaceholder')} />
 </form>
 
-<div class="chips">
+<div class="chips" role="group" aria-label={t('programs.filter')}>
   <button type="button" class="chip" class:on={!filtered} aria-pressed={!filtered} onclick={reset}>
     {t('recipes.filterAll')}
   </button>
