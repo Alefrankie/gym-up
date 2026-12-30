@@ -34,7 +34,7 @@
     type StreakDto,
   } from '@gym-up/contracts';
   import { api, ApiRequestError, NetworkError } from '#lib/api/client';
-  import { cachedGet } from '#lib/offline/cache';
+  import { cachedGet, invalidateCache } from '#lib/offline/cache';
   import { inSteps } from '#lib/in-steps.svelte';
   import { localDay } from '#lib/dates';
   import { sharePicture } from '#lib/share';
@@ -61,9 +61,11 @@
   // DR-0032: yesterday's missed training day can be frozen once per week.
   let freezing = $state(false);
   async function freezeStreak() {
+    if (freezing) return;
     freezing = true;
     try {
       streak = await api('/progress/streak/freeze', { method: 'POST', schema: streakSchema });
+      await invalidateCache(['/progress/streak']);
     } catch (e) {
       fail(e, t('progress.freezeError'));
     } finally {
@@ -97,27 +99,34 @@
   const thisMonth = $derived(workoutsIn(monthKey));
   const thisYear = $derived(workoutsIn(yearKey));
 
+  let sharing = $state(false);
   /** The year as a picture to share; its text says the same for a phone that cannot send one. */
   async function shareYear() {
+    if (sharing) return;
     const recap = yearRecap(calendar, yearKey);
     if (!recap.best) return;
-    const best = `${monthName(recap.best.month, 'long')} · ${recap.best.workouts}`;
-    const workouts = recap.workouts.toLocaleString(dateLocale());
-    await sharePicture(t('progress.shareYearText', { year: yearKey, n: workouts, unit: tn('progress.unitWorkouts', recap.workouts), days: recap.days.length, month: monthName(recap.best.month, 'long') }), async () => {
-      const { drawYearCard } = await import('#lib/share-card');
-      return drawYearCard({
-        label: t('progress.yearRecap'),
-        year: yearKey,
-        total: { value: workouts, unit: tn('progress.unitWorkouts', recap.workouts) },
-        stats: [
-          { label: t('progress.daysTrained'), value: String(recap.days.length) },
-          { label: t('progress.activeWeeks'), value: String(recap.weeks) },
-          { label: t('progress.bestMonth'), value: best },
-        ],
-        days: recap.days,
-        months: Array.from({ length: 12 }, (_, m) => monthName(m, 'short').replace('.', '')),
+    sharing = true;
+    try {
+      const best = `${monthName(recap.best.month, 'long')} · ${recap.best.workouts}`;
+      const workouts = recap.workouts.toLocaleString(dateLocale());
+      await sharePicture(t('progress.shareYearText', { year: yearKey, n: workouts, unit: tn('progress.unitWorkouts', recap.workouts), days: recap.days.length, month: monthName(recap.best.month, 'long') }), async () => {
+        const { drawYearCard } = await import('#lib/share-card');
+        return drawYearCard({
+          label: t('progress.yearRecap'),
+          year: yearKey,
+          total: { value: workouts, unit: tn('progress.unitWorkouts', recap.workouts) },
+          stats: [
+            { label: t('progress.daysTrained'), value: String(recap.days.length) },
+            { label: t('progress.activeWeeks'), value: String(recap.weeks) },
+            { label: t('progress.bestMonth'), value: best },
+          ],
+          days: recap.days,
+          months: Array.from({ length: 12 }, (_, m) => monthName(m, 'short').replace('.', '')),
+        });
       });
-    });
+    } finally {
+      sharing = false;
+    }
   }
 
   const weeks = yearGrid(today);
@@ -325,7 +334,7 @@
         <SectionHeader title={calendarReady ? tn('progress.workouts', thisYear) : `– ${tn('progress.unitWorkouts', 0)}`} />
         <span class="muted">{yearKey}</span>
         {#if calendarReady && thisYear}
-          <button type="button" class="share-year" aria-label={t('progress.shareYear', { year: yearKey })} onclick={shareYear}><Icon name="share" size={20} /></button>
+          <button type="button" class="share-year" disabled={sharing} aria-label={t('progress.shareYear', { year: yearKey })} onclick={shareYear}><Icon name="share" size={20} /></button>
         {/if}
       </div>
       <div class="heat-wrap">

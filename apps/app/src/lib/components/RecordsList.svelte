@@ -26,7 +26,7 @@
 
 <section aria-labelledby="records-title">
   <SectionHeader id="records-title" title={t('progress.records')} subtitle={t('progress.recordsHint')} />
-  <ul class="list">
+  <ul id="records-list" class="list">
     {#each shown as r (r.exerciseId)}
       <li>
         <a href={`/progress/${encodeURIComponent(r.exerciseId)}`}>
@@ -47,7 +47,7 @@
     {/each}
   </ul>
   {#if records.length > FEW}
-    <button type="button" class="more" aria-expanded={all} onclick={() => (all = !all)}>{all ? t('progress.recordsFewer') : t('progress.recordsAll', { n: records.length })}</button>
+    <button type="button" class="more" aria-expanded={all} aria-controls="records-list" onclick={() => (all = !all)}>{all ? t('progress.recordsFewer') : t('progress.recordsAll', { n: records.length })}</button>
   {/if}
 </section>
 
