@@ -1,7 +1,7 @@
 ---
 id: DR-0048
 title: "Voice commands are recognised on the device with TinyASR"
-status: proposed
+status: accepted
 tier: 2
 date: 2026-12-30
 owner: "@alefrank"
@@ -16,6 +16,7 @@ links:
     - "apps/app/src/lib/tinyasr/recognizer.ts"
     - "apps/app/src/lib/tinyasr/README.md"
     - "apps/app/src/lib/voice-assistant.ts"
+    - "apps/app/src/lib/components/WorkoutVoiceAssistant.svelte"
     - "apps/app/src/routes/voice-benchmark/+page.svelte"
 validation:
   criteria:
@@ -99,3 +100,8 @@ Recognise voice commands with TinyASR in place of Whisper base. RunOnWeb stays f
 - 2026-12-30: Proposed. Built so far, to measure it on a phone: the engine (`lib/tinyasr`), the parser reading
   what it writes, and TinyASR as a fourth engine on the comparison screen. Not built: voice commands on the
   workout screen. Not accepted.
+- 2026-12-30: Accepted by @alefrank ("Sí, acepto el DR entonces para que utilice Tiny ASR"). Built the same day: a
+  microphone beside the fixed action of the exercise screen and in the header of the workout opens a sheet that
+  listens at once, shows what it understood and does it only on "Aplicar". It asks before the 34 MB download. Not
+  hands-free. Hidden in English. Tried in a desktop browser with synthetic voices; nothing of the validation list
+  has been checked on a phone yet.

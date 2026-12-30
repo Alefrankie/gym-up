@@ -72,5 +72,6 @@ Fuente única de cada patrón de interfaz ([DR-0037](../../../decisions/DR-0037-
 | Tipos de serie contados | `SetKinds` | Insignia y número de calentamientos, dropsets y series al fallo; historial y filas de la rutina. |
 | Músculos objetivo | `MuscleCoverage` | |
 | Lista ordenable | `SortableRows` | `grouped` para el aspecto `.list`. |
+| Comando de voz | `WorkoutVoiceAssistant` | Hoja del entreno ([DR-0048](../../../decisions/DR-0048-voice-commands-with-tinyasr.md)): escucha al abrirse, muestra lo que hará y solo lo hace al tocar «Aplicar». El micrófono está junto a la acción fija del ejercicio y en la cabecera del entreno; en inglés no sale (`understandsVoice`). |
 | Descanso | `RestCountdown` | Inline o tarjeta, mismo aspecto. |
 | Semana | `WeekSheet` | |

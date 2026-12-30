@@ -1,10 +1,14 @@
 import { spokenNameScore } from './exercise-filter';
+import { i18n } from '#lib/i18n';
 
 export type WorkoutVoiceCommand =
   | { type: 'log-set'; setNumber?: number; reps: number; weight?: number; weightUnit?: 'kg' | 'lbs'; exercise?: string }
   | { type: 'next-exercise' }
   | { type: 'go-to-exercise'; query: string }
   | { type: 'mark-supplement'; query: string };
+
+/** The parser reads Spanish and Portuguese: in English there is no command to offer. */
+export const understandsVoice = (): boolean => i18n.locale !== 'en';
 
 function normalize(text: string): string {
   return text

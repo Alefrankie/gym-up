@@ -10,6 +10,7 @@
   import { setText } from '#lib/set-text';
   import { parseWeight, toDisplay, weightText } from '#lib/weight';
   import FinishSheet from '#lib/components/FinishSheet.svelte';
+  import WorkoutVoiceAssistant from '#lib/components/WorkoutVoiceAssistant.svelte';
   import WorkoutExercisePicker from '#lib/components/WorkoutExercisePicker.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -21,6 +22,7 @@
   import { MAX_DROPS } from '#lib/offline/workout-view.svelte';
   import { PROGRAM_LIMITS, type SetType } from '@gym-up/contracts';
   import { t, tn } from '#lib/i18n';
+  import { understandsVoice } from '#lib/voice-assistant';
   import Icon from '#lib/components/Icon.svelte';
   import SetTypeBadge from '#lib/components/SetTypeBadge.svelte';
   import Dropdown from '#lib/components/Dropdown.svelte';
@@ -43,6 +45,7 @@
   }
   let finishing = $state(false);
   let replacing = $state(false);
+  let speaking = $state(false);
   const id = $derived(page.params.id ?? '');
   const exercises = $derived(view.snap?.exercises ?? []);
   const index = $derived(exercises.findIndex((e) => e.exerciseId === page.params.exercise));
@@ -395,8 +398,14 @@
 
   <RecentSessions exerciseId={ex.exerciseId} unit={view.unit} last={ex.last ?? null} />
 
+  {#snippet mic()}
+    {#if !view.isCompleted && understandsVoice()}
+      <button type="button" class="round back" onclick={() => (speaking = true)} aria-label={t('voice.open')} title={t('voice.open')}><Icon name="mic" size={20} /></button>
+    {/if}
+  {/snippet}
   {#if isLast}
     <ActionBar
+      after={mic}
       layer={6}
       label={view.finishing ? t('workout.finishing') : view.snap?.editing ? t('finish.save') : t('workout.finish')}
       disabled={view.finishing || !view.anyCompleted || view.isCompleted}
@@ -407,13 +416,14 @@
       {/snippet}
     </ActionBar>
   {:else}
-    <ActionBar layer={6} variant="neutral" label={t('workout.nextExercise')} trailingIcon="right" onclick={() => go(1)} />
+    <ActionBar after={mic} layer={6} variant="neutral" label={t('workout.nextExercise')} trailingIcon="right" onclick={() => go(1)} />
   {/if}
 {/if}
 
 {#if replacing && ex}
   <WorkoutExercisePicker {view} target={ex} onclose={() => (replacing = false)} onreplaced={(next) => void goto(`/workout/${id}/${next}`, { replaceState: true })} />
 {/if}
+{#if speaking}<WorkoutVoiceAssistant onclose={() => (speaking = false)} />{/if}
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
 
 {#if noteOpen && ex}

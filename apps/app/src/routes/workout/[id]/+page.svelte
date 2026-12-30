@@ -17,6 +17,7 @@
   import { estimateKcal, formatDuration, restStats, sessionSummary } from '#lib/workout-math';
   import SessionStats from '#lib/components/SessionStats.svelte';
   import type { RoutineExerciseDto } from '@gym-up/contracts';
+  import WorkoutVoiceAssistant from '#lib/components/WorkoutVoiceAssistant.svelte';
   import WorkoutExercisePicker from '#lib/components/WorkoutExercisePicker.svelte';
   import SortableRows from '#lib/components/SortableRows.svelte';
   import SwipeActions, { revealWidth } from '#lib/components/SwipeActions.svelte';
@@ -38,9 +39,11 @@
   import { equipment } from '#lib/labels';
   import { takeJustFinished } from '#lib/offline/workout-view.svelte';
   import { tn } from '#lib/i18n';
+  import { understandsVoice } from '#lib/voice-assistant';
 
   const view = useWorkoutView();
   let finishing = $state(false);
+  let speaking = $state(false);
   const completedRows = $derived(Object.values(view.snap?.rows ?? {}).filter((r) => r.completed));
   const id = $derived(page.params.id ?? '');
   const exercises = $derived(view.snap?.exercises ?? []);
@@ -304,6 +307,9 @@
 
 <header class="bar">
   <a class="round" href="/dashboard" aria-label={t('workout.backHome')}><Icon name="left" size={20} /></a>
+  {#if !view.isCompleted && exercises.length && understandsVoice()}
+    <button type="button" class="round mic" onclick={() => (speaking = true)} aria-label={t('voice.open')} title={t('voice.open')}><Icon name="mic" size={20} /></button>
+  {/if}
   {#if view.isCompleted}
     <OverflowMenu items={[{ label: t('workout.edit'), icon: 'edit', onselect: () => view.reopen() }, { label: t('summary.share'), icon: 'share', onselect: share }]} />
   {:else if !view.snap?.editing}
@@ -470,6 +476,7 @@
   <ActionBar label={t('summary.share')} icon="share" onclick={share} />
 {/if}
 
+{#if speaking}<WorkoutVoiceAssistant onclose={() => (speaking = false)} />{/if}
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
 
 {#if removed}
@@ -530,6 +537,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
     margin: 0.25rem 0 0.5rem;
   }
   .round {
@@ -541,6 +549,11 @@
     background: var(--surface);
     box-shadow: var(--shadow-card);
     color: var(--text);
+  }
+  .round.mic {
+    min-height: 40px;
+    margin-inline-start: auto;
+    padding: 0;
   }
   .head {
     display: grid;
@@ -646,11 +659,14 @@
   }
   .rest-ctl {
     flex: 1 0 100%;
+    min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
   }
   .rest-ctl button {
-    flex: 1;
+    /* Three in a row; with very large text they go on to the next line. */
+    flex: 1 1 5rem;
     min-height: 40px;
     border-radius: 999px;
     background: rgb(255 255 255 / 0.07);

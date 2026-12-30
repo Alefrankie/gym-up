@@ -24,9 +24,6 @@
     "select": [
       "lib/components/Select.svelte"
     ],
-    "unused": [
-      "lib/components/WorkoutVoiceAssistant.svelte"
-    ],
     "menu": [
       "lib/components/ActionSheet.svelte",
       "lib/components/Dropdown.svelte"

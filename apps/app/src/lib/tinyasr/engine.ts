@@ -101,9 +101,17 @@ async function download(file: ModelFile, onBytes: (received: number) => void): P
   return blob;
 }
 
+const cacheKey = (file: ModelFile) => `tinyasr-${REVISION.slice(0, 12)}-${file.name}`;
+
+/** Whether the model is already here: if not, the first use downloads `TINYASR_DOWNLOAD_BYTES`. */
+export async function tinyAsrOnDevice(): Promise<boolean> {
+  const saved = await Promise.all([MODEL, VAD].map((file) => readModelCache(cacheKey(file)).then((r) => r?.blob.size === file.bytes, () => false)));
+  return saved.every(Boolean);
+}
+
 /** A model file from the device, or from the network the first time. */
 async function modelFile(file: ModelFile, onBytes: (received: number) => void): Promise<{ blob: Blob; downloaded: number }> {
-  const key = `tinyasr-${REVISION.slice(0, 12)}-${file.name}`;
+  const key = cacheKey(file);
   const saved = await readModelCache(key).catch(() => undefined);
   if (saved?.blob.size === file.bytes) return { blob: saved.blob, downloaded: 0 };
   const blob = await download(file, onBytes);
@@ -135,20 +143,22 @@ type Pending = { resolve: (text: string) => void; reject: (error: Error) => void
 type Engine = { worker: Worker; pending: Map<number, Pending>; languages: string[]; downloadedBytes: number };
 
 let engine: Promise<Engine> | undefined;
+/** Whoever asked last hears how the start goes: a screen closed and opened again picks the download up where it is. */
+let listener: ((progress: TinyAsrProgress) => void) | undefined;
 let nextId = 1;
 
-async function start(onProgress?: (progress: TinyAsrProgress) => void): Promise<Engine> {
+async function start(): Promise<Engine> {
   if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined' || typeof DecompressionStream === 'undefined') {
     throw new TinyAsrError('unsupported');
   }
   const received = { model: 0, vad: 0 };
-  const report = () => onProgress?.({ status: 'downloading', progress: (received.model + received.vad) / TINYASR_DOWNLOAD_BYTES });
+  const report = () => listener?.({ status: 'downloading', progress: (received.model + received.vad) / TINYASR_DOWNLOAD_BYTES });
   const [wasm, model, vad] = await Promise.all([
     wasmModule(),
     modelFile(MODEL, (bytes) => { received.model = bytes; report(); }),
     modelFile(VAD, (bytes) => { received.vad = bytes; report(); }),
   ]);
-  onProgress?.({ status: 'loading' });
+  listener?.({ status: 'loading' });
   const [modelBytes, vadBytes] = await Promise.all([model.blob.arrayBuffer(), vad.blob.arrayBuffer()]);
 
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -213,6 +223,22 @@ function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> 
   });
 }
 
+function started(onProgress?: (progress: TinyAsrProgress) => void): Promise<Engine> {
+  if (onProgress) listener = onProgress;
+  if (!engine) {
+    const starting = start();
+    engine = starting;
+    // A failed start must not be remembered: the next call tries again.
+    starting.catch(() => { if (engine === starting) engine = undefined; });
+  }
+  return engine;
+}
+
+/** Downloads (the first time) and loads the engine ahead of a recording. Throws like `transcribeWithTinyAsr`. */
+export async function prepareTinyAsr(onProgress?: (progress: TinyAsrProgress) => void): Promise<void> {
+  await started(onProgress);
+}
+
 /**
  * Transcribes a recording spoken in `language`. The first call downloads about 33 MB and loads the model; later
  * ones reuse the loaded engine. Throws `TinyAsrError`, or an `AbortError` when `signal` aborts.
@@ -224,13 +250,7 @@ export async function transcribeWithTinyAsr(
   const { language, onProgress, signal } = options;
   const startedAt = performance.now();
   const fresh = !engine;
-  if (!engine) {
-    const starting = start(onProgress);
-    engine = starting;
-    // A failed start must not be remembered: the next call tries again.
-    starting.catch(() => { if (engine === starting) engine = undefined; });
-  }
-  const [loaded, pcm] = await untilAborted(Promise.all([engine, toPcm(audio)]), signal);
+  const [loaded, pcm] = await untilAborted(Promise.all([started(onProgress), toPcm(audio)]), signal);
   const modelLoadMs = performance.now() - startedAt;
   if (!loaded.languages.includes(language)) throw new TinyAsrError('engine', `no ${language} in ${loaded.languages.join(', ')}`);
 

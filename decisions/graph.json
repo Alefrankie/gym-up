@@ -380,7 +380,7 @@
     {
       "id": "DR-0048",
       "title": "Voice commands are recognised on the device with TinyASR",
-      "status": "proposed",
+      "status": "accepted",
       "tier": 2,
       "scope": "local",
       "owner": "@alefrank"

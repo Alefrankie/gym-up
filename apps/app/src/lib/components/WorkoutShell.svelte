@@ -15,6 +15,7 @@
   import { provideWorkoutView } from '#lib/offline/workout-context';
   import { t } from '#lib/i18n';
   import { coachLine } from '#lib/coach/coach.svelte';
+  import { releaseTinyAsr } from '#lib/tinyasr/engine';
   import { coachVoice } from '#lib/coach/voice.svelte';
   import { startWorkoutNotification, cancelWorkoutNotification } from '#lib/notify';
 
@@ -92,6 +93,8 @@
   }
   onDestroy(() => {
     view.destroy();
+    // The voice recogniser holds about 115 MB: it stays loaded during the workout only.
+    releaseTinyAsr();
     if (view.snap) void cancelWorkoutNotification(view.snap.startedAt);
   });
 </script>
