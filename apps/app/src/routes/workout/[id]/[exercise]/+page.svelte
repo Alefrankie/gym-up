@@ -27,8 +27,10 @@
   import { SET_TYPES, setTypeOf } from '#lib/set-types';
   import PlateLine from '#lib/components/PlateLine.svelte';
   import SetRows, { type SetRowItem } from '#lib/components/SetRows.svelte';
+  import Sheet from '#lib/components/Sheet.svelte';
   import ActionBar from '#lib/components/ActionBar.svelte';
   import SectionHeader from '#lib/components/SectionHeader.svelte';
+  import { loadExerciseNote, saveExerciseNote } from '#lib/exercise-notes';
 
   const view = useWorkoutView();
 
@@ -51,6 +53,42 @@
     const exerciseId = ex?.exerciseId;
     if (exerciseId) untrack(() => void view.loadExerciseHistory(exerciseId));
   });
+
+  // Private per-user pinned note for this exercise (seat height, grip, pulley); cached & synced offline.
+  let pinnedNote = $state<string | null>(null);
+  let noteOpen = $state(false);
+  let noteDraft = $state('');
+  let noteSaving = $state(false);
+  $effect(() => {
+    const exerciseId = ex?.exerciseId;
+    pinnedNote = null;
+    if (!exerciseId) return;
+    let alive = true;
+    void loadExerciseNote(exerciseId, (cached) => {
+      if (alive) pinnedNote = cached;
+    })
+      .then((fresh) => {
+        if (alive) pinnedNote = fresh;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  });
+  function openNoteSheet() {
+    noteDraft = pinnedNote ?? '';
+    noteOpen = true;
+  }
+  async function commitNote(raw: string) {
+    if (!ex || noteSaving) return;
+    noteSaving = true;
+    try {
+      pinnedNote = await saveExerciseNote(ex.exerciseId, raw);
+      noteOpen = false;
+    } finally {
+      noteSaving = false;
+    }
+  }
   const isLast = $derived(index === exercises.length - 1);
   const exerciseDone = $derived(!!ex && view.setNumbers(ex).every((n) => view.row(ex.exerciseId, n)?.completed));
   /** Last exercise with every set done: nothing follows, so there is no rest to count. */
@@ -193,6 +231,20 @@
     {#snippet bottom()}{ex!.restSeconds === 0 ? t('workout.noRest') : t('workout.restFor', { time: mmss(ex!.restSeconds ?? REST_SECONDS) })}{#if ex!.last?.record}{' · '}{t('workout.record')} <b>{setText(toDisplay(ex!.last.record.weight, view.unit), view.unit, ex!.last.record.reps, ex!.last.record.seconds, ex!.last.record.distanceM)}</b>{:else if !ex!.last && !view.isCompleted}{' · '}{t('workout.firstTime')}{/if}{/snippet}
     {#if bodyweight && !bodyWeight}<a class="hlink" href="/settings">{t('workout.bodyWeightUnset')}</a>{/if}
   </ExerciseHero>
+
+  {#if pinnedNote}
+    <button type="button" class="note-pill" onclick={openNoteSheet}>
+      <span class="note-copy">
+        <span class="note-k">{t('workout.noteTitle')}</span>
+        <span class="note-v">{pinnedNote}</span>
+      </span>
+      <span class="note-edit">{t('workout.noteEdit')}</span>
+    </button>
+  {:else if !view.isCompleted}
+    <button type="button" class="note-add" onclick={openNoteSheet}>
+      <Icon name="edit" size={16} /> {t('workout.noteAdd')}
+    </button>
+  {/if}
 
 
   <SectionHeader title={t('workout.sets')}>
@@ -364,7 +416,96 @@
 {/if}
 {#if finishing}<FinishSheet {view} onclose={() => (finishing = false)} />{/if}
 
+{#if noteOpen && ex}
+  <Sheet title={t('workout.noteSheetTitle', { name: exerciseName(ex.exerciseName) })} onclose={() => !noteSaving && (noteOpen = false)}>
+    <form class="note-form" onsubmit={(e) => { e.preventDefault(); void commitNote(noteDraft); }}>
+      <textarea
+        rows="3"
+        maxlength="300"
+        placeholder={t('workout.notePlaceholder')}
+        aria-label={t('workout.noteTitle')}
+        bind:value={noteDraft}
+      ></textarea>
+      <div class="note-actions">
+        {#if pinnedNote}
+          <button type="button" class="ghost" disabled={noteSaving} onclick={() => void commitNote('')}>{t('workout.noteClear')}</button>
+        {/if}
+        <button type="submit" class="primary" disabled={noteSaving} aria-busy={noteSaving}>{t('workout.noteSave')}</button>
+      </div>
+    </form>
+  </Sheet>
+{/if}
+
 <style>
+  .note-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    margin: 0.75rem 0 0;
+    padding: 0.7rem 0.9rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text);
+    text-align: left;
+  }
+  .note-copy {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    flex: 1;
+  }
+  .note-k {
+    color: var(--ember);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .note-v {
+    font-size: var(--t-sm);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .note-edit {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--t-xs);
+    font-weight: 600;
+  }
+  .note-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: auto;
+    min-height: 44px;
+    margin: 0.35rem 0 0;
+    padding: 0 0.25rem;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: var(--t-sm);
+    font-weight: 500;
+  }
+  .note-form {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .note-form textarea {
+    resize: vertical;
+  }
+  .note-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .note-actions .primary {
+    flex: 1;
+    margin: 0;
+  }
   /* The offer to go up in weight: beside its reason, or under it when they do not fit. */
   .stepup {
     display: flex;

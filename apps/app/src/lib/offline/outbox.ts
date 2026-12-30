@@ -26,6 +26,7 @@ export type Command =
   | { type: 'discard-workout'; workoutId: string }
   | { type: 'mark-supplement'; supplementId: string; day: string; taken: boolean }
   | { type: 'favorite-exercise'; exerciseId: string; favorite: boolean }
+  | { type: 'set-exercise-note'; exerciseId: string; note: string }
   | { type: 'log-meal'; meal: LogMealRequest }
   | { type: 'edit-meal'; mealId: string; changes: UpdateMealRequest }
   | { type: 'delete-meal'; mealId: string }
@@ -73,6 +74,7 @@ function commandKey(c: Command): string | null {
   if (c.type === 'mark-supplement') return `supplement:${c.supplementId}:${c.day}`;
   // Starring and unstarring the same exercise: only the last tap matters (DR-0041).
   if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
+  if (c.type === 'set-exercise-note') return `exercise-note:${c.exerciseId}`;
   if (c.type === 'calorie-goal') return c.type;
   return null;
 }
@@ -84,6 +86,7 @@ function commandKey(c: Command): string | null {
 function laneOf(c: Command): string {
   if (c.type === 'mark-supplement') return `supplement:${c.supplementId}`;
   if (c.type === 'favorite-exercise') return `favorite:${c.exerciseId}`;
+  if (c.type === 'set-exercise-note') return `exercise-note:${c.exerciseId}`;
   // A meal saved and then corrected or deleted with no signal must arrive in that order.
   if (c.type === 'log-meal') return `meal:${c.meal.id}`;
   if (c.type === 'edit-meal' || c.type === 'delete-meal') return `meal:${c.mealId}`;
@@ -103,6 +106,7 @@ function retargeted(c: Command, remap: Remap): Command {
       return c.workoutId === remap.from ? { ...c, workoutId: remap.to } : c;
     case 'mark-supplement':
     case 'favorite-exercise':
+    case 'set-exercise-note':
     case 'log-meal':
     case 'edit-meal':
     case 'delete-meal':

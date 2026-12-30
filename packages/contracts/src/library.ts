@@ -98,6 +98,12 @@ export type CreateExerciseRequest = z.infer<typeof createExerciseRequestSchema>;
 export const setFavoriteExerciseRequestSchema = z.object({ favorite: z.boolean() });
 export type SetFavoriteExerciseRequest = z.infer<typeof setFavoriteExerciseRequestSchema>;
 
+/** GET / PUT /exercises/:id/note: private per-user pinned note (seat, grip, pulley). */
+export const exerciseNoteSchema = z.object({ note: z.string().nullable() });
+export type ExerciseNoteDto = z.infer<typeof exerciseNoteSchema>;
+export const setExerciseNoteRequestSchema = z.object({ note: z.string().trim().max(300) });
+export type SetExerciseNoteRequest = z.infer<typeof setExerciseNoteRequestSchema>;
+
 /** PATCH /exercises/:id: owner only; at least one field. */
 export const updateExerciseRequestSchema = z
   .object(exerciseFields)

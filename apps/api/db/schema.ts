@@ -115,6 +115,22 @@ export const favoriteExercises = sqliteTable(
   (table) => [primaryKey({ columns: [table.userId, table.exerciseId] })],
 );
 
+/** Private per-user pinned note on an exercise (seat height, grip, pulley, cues). */
+export const exerciseNotes = sqliteTable(
+  'exercise_notes',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id, { onDelete: 'cascade' }),
+    note: text('note').notNull(),
+    updatedAt: integer('updated_at').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.exerciseId] })],
+);
+
 /**
  * Routine header (hombre / mujer). Seed data per ADR-003.
  * `type` mirrors profiles.routineType; routines are global, not per-user.

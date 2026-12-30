@@ -2,16 +2,22 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Pu
 import {
   createExerciseRequestSchema,
   exerciseStyleSchema,
+  setExerciseNoteRequestSchema,
   setFavoriteExerciseRequestSchema,
   updateExerciseRequestSchema,
   type CreateExerciseRequest,
+  type ExerciseNoteDto,
   type LibraryExerciseDto,
   type LibraryExerciseListResponse,
+  type SetExerciseNoteRequest,
   type SetFavoriteExerciseRequest,
   type UpdateExerciseRequest,
 } from '@gym-up/contracts';
-import type { Exercise } from '@db/schema';
+import { and, eq } from 'drizzle-orm';
+import { exerciseNotes, type Exercise } from '@db/schema';
+import type { Db } from '@/lib/db/client';
 import type { User } from '@/lib/contexts/auth/auth.types';
+import { DB } from '../tokens';
 import {
   ArchiveCustomExerciseUseCase,
   CreateCustomExerciseUseCase,
@@ -77,6 +83,7 @@ export class LibraryController {
     @Inject(ArchiveCustomExerciseUseCase) private readonly archive: ArchiveCustomExerciseUseCase,
     @Inject(GetExerciseUsageUseCase) private readonly usage: GetExerciseUsageUseCase,
     @Inject(SetFavoriteExerciseUseCase) private readonly favorite: SetFavoriteExerciseUseCase,
+    @Inject(DB) private readonly db: Db,
   ) {}
 
   @Get()
@@ -111,6 +118,39 @@ export class LibraryController {
     @Body(new ZodValidationPipe(setFavoriteExerciseRequestSchema)) body: SetFavoriteExerciseRequest,
   ): Promise<void> {
     await this.favorite.execute(user.id, id, body.favorite);
+  }
+
+  /** Private per-user pinned note for an exercise (seat height, grip, pulley, cues). */
+  @Get(':id/note')
+  async getNote(@CurrentUser() user: User, @Param('id') id: string): Promise<ExerciseNoteDto> {
+    const [row] = await this.db
+      .select({ note: exerciseNotes.note })
+      .from(exerciseNotes)
+      .where(and(eq(exerciseNotes.userId, user.id), eq(exerciseNotes.exerciseId, id)))
+      .limit(1);
+    return { note: row?.note ?? null };
+  }
+
+  /** Saves or clears the caller's private note for an exercise. Idempotent for offline outbox replay. */
+  @Put(':id/note')
+  async setNote(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(setExerciseNoteRequestSchema)) body: SetExerciseNoteRequest,
+  ): Promise<ExerciseNoteDto> {
+    if (!body.note) {
+      await this.db.delete(exerciseNotes).where(and(eq(exerciseNotes.userId, user.id), eq(exerciseNotes.exerciseId, id)));
+      return { note: null };
+    }
+    const now = Date.now();
+    await this.db
+      .insert(exerciseNotes)
+      .values({ userId: user.id, exerciseId: id, note: body.note, updatedAt: now })
+      .onConflictDoUpdate({
+        target: [exerciseNotes.userId, exerciseNotes.exerciseId],
+        set: { note: body.note, updatedAt: now },
+      });
+    return { note: body.note };
   }
 
   @Get(':id')
