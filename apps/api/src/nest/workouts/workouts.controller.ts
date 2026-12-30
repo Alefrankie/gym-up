@@ -23,10 +23,11 @@ import {
   type WorkoutDetailDto,
   type WorkoutDto,
   type WorkoutEntryDto,
+  type WorkoutExportResponse,
   type WorkoutHistoryResponse,
 } from '@gym-up/contracts';
-import { and, eq, gt, sql } from 'drizzle-orm';
-import { workoutEntries, workouts } from '@db/schema';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
+import { exercises, routineDays, workoutEntries, workouts } from '@db/schema';
 import type { Db } from '@/lib/db/client';
 import { writeTogether } from '@/lib/db/write';
 import type { User } from '@/lib/contexts/auth/auth.types';
@@ -182,6 +183,56 @@ export class WorkoutsController {
   @HttpCode(204)
   async discard(@CurrentUser() user: User, @Param('id') id: string): Promise<void> {
     await this.discardWorkout.execute({ userId: user.id, workoutId: id });
+  }
+
+  /** Owner-only full workout export (CSV / JSON generated client-side in the user's chosen unit). */
+  @Get('export')
+  async exportHistory(@CurrentUser() user: User): Promise<WorkoutExportResponse> {
+    const rows = await this.db
+      .select({
+        workoutId: workouts.id,
+        workoutDate: workouts.workoutDate,
+        startedAt: workouts.startedAt,
+        completedAt: workouts.completedAt,
+        status: workouts.status,
+        routineName: routineDays.dayName,
+        exerciseName: exercises.name,
+        setNumber: workoutEntries.setNumber,
+        dropIndex: workoutEntries.dropIndex,
+        setType: workoutEntries.setType,
+        weightKg: workoutEntries.weight,
+        reps: workoutEntries.reps,
+        repsRight: workoutEntries.repsRight,
+        durationSetSeconds: workoutEntries.durationSeconds,
+        distanceM: workoutEntries.distanceM,
+        completed: workoutEntries.completed,
+      })
+      .from(workoutEntries)
+      .innerJoin(workouts, eq(workoutEntries.workoutId, workouts.id))
+      .innerJoin(routineDays, eq(workouts.routineDayId, routineDays.id))
+      .innerJoin(exercises, eq(workoutEntries.exerciseId, exercises.id))
+      .where(eq(workouts.userId, user.id))
+      .orderBy(desc(workouts.workoutDate), asc(workoutEntries.exerciseId), asc(workoutEntries.setNumber), asc(workoutEntries.dropIndex));
+    return {
+      exportedAt: new Date().toISOString(),
+      rows: rows.map((r) => ({
+        workoutId: r.workoutId,
+        workoutDate: iso(r.workoutDate),
+        routineName: r.routineName,
+        status: r.status,
+        durationSeconds: r.completedAt ? Math.max(0, Math.round((r.completedAt.getTime() - r.startedAt.getTime()) / 1000)) : null,
+        exerciseName: r.exerciseName,
+        setNumber: r.setNumber,
+        dropIndex: r.dropIndex,
+        setType: r.setType,
+        weightKg: r.weightKg,
+        reps: r.reps,
+        repsRight: r.repsRight ?? null,
+        durationSetSeconds: r.durationSetSeconds ?? null,
+        distanceM: r.distanceM ?? null,
+        completed: r.completed,
+      })),
+    };
   }
 
   @Get(':id')

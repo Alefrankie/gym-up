@@ -172,6 +172,31 @@ export const workoutHistoryResponseSchema = z.object({
 });
 export type WorkoutHistoryResponse = z.infer<typeof workoutHistoryResponseSchema>;
 
+export const workoutExportRowSchema = z.object({
+  workoutId: idSchema,
+  workoutDate: isoDateSchema,
+  routineName: z.string(),
+  status: workoutStatusSchema,
+  durationSeconds: z.number().int().nullable(),
+  exerciseName: z.string(),
+  setNumber: z.number().int(),
+  dropIndex: z.number().int(),
+  setType: setTypeSchema,
+  weightKg: z.number(),
+  reps: z.number().int(),
+  repsRight: z.number().int().nullable(),
+  durationSetSeconds: z.number().int().nullable(),
+  distanceM: z.number().int().nullable(),
+  completed: z.boolean(),
+});
+export type WorkoutExportRowDto = z.infer<typeof workoutExportRowSchema>;
+
+export const workoutExportResponseSchema = z.object({
+  exportedAt: isoDateSchema,
+  rows: z.array(workoutExportRowSchema),
+});
+export type WorkoutExportResponse = z.infer<typeof workoutExportResponseSchema>;
+
 /** Result of starting (or resuming) a workout. */
 export const startWorkoutResponseSchema = z.object({
   kind: z.enum(['started', 'resumed']),

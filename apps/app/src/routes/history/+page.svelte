@@ -3,16 +3,20 @@
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, dateLocale, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
-  import { workoutHistoryResponseSchema, type WorkoutHistoryResponse } from '@gym-up/contracts';
-  import { ApiRequestError, NetworkError } from '#lib/api/client';
+  import { workoutExportResponseSchema, workoutHistoryResponseSchema, type WorkoutHistoryResponse } from '@gym-up/contracts';
+  import { api, ApiRequestError, NetworkError } from '#lib/api/client';
   import { cachedGet } from '#lib/offline/cache';
   import { session } from '#lib/session';
   import { bodyWeightKg } from '#lib/workout-math';
   import { volumeText, weightUnit } from '#lib/weight';
+  import { downloadTextFile, formatHistoryCsv, formatHistoryJson } from '#lib/export-history';
+  import { localDay } from '#lib/dates';
   import { formatCompactDuration, formatMonthVolume, groupHistoryByMonth } from '#lib/history-month';
   import BackLink from '#lib/components/BackLink.svelte';
   import AppNav from '#lib/components/AppNav.svelte';
   import FirstStep from '#lib/components/FirstStep.svelte';
+  import IconButton from '#lib/components/IconButton.svelte';
+  import Sheet from '#lib/components/Sheet.svelte';
   import WorkoutHistoryRow from '#lib/components/WorkoutHistoryRow.svelte';
 
   /** Pages loaded so far, newest first; scrolling down adds the next one. */
@@ -21,6 +25,31 @@
   let moreError = $state(false);
   let error = $state<string | null>(null);
   let stale = $state(false);
+  let exporting = $state(false);
+  let exportFormat = $state<'csv' | 'json'>('csv');
+  let exportBusy = $state(false);
+  let exportError = $state<string | null>(null);
+
+  async function runExport() {
+    if (exportBusy) return;
+    exportBusy = true;
+    exportError = null;
+    try {
+      const data = await api('/workouts/export', { schema: workoutExportResponseSchema, timeoutMs: 20_000 });
+      const unit = weightUnit();
+      const stamp = localDay();
+      if (exportFormat === 'csv') {
+        downloadTextFile(`gym-up-history-${stamp}.csv`, formatHistoryCsv(data.rows, unit), 'text/csv;charset=utf-8');
+      } else {
+        downloadTextFile(`gym-up-history-${stamp}.json`, formatHistoryJson(data, unit), 'application/json;charset=utf-8');
+      }
+      exporting = false;
+    } catch (e) {
+      exportError = e instanceof NetworkError ? t('history.exportOffline') : e instanceof ApiRequestError ? e.message : t('history.exportError');
+    } finally {
+      exportBusy = false;
+    }
+  }
 
   const get = (p: number) =>
     cachedGet(`/workouts?page=${p}`, workoutHistoryResponseSchema, { onCached: (c) => (pages[p - 1] = c.data) });
@@ -92,7 +121,12 @@
 
 <main>
   <BackLink href="/more" label={t('common.back')} anywhere />
-  <h1>{t('history.title')}</h1>
+  <header class="page-head">
+    <h1>{t('history.title')}</h1>
+    {#if items.length > 0}
+      <IconButton icon="share" label={t('history.export')} onclick={() => ((exportError = null), (exporting = true))} />
+    {/if}
+  </header>
   {#if stale}<p class="muted">{t('history.stale')}</p>{/if}
   {#if error}<LoadError message={error} retry={!pages.length} />{/if}
   {#if !pages.length && !error}
@@ -177,7 +211,68 @@
 
 <AppNav />
 
+{#if exporting}
+  <Sheet title={t('history.export')} onclose={() => !exportBusy && (exporting = false)}>
+    <p class="muted exp-hint">{t('history.exportHint')}</p>
+    <div class="exp-opts" role="radiogroup" aria-label={t('history.export')}>
+      <button type="button" role="radio" aria-checked={exportFormat === 'csv'} class="exp-opt" class:on={exportFormat === 'csv'} onclick={() => (exportFormat = 'csv')}>
+        <strong>{t('history.exportCsv')}</strong>
+        <span class="muted">{t('history.exportCsvHint')}</span>
+      </button>
+      <button type="button" role="radio" aria-checked={exportFormat === 'json'} class="exp-opt" class:on={exportFormat === 'json'} onclick={() => (exportFormat = 'json')}>
+        <strong>{t('history.exportJson')}</strong>
+        <span class="muted">{t('history.exportJsonHint')}</span>
+      </button>
+    </div>
+    {#if exportError}<p class="error" role="alert">{exportError}</p>{/if}
+    <button type="button" class="primary exp-go" disabled={exportBusy} aria-busy={exportBusy} onclick={runExport}>
+      {exportBusy ? t('history.exportBusy') : t('history.exportDownload')}
+    </button>
+  </Sheet>
+{/if}
+
 <style>
+  .page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .exp-hint {
+    margin: -0.25rem 0 0.9rem;
+    font-size: var(--t-sm);
+  }
+  .exp-opts {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .exp-opt {
+    display: grid;
+    gap: 0.15rem;
+    width: 100%;
+    padding: 0.85rem 1rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--surface-hi);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text);
+    text-align: left;
+  }
+  .exp-opt.on {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .exp-opt strong {
+    font-weight: 600;
+  }
+  .exp-opt .muted {
+    font-size: var(--t-xs);
+  }
+  .exp-go {
+    width: 100%;
+    margin: 0;
+  }
   .month {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
