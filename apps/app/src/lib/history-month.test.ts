@@ -100,6 +100,17 @@ describe('groupHistoryByMonth', () => {
     expect(oct.maxVolume).toBe(6000);
   });
 
+  it('merges non-contiguous items from the same month without producing duplicate keys', () => {
+    const items = [
+      makeItem({ id: 'a', workoutDate: '2026-11-30T12:00:00.000Z' }),
+      makeItem({ id: 'b', workoutDate: '2026-10-20T12:00:00.000Z' }),
+      makeItem({ id: 'c', workoutDate: '2026-11-05T12:00:00.000Z' }),
+    ];
+    const groups = groupHistoryByMonth(items, { locale: 'es', bodyWeightKg: 75 });
+    expect(groups.map((g) => g.key)).toEqual(['2026-10', '2026-9']);
+    expect(groups[0]!.items.map((i) => i.id)).toEqual(['a', 'c']);
+  });
+
   it('excludes in-progress workouts from volume totals while keeping their trained day in pulse', () => {
     const items = [
       makeItem({ id: 'live', workoutDate: '2026-11-30T12:00:00.000Z', status: 'in_progress', totalVolume: 9999 }),

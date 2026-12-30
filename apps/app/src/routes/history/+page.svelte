@@ -62,7 +62,8 @@
     if (await session.require()) await load();
   });
 
-  const hasMore = $derived(pages.length > 0 && pages.length < (pages[0]?.totalPages ?? 0));
+  const totalPages = $derived(pages.at(-1)?.totalPages ?? pages[0]?.totalPages ?? 0);
+  const hasMore = $derived(pages.length > 0 && pages.length < totalPages);
   /** A workout finished since the first page loaded moves the later ones down: the same one may come twice. */
   const items = $derived([...new Map(pages.flatMap((p) => p.items).map((i) => [i.id, i])).values()]);
 

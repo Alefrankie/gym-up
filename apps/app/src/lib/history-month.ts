@@ -59,14 +59,16 @@ export function groupHistoryByMonth(
   { locale, bodyWeightKg }: GroupHistoryOptions,
 ): HistoryMonthGroup[] {
   const raw: { key: string; year: number; month: number; items: WorkoutHistoryItemDto[] }[] = [];
+  const byKey = new Map<string, (typeof raw)[number]>();
   for (const item of items) {
     const d = new Date(item.workoutDate);
     const year = d.getFullYear();
     const month = d.getMonth();
     const key = `${year}-${month}`;
-    let g = raw.at(-1);
-    if (!g || g.key !== key) {
+    let g = byKey.get(key);
+    if (!g) {
       g = { key, year, month, items: [] };
+      byKey.set(key, g);
       raw.push(g);
     }
     g.items.push(item);
