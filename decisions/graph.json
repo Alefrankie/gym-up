@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-25",
+  "generated": "2026-12-30",
   "nodes": [
     {
       "id": "DR-0001",
@@ -376,6 +376,14 @@
       "tier": 1,
       "scope": "local",
       "owner": "@alefrank"
+    },
+    {
+      "id": "DR-0048",
+      "title": "Voice commands are recognised on the device with TinyASR",
+      "status": "proposed",
+      "tier": 2,
+      "scope": "local",
+      "owner": "@alefrank"
     }
   ],
   "edges": [
@@ -587,6 +595,11 @@
     {
       "from": "DR-0047",
       "to": "DR-0044",
+      "type": "depends_on"
+    },
+    {
+      "from": "DR-0048",
+      "to": "DR-0038",
       "type": "depends_on"
     }
   ]

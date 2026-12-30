@@ -106,8 +106,29 @@ function parseNumber(value: string): number {
   return Number(value.replace(',', '.'));
 }
 
+const REPS_VERB = '(?:hice|he hecho|complete|registre|fiz|completei|registei|marquei)';
+// "kilos" is also heard as "tilos" and "tillos".
+const WEIGHT_UNIT = '(?:kg|kilos?|till?os|quilos?|kilogramos?|quilogramas?|lbs?|libras?)';
+
+/**
+ * Puts back together what a recogniser that writes numbers as digits (tinyasr, Whisper) splits or mishears in a
+ * set spoken in Spanish. Each rule comes from transcriptions of the same recorded commands:
+ * - "hice" sounds like the letters "I C" and like "y se": "IC8 repeticiones", "y C8", "y se 8" are "hice 8".
+ * - A number said as tens and units comes in two pieces: "30 y 2,5 kilos" is 32,5 and "70 y 5" is 75.
+ * - Spanish reads a decimal with "con" ("ocho con setenta y cinco"), so "hice 8 con 75 kilos" is written
+ *   "hice 8,75 kilos". Reps are whole, so right after the verb the comma separates reps from weight.
+ */
+function repairHeardNumbers(text: string): string {
+  return text
+    .replace(/\b(?:ice?|[yi] (?:c|se)) ?(?=\d)/g, 'hice ')
+    .replace(/\b(\d*[2-9]0) y ([1-9])(?!\d)/g, (_, tens: string, unit: string) => String(Number(tens) + Number(unit)))
+    .replace(new RegExp(`\\b(${REPS_VERB}) (\\d+),(\\d+(?:[.,]\\d+)?) (?=${WEIGHT_UNIT}\\b)`), '$1 $2 con $3 ');
+}
+
 export function parseWorkoutVoiceCommand(input: string): WorkoutVoiceCommand | null {
-  const text = spelledNumbersToDigits(normalize(input).replace(/(?<!\d)[.,:](?!\d)|[!?¿¡;]/g, ' ').replace(/\s+/g, ' ').trim());
+  const text = repairHeardNumbers(
+    spelledNumbersToDigits(normalize(input).replace(/(?<!\d)[.,:](?!\d)|[!?¿¡;]/g, ' ').replace(/\s+/g, ' ').trim()),
+  );
   if (!text) return null;
 
   const supplement = text.match(
@@ -122,30 +143,31 @@ export function parseWorkoutVoiceCommand(input: string): WorkoutVoiceCommand | n
   }
 
   if (
-    /\b(?:siguiente ejercicio|proximo ejercicio|pasa al siguiente|vamos con el siguiente|vamos al siguiente|termine este ejercicio|termine el ejercicio|acabe este ejercicio|acabe el ejercicio|proximo exercicio|exercicio seguinte|seguinte exercicio|passa(?:r)? (?:para o|ao) (?:seguinte|proximo)|vamos (?:para o|ao) (?:seguinte|proximo)|terminei (?:este|o) exercicio|acabei (?:este|o) exercicio)\b/.test(
+    /\b(?:siguiente ejercicio|proximo ejercicio|pasa al siguiente|vamos con el siguiente|vamos al siguiente|termin[ea](?: de)? (?:este|el) ejercicio|acabe este ejercicio|acabe el ejercicio|proximo exercicio|exercicio seguinte|seguinte exercicio|passa(?:r)? (?:para o|ao) (?:seguinte|proximo)|vamos (?:para o|ao) (?:seguinte|proximo)|terminei (?:este|o) exercicio|acabei (?:este|o) exercicio)\b/.test(
       text,
     )
   ) {
     return { type: 'next-exercise' };
   }
 
-  // Recognisers often hear "serie" as "seria" or "se dio"; "serie una/uma" keeps the article form.
-  const setWord = text.match(/\b(?:seri[ea]|se dio)\s*(\d+|un[oa]?|uma?)\b/)?.[1];
+  // Recognisers often hear "serie" as "seria", "seri" or "se dio"; "serie una/uma" keeps the article form.
+  const setWord = text.match(/\b(?:seri[ea]?|se dio)\s*(\d+|un[oa]?|uma?)\b/)?.[1];
   const setNumber = setWord && /^\d+$/.test(setWord) ? setWord : setWord ? '1' : undefined;
   const repsMatch =
     text.match(/\b(\d+)\s*(?:repeticiones?|repeticoes?|repeticao|reps?|rex)\b/) ??
-    text.match(/\b(?:hice|he hecho|complete|registre|fiz|completei|registei|marquei)\s+(\d+)\b/);
+    text.match(new RegExp(`\\b${REPS_VERB}\\s+(\\d+)\\b`));
   if (!repsMatch) {
     // ES: "vamos con press de banca", "cambia a sentadilla", "ahora toca jalón al pecho".
     // PT: "ir para supino", "passa para o agachamento", "muda para a remada", "vamos para o peso morto".
+    // The "a" of "pasa a" and "cambia a" merges with the vowel before it and is often not written.
     const goTo = text.match(
-      /\b(?:ir (?:a|para)|ve a|vai para|vamos (?:a|con|para|com)|pasa(?:r|me)? a|passa(?:r)? para|cambia(?:r|me)? a|muda(?:r)? para|troca(?:r)? para|abre|abrir|ahora (?:toca|hago|voy con)|agora (?:e|faco|vou para|vou com)|toca|voy con|vou (?:para|com)|empiezo con|comeco com|sigo com|sigo con)\s+(?:al?\s+|aos?\s+|el\s+|la\s+|los\s+|las\s+|o\s+|a\s+|os\s+|as\s+)?(.+)$/,
+      /\b(?:ir (?:a|para)|ve a|vai para|vamos (?:a|con|para|com)|pasa(?:r|me)?(?: a)?|passa(?:r)? para|cambia(?:r|me)?(?: a)?|muda(?:r)? para|troca(?:r)? para|abre|abrir|ahora (?:toca|hago|voy con)|agora (?:e|faco|vou para|vou com)|toca|voy con|vou (?:para|com)|empiezo con|comeco com|sigo com|sigo con)\s+(?:al?\s+|aos?\s+|el\s+|la\s+|los\s+|las\s+|o\s+|a\s+|os\s+|as\s+)?(.+)$/,
     );
     const query = goTo?.[1]?.trim();
     return query ? { type: 'go-to-exercise', query } : null;
   }
 
-  const weightMatch = text.match(/\b(?:con|como|com|a)\s*(\d+(?:[.,]\d+)?)\s*(kg|kilos?|quilos?|kilogramos?|quilogramas?|lbs?|libras?)\b/);
+  const weightMatch = text.match(new RegExp(`\\b(?:con|como|com|a)\\s*(\\d+(?:[.,]\\d+)?)\\s*(${WEIGHT_UNIT})\\b`));
   const weight = weightMatch ? parseNumber(weightMatch[1]!) : undefined;
   const weightUnit = weightMatch ? (/^(?:lb|lbs|libra|libras)$/.test(weightMatch[2]!) ? 'lbs' : 'kg') : undefined;
   // "hice 10 repeticiones de press de banca con 60 kilos" / "fiz 10 repeticoes de supino com 60 quilos".

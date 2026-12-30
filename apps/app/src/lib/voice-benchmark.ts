@@ -1,10 +1,9 @@
 import { Gzip, Unzip, UnzipInflate, UnzipPassThrough } from 'fflate';
 import voskWorkerUrl from './vosk-benchmark.worker.js?url';
 import voskWasmUrl from '@lichess-org/vosk-browser/dist/vosk.wasm?url';
+import { readModelCache, removeModelCache, writeModelCache } from './model-cache';
 
 const MODEL_ZIP_URL = 'https://huggingface.co/rhasspy/vosk-models/resolve/main/es/vosk-model-small-es-0.42.zip';
-const MODEL_CACHE_DB = 'gymup-voice-benchmark';
-const MODEL_CACHE_VERSION = 1;
 const VOSK_TAR_KEY = 'vosk-small-es-0.42.tar.gz';
 const TAR_BLOCK_SIZE = 512;
 
@@ -22,62 +21,6 @@ export type VoskTranscription = {
   archiveBytes: number;
   archiveCached: boolean;
 };
-
-type ModelCacheRecord = { key: string; blob: Blob; bytes: number };
-
-function openModelCache(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(MODEL_CACHE_DB, MODEL_CACHE_VERSION);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains('assets')) {
-        request.result.createObjectStore('assets', { keyPath: 'key' });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('No se pudo abrir la caché local.'));
-  });
-}
-
-async function readModelCache(key: string): Promise<ModelCacheRecord | undefined> {
-  const db = await openModelCache();
-  try {
-    return await new Promise((resolve, reject) => {
-      const request = db.transaction('assets', 'readonly').objectStore('assets').get(key);
-      request.onsuccess = () => resolve(request.result as ModelCacheRecord | undefined);
-      request.onerror = () => reject(request.error ?? new Error('No se pudo leer la caché local.'));
-    });
-  } finally {
-    db.close();
-  }
-}
-
-async function writeModelCache(record: ModelCacheRecord): Promise<void> {
-  const db = await openModelCache();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction('assets', 'readwrite');
-      transaction.objectStore('assets').put(record);
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error('No se pudo guardar el modelo en el dispositivo.'));
-      transaction.onabort = () => reject(transaction.error ?? new Error('No se pudo guardar el modelo en el dispositivo.'));
-    });
-  } finally {
-    db.close();
-  }
-}
-
-async function removeModelCache(key: string): Promise<void> {
-  const db = await openModelCache();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction('assets', 'readwrite');
-      transaction.objectStore('assets').delete(key);
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error('No se pudo liberar espacio del modelo.'));
-      transaction.onabort = () => reject(transaction.error ?? new Error('No se pudo liberar espacio del modelo.'));
-    });
-  } finally { db.close(); }
-}
 
 function writeOctal(header: Uint8Array, offset: number, length: number, value: number) {
   const text = Math.floor(value).toString(8).padStart(length - 1, '0');

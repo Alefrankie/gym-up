@@ -80,6 +80,83 @@ describe('spelled-out numbers (Vosk output)', () => {
   });
 });
 
+// Every input below is what tinyasr wrote for a recorded command.
+describe('digits and mishearings (tinyasr output)', () => {
+  it('reads "hice" written as the letters it sounds like', () => {
+    expect(parseWorkoutVoiceCommand('Serie 1 y C8 repeticiones con 32,5 kilos.')).toEqual({
+      type: 'log-set',
+      setNumber: 1,
+      reps: 8,
+      weight: 32.5,
+      weightUnit: 'kg',
+    });
+    expect(parseWorkoutVoiceCommand('ICE 10 repeticiones con 80 kilos.')).toEqual({
+      type: 'log-set',
+      reps: 10,
+      weight: 80,
+      weightUnit: 'kg',
+    });
+  });
+
+  it('joins a number written as tens and units', () => {
+    expect(parseWorkoutVoiceCommand('Seri 1 hice 8 repeticiones con 30 y 2,5 kilos.')).toEqual({
+      type: 'log-set',
+      setNumber: 1,
+      reps: 8,
+      weight: 32.5,
+      weightUnit: 'kg',
+    });
+    expect(parseWorkoutVoiceCommand('Hice ocho repeticiones con cuarenta y 2,5 tilos.')).toEqual({
+      type: 'log-set',
+      reps: 8,
+      weight: 42.5,
+      weightUnit: 'kg',
+    });
+  });
+
+  it('separates reps and weight written as one decimal', () => {
+    const set = { type: 'log-set', reps: 8, weight: 75, weightUnit: 'kg' };
+    expect(parseWorkoutVoiceCommand('Hice 8,70 y 5 kilos.')).toEqual(set);
+    expect(parseWorkoutVoiceCommand('IC8,75 kilos.')).toEqual(set);
+    expect(parseWorkoutVoiceCommand('Ice 8,75 kilos.')).toEqual(set);
+  });
+
+  it('leaves a decimal weight and round numbers as spoken', () => {
+    expect(parseWorkoutVoiceCommand('Hice 10 repeticiones con 22,5 kilos.')).toEqual({
+      type: 'log-set',
+      reps: 10,
+      weight: 22.5,
+      weightUnit: 'kg',
+    });
+    expect(parseWorkoutVoiceCommand('Hice 20 repeticiones con 10 kilos.')).toEqual({
+      type: 'log-set',
+      reps: 20,
+      weight: 10,
+      weightUnit: 'kg',
+    });
+  });
+
+  it('keeps a name that ends in a digit whole', () => {
+    expect(parseWorkoutVoiceCommand('Ya me tomé la vitamina D3.')).toEqual({ type: 'mark-supplement', query: 'vitamina d3' });
+  });
+
+  it('accepts "kilos" heard as "tillos"', () => {
+    expect(parseWorkoutVoiceCommand('Hice 10 repeticiones con 80 tillos.')).toEqual({
+      type: 'log-set',
+      reps: 10,
+      weight: 80,
+      weightUnit: 'kg',
+    });
+  });
+
+  it('accepts a change of exercise without its "a" and a finished exercise said two more ways', () => {
+    expect(parseWorkoutVoiceCommand('Cambia la sentadilla burgada.')).toEqual({ type: 'go-to-exercise', query: 'sentadilla burgada' });
+    expect(parseWorkoutVoiceCommand('Pasa Kour de Biseps.')).toEqual({ type: 'go-to-exercise', query: 'kour de biseps' });
+    expect(parseWorkoutVoiceCommand('Terminé de este ejercicio.')).toEqual({ type: 'next-exercise' });
+    expect(parseWorkoutVoiceCommand('Termina este ejercicio.')).toEqual({ type: 'next-exercise' });
+  });
+});
+
 describe('parseWorkoutVoiceCommand', () => {
   it('parses a spoken set with reps and metric weight', () => {
     expect(parseWorkoutVoiceCommand('Hice 10 repeticiones con 80 kilos')).toEqual({
