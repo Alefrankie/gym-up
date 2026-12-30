@@ -22,6 +22,7 @@
   let urls = $state<Record<string, string>>({});
   let error = $state<string | null>(null);
   let busy = $state(false);
+  let deleting = $state(false);
   /** Taken but not on the server yet: kept on this phone, and sent by themselves when they can be. */
   let waiting = $state.raw<WaitingPhoto[]>([]);
   let viewing = $state<PhotoDto | null>(null);
@@ -37,7 +38,14 @@
 
   async function load() {
     try {
-      photos = (await cachedGet('/photos', photoListResponseSchema, { onCached: (c) => (photos = c.data) })).data;
+      photos = (
+        await cachedGet('/photos', photoListResponseSchema, {
+          onCached: (c) => {
+            photos = c.data;
+            void loadThumbnails(c.data);
+          },
+        })
+      ).data;
       void loadThumbnails(photos);
     } catch (e) {
       error = describe(e, t('photos.loadError'));
@@ -80,7 +88,7 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!file || busy) return;
     busy = true;
     error = null;
     try {
@@ -112,7 +120,9 @@
   }
 
   async function remove(p: PhotoDto) {
+    if (deleting) return;
     if (!await askConfirm({ message: t('photos.confirmDelete'), confirmLabel: t('common.delete') })) return;
+    deleting = true;
     error = null;
     try {
       await deleteRequest(`/photos/${p.id}`);
@@ -125,6 +135,8 @@
       // Closed so the reason, on the screen under it, can be read.
       viewing = null;
       error = describe(e, t('photos.deleteError'));
+    } finally {
+      deleting = false;
     }
   }
 
@@ -179,7 +191,7 @@
       <div class="viewer">
         {#if urls[viewing.id]}<img src={urls[viewing.id]} alt={viewing.caption ?? t('photos.alt')} />{/if}
         {#if viewing.caption}<p class="muted">{viewing.caption}</p>{/if}
-        <button type="button" class="danger-link" onclick={() => viewing && remove(viewing)}><Icon name="trash" size={16} /> {t('photos.delete')}</button>
+        <button type="button" class="danger-link" disabled={deleting} aria-busy={deleting} onclick={() => viewing && remove(viewing)}><Icon name="trash" size={16} /> {t('photos.delete')}</button>
       </div>
     </Overlay>
   {/if}
