@@ -135,7 +135,7 @@
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!file || busy) return;
     busy = true;
     error = null;
     notice = null;
@@ -366,7 +366,7 @@
       {/if}
       {#if draft.editing && error}<p class="error" role="alert">{error}</p>{/if}
       <div class="row">
-        <button type="button" onclick={() => (draft = null)}>{t('common.cancel')}</button>
+        <button type="button" disabled={busy} onclick={() => (draft = null)}>{t('common.cancel')}</button>
         <button type="submit" class="primary" disabled={busy} aria-busy={busy} aria-label={busy ? t('common.saving') : undefined}><span class="busy-label">{t('common.save')}</span>{#if busy}<span class="busy-spin" aria-hidden="true"></span>{/if}</button>
       </div>
     </form>
@@ -403,7 +403,7 @@
         {busy ? t('nutrition.analyzing') : t('nutrition.photo')}
         <input type="file" accept="image/*" capture="environment" onchange={analyze} disabled={busy} class="sr-only" />
       </label>
-      <button type="button" onclick={manual}><Icon name="plus" size={16} /> {t('nutrition.manual')}</button>
+      <button type="button" disabled={busy} onclick={manual}><Icon name="plus" size={16} /> {t('nutrition.manual')}</button>
     </div>
   {/if}
 

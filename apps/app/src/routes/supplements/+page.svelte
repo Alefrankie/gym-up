@@ -106,6 +106,7 @@
   }
 
   async function remove(id: string) {
+    if (removeBusy) return;
     removeBusy = true;
     error = null;
     try {
@@ -117,8 +118,9 @@
     } catch (e) {
       error = e instanceof ApiRequestError ? e.message : t('supplements.removeNeedsConnection');
       removing = null;
+    } finally {
+      removeBusy = false;
     }
-    removeBusy = false;
   }
 </script>
 
