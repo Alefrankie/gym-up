@@ -23,25 +23,29 @@
   const pageCount = $derived(Math.max(1, Math.ceil(total / PAGE_SIZE)));
   const dateTime = (value: string) => new Date(value).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
+  let seq = 0;
   async function loadUsers(nextOffset = offset, nextQuery = appliedSearch) {
+    const mine = ++seq;
     loading = true;
     error = '';
     try {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(nextOffset) });
       if (nextQuery) params.set('q', nextQuery);
       const result = await api(`/admin/users?${params}`, { schema: adminUserListSchema });
+      if (mine !== seq) return;
       users = result.items;
       total = result.total;
       offset = nextOffset;
       appliedSearch = nextQuery;
     } catch (cause) {
+      if (mine !== seq) return;
       if (cause instanceof ApiRequestError && cause.status === 401) {
         await goto('/login', { replaceState: true });
         return;
       }
       error = cause instanceof ApiRequestError && cause.status === 403 ? t('admin.users.forbidden') : t('admin.users.loadError');
     } finally {
-      loading = false;
+      if (mine === seq) loading = false;
     }
   }
 

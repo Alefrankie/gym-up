@@ -30,7 +30,7 @@
 
   async function loadRelease() {
     try {
-      const response = await fetch('/update.json', { cache: 'no-store' });
+      const response = await fetch('/update.json', { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error('Update manifest unavailable');
       const manifest = await response.json();
       if (typeof manifest?.version !== 'string' || manifest.apkUrl !== `/downloads/gym-up-${manifest.version}.apk`) {
