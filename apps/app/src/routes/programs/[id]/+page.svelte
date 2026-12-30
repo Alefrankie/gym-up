@@ -106,7 +106,7 @@
   }
 
   async function persist(): Promise<boolean> {
-    if (!program) return false;
+    if (!program || busy) return false;
     busy = true;
     error = null;
     try {
@@ -126,7 +126,7 @@
 
   /** A new day is saved right away so its editor can load it from the server. */
   async function addRoutine() {
-    if (!program || routines.length >= PROGRAM_LIMITS.routines) return;
+    if (!program || busy || routines.length >= PROGRAM_LIMITS.routines) return;
     const fresh: RoutineDto = { id: crypto.randomUUID(), dayNumber: routines.length + 1, name: t('programs.dayN', { n: routines.length + 1 }), focus: '', notes: null, exercises: [] };
     routines.push(fresh);
     if (await persist()) await goto(`/programs/${id}/${fresh.id}`);
@@ -134,6 +134,7 @@
   }
 
   async function act(fn: () => Promise<unknown>, fallback: string) {
+    if (busy) return;
     busy = true;
     error = null;
     try {
@@ -216,7 +217,7 @@
     </SectionHeader>
 
     {#if routines.length === 0}
-      <button type="button" class="add-row" disabled={!editable} onclick={addRoutine}><Icon name="plus" size={18} /> {t('programs.addFirstDay')}</button>
+      <button type="button" class="add-row" disabled={!editable || busy} onclick={addRoutine}><Icon name="plus" size={18} /> {t('programs.addFirstDay')}</button>
     {:else}
       <SortableRows grouped items={routines} key={(r) => r.id} disabled={!editable} description={editable ? t('programs.daysHint') : undefined} onreorder={(next) => ((routines = next), (saved = false))} onremove={editable ? remove : undefined}>
         {#snippet row(r, i)}

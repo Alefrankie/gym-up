@@ -36,6 +36,7 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
+    if (busy) return;
     busy = true;
     error = null;
     try {
@@ -67,6 +68,7 @@
           await api(`/programs/${id}`, { method: 'PUT', body: saveBody(copy, { name: name.trim() }) });
         }
       }
+      ids.done(from);
       await invalidateCache(['/programs', '/workouts/today']);
       await goto(`/programs/${id}`);
     } catch (e) {

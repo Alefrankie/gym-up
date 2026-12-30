@@ -160,7 +160,11 @@
       }
       if (res.stale) error = t('routine.staleReadOnly');
       else if (res.lost) error = t('programs.changedElsewhere');
-      if (!res.data.isTemplate) library = (await cachedGet('/exercises', libraryExerciseListResponseSchema)).data.items;
+      if (!res.data.isTemplate) {
+        void cachedGet('/exercises', libraryExerciseListResponseSchema, { onCached: (c) => (library = c.data.items) })
+          .then((r) => (library = r.data.items))
+          .catch(() => {});
+      }
     } catch (e) {
       error =
         e instanceof NetworkError
@@ -255,7 +259,7 @@
   }
 
   async function save() {
-    if (!detail) return;
+    if (!detail || busy) return;
     busy = true;
     error = null;
     try {
@@ -291,6 +295,7 @@
    * exercise: from there the whole routine is in view and system back returns here, not to an exercise.
    */
   async function start(day?: string) {
+    if (starting) return;
     pastDay = false;
     starting = true;
     error = null;
