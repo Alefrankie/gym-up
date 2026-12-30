@@ -5,6 +5,7 @@
   import Skeleton from '#lib/components/Skeleton.svelte';
   import { t, tn } from '#lib/i18n';
   import { onMount } from 'svelte';
+  import type { Snapshot } from '@sveltejs/kit';
   import { programListResponseSchema, type ProgramListResponse, type ProgramSummaryDto } from '@gym-up/contracts';
   import { ApiRequestError, NetworkError } from '#lib/api/client';
   import { afterRead, cachedGet } from '#lib/offline/cache';
@@ -58,12 +59,21 @@
     [...(data?.mine ?? [])].sort((a, b) => Number(b.id === data?.activeProgramId) - Number(a.id === data?.activeProgramId)).filter(match),
   );
   const templates = $derived((data?.templates ?? []).filter(match));
+
+  // Coming back from a program finds the same search and filter tab.
+  export const snapshot: Snapshot<{ q: string; filter: 'all' | 'mine' | 'templates' }> = {
+    capture: () => ({ q, filter }),
+    restore: (was) => {
+      q = was.q;
+      filter = was.filter;
+    },
+  };
 </script>
 
 <main>
   <header class="top">
     <h1>{t('nav.train')}</h1>
-    <IconButton label={t('programs.new')} onclick={() => (creating = true)} />
+    <IconButton label={t('programs.new')} disabled={!data} onclick={() => (creating = true)} />
   </header>
   {#if stale}<p class="muted">{t('programs.stale')}</p>{/if}
   {#if error}<LoadError message={error} retry={!data} />{/if}
@@ -124,7 +134,11 @@
 
     {#if filter !== 'mine'}
       <h2>{t('programs.templates')}</h2>
-      <ul class="rows fit">{#each templates as p (p.id)}{@render row(p)}{/each}</ul>
+      {#if templates.length}
+        <ul class="rows fit">{#each templates as p (p.id)}{@render row(p)}{/each}</ul>
+      {:else if q}
+        <p class="muted">{t('programs.noMatch')}</p>
+      {/if}
     {/if}
   {/if}
 </main>
